@@ -27,6 +27,10 @@ flate2 = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
+# Signed self-updates from GitHub releases; checked only on request or when
+# the user turns on the check at startup.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 # HTTPS for RDAP lookups (rustls + ring, already in the tree via russh).
 ureq = "2"
 serde = { version = "1", features = ["derive"] }
@@ -87,15 +91,15 @@ pcap-parser = "0.17.0"
 libloading = "0.8"
 etherparse = "0.21.0"
 russh-sftp = "3"
+# Wipe passphrases after SSH key generation; already in the tree via russh.
+zeroize = "1"
+# Serial console: port enumeration and I/O. No libudev, so no native build
+# deps on Linux (enumeration falls back to sysfs).
+serialport = { version = "4.10", default-features = false }
 # Format validator: YAML 1.2 event parser with spans (small, pure Rust) and
 # TOML (already in the tree via tauri-utils).
 saphyr-parser = "0.4"
 toml = { version = "1", features = ["preserve_order"] }
-# Serial console: port enumeration and I/O. No libudev, so no native build
-# deps on Linux (enumeration falls back to sysfs).
-serialport = { version = "4.10", default-features = false }
-# Wipe passphrases after SSH key generation; already in the tree via russh.
-zeroize = "1"
 # HTTP server: hyper 1 (server, HTTP/1.1 only) and its tokio glue, already in
 # the tree via reqwest. TLS through tokio-rustls on the same ring provider, and
 # rcgen (pure Rust, ring backend) for the self-signed certificate.
