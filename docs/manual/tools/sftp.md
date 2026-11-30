@@ -12,22 +12,24 @@
 
 ## Quick start
 
-1. Save the device in the [SSH](ssh.md) tool first (or use quick connect for a one-off).
-2. Open **SFTP** and click the connection in the list.
+1. Open **SFTP**. Click a saved connection, add one with **+ Connection**, or use quick connect for a one-off.
+2. Click the connection in the list.
 3. On first connect, compare the fingerprint in **Verify host key** with the device, then click **Trust and connect**. A host already trusted in the SSH tool connects straight away.
 4. The login folder opens. Double-click folders to go in, **Up** (or Backspace) to go back.
 5. To download, select one or more files and click **Download**, or double-click a file. Pick the local folder.
 6. To upload, click **Upload...** and pick one or more files. They go into the folder you are looking at.
 
-For a one-off login, type `user@host` or `user@host:port` in the box at the top of the list and press Enter or click **Go**.
+For a one-off login, type `user@host` or `user@host:port` in the box at the top of the list and press Enter or click **Go**. After it logs in, **Save to a group...** appears under the box: it opens the connection editor filled in, with the password you typed offered for the keychain, so the next login is one click in SFTP and SSH.
 
 ## Inputs and options
 
 | Control | What it does |
 |---|---|
-| Quick connect box | `user@host` or `user@host:port` (IPv6 in brackets). Password auth only. Nothing is saved except the pinned host key. |
+| Quick connect box | `user@host` or `user@host:port` (IPv6 in brackets). Password auth only. Nothing is saved except the pinned host key, unless you click **Save to a group...** afterwards. |
+| Save to a group... | Shown after a quick connection logs in. Opens the connection editor with the host, port and user filled in; pick a group (or **New group...**), and keep or untick **Save in OS keychain** for the password. **x** dismisses it. |
 | Search connections | Filters by name, host, user and group. |
-| Connection list | Saved connections under their groups, collapsible with `+` / `-`. Click one to connect. Connections and groups are edited in the SSH tool (groups also in RDP and VNC). |
+| + Connection, + Group | Add a saved connection or a group. Same editor as the SSH tool; the group list includes **New group...**. |
+| Connection list | Saved connections under their groups, collapsible with `+` / `-`. Click one to connect. Row buttons: **e** edit, **x** delete (also removes its saved secret). Group headers have add, rename and delete buttons. Connections and groups are shared with SSH, and groups also with RDP and VNC. |
 | Path box | The current folder. Type a path and press Enter to jump there. |
 | Up, Refresh | Parent folder; reload the listing (also Backspace and F5). |
 | Upload... | Pick local files to send to the current folder. |
@@ -45,6 +47,8 @@ Selecting: click a row, Ctrl or Cmd click to add or remove, Shift click for a ra
 
 **Existing files.** If the target already exists, you are asked whether to replace it. Answering no skips that file.
 
+**Activity.** Below the transfers, **Activity** lists every upload, download, new folder, rename and delete since the app started, newest first, with the time, server (`user@host:port`), result (OK, Failed, Cancelled, Skipped), remote path, local path and size. It stays after **Clear finished** and after you disconnect, so one log can cover several servers. Click **Activity** to expand it. Up to 5,000 entries are kept; the oldest drop off first. **Clear** empties it after a confirmation.
+
 ## What the results do and do not tell you
 
 - Downloads are written to `<name>.part` and renamed only when complete; uploads are written to `.<name>.net3po-part` on the server and renamed into place. A failed or cancelled transfer removes its partial file and never leaves a half-written file under the real name. When replacing a file on the server, the old one is removed only after the new one has fully arrived.
@@ -58,13 +62,15 @@ Selecting: click a row, Ctrl or Cmd click to add or remove, Shift click for a ra
 
 The app opens an SSH connection to the host and port you pick, only when you click a connection or use quick connect, and moves only the files you choose. Nothing else is sent.
 
-Connections, keychain secrets and pinned host keys are the same ones the SSH tool uses; see [SSH](ssh.md#online-activity-and-privacy) for where each is stored. The listing and transfer list are held in memory only.
+Connections, keychain secrets and pinned host keys are the same ones the SSH tool uses; see [SSH](ssh.md#online-activity-and-privacy) for where each is stored. The listing, transfer list and activity log are held in memory only, and are gone when you quit, unless you export the activity.
 
 See [Privacy](../privacy.md).
 
 ## Export and projects
 
-There is no export or "Add to project". Downloaded files are ordinary files in the folder you picked.
+The **Activity** section has an **Export** menu (HTML, PDF, Markdown, Plain text, **Redacted...** and **Add to project**) and **Save CSV...**. The report has a summary (servers, time range, files and bytes uploaded and downloaded, other changes, failures) and the full activity table, oldest first. The CSV has one row per entry with columns `time, server, action, result, remote_path, local_path, bytes, detail`; every cell is quoted, and a value starting with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. See [Export and redaction](../export-and-redaction.md).
+
+Downloaded files are ordinary files in the folder you picked.
 
 ## Platform notes
 

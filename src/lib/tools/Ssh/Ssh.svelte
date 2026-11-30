@@ -1,9 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { confirm, open } from "@tauri-apps/plugin-dialog";
-  import { loadCollection, saveCollection } from "$lib/store";
-  import { selectOnFocus } from "$lib/actions/selectOnFocus";
   import {
     closeTab,
     connect,
@@ -14,24 +11,28 @@
   } from "$lib/ssh/sessions.svelte";
   import GroupDialog from "$lib/components/GroupDialog.svelte";
   import GroupedList from "$lib/components/GroupedList.svelte";
-  import { groupName, groups, groupTree, loadGroups, sortedGroups, UNGROUPED } from "$lib/groups.svelte";
+  import { groupName, groups, groupTree, loadGroups, UNGROUPED } from "$lib/groups.svelte";
+  import ConnectionDialog from "$lib/ssh/ConnectionDialog.svelte";
+  import {
+    blankConnection,
+    deleteConnection,
+    groupDeleted,
+    loadConnections,
+    parseQuick,
+    savedConnections,
+  } from "$lib/ssh/connections.svelte";
   import TermView from "./TermView.svelte";
 
-  let connections = $state<SshConnection[]>([]);
   let search = $state("");
   let error = $state("");
   let busy = $state(false);
   let quick = $state("");
 
-  // Connection editor.
-  interface Form {
-    mode: "new" | "edit";
-    conn: SshConnection;
-    secret: string;
-    saveSecret: boolean;
-    hasSecret: boolean;
-  }
-  let form = $state<Form | null>(null);
+  // Connection editor, also used to save an ad hoc connection.
+  let form = $state<{ mode: "new" | "edit" | "adhoc"; conn: SshConnection; secret?: string } | null>(null);
+
+  /** The last quick connection that logged in, offered for saving. */
+  let adhoc = $state<{ conn: SshConnection; secret?: string } | null>(null);
 
   let newGroup = $state(false);
 
@@ -59,99 +60,40 @@
     try {
       await loadGroups();
       if (groups.error) error = groups.error;
-      connections = (await loadCollection<SshConnection>("ssh_connections")).items;
+      await loadConnections();
     } catch (e) {
       error = String(e);
     }
   });
-
-  async function persist() {
-    try {
-      await saveCollection("ssh_connections", connections);
-    } catch (e) {
-      error = String(e);
-    }
-  }
 
   let tree = $derived.by(() => {
     const q = search.trim().toLowerCase();
     const match = (c: SshConnection) =>
       !q || `${c.name} ${c.host} ${c.user} ${c.notes}`.toLowerCase().includes(q);
-    return groupTree(connections, match, { searching: !!q, keepEmpty: true });
+    return groupTree(savedConnections.list, match, { searching: !!q, keepEmpty: true });
   });
-
-  function blank(groupId: string | null): SshConnection {
-    return { id: crypto.randomUUID(), groupId, name: "", host: "", port: 22, user: "", auth: "password", keyPath: "", notes: "" };
-  }
 
   function newConnection(groupId: string | null = null) {
     error = "";
-    form = { mode: "new", conn: blank(groupId === UNGROUPED ? null : groupId), secret: "", saveSecret: true, hasSecret: false };
+    form = { mode: "new", conn: blankConnection(groupId === UNGROUPED ? null : groupId) };
   }
 
-  async function editConnection(c: SshConnection) {
+  function editConnection(c: SshConnection) {
     error = "";
-    const hasSecret = await invoke<boolean>("ssh_secret_has", { id: c.id }).catch(() => false);
-    form = { mode: "edit", conn: { ...c }, secret: "", saveSecret: true, hasSecret };
+    form = { mode: "edit", conn: c };
   }
 
-  async function saveForm() {
-    if (!form) return;
-    const c = form.conn;
-    c.name = c.name.trim() || c.host.trim();
-    c.host = c.host.trim();
-    c.user = c.user.trim();
-    c.port = Number(c.port) || 22;
-    if (!c.host || !c.user) {
-      error = "Host and user are required.";
-      return;
-    }
-    if (c.port < 1 || c.port > 65535) {
-      error = "Port must be 1 to 65535.";
-      return;
-    }
+  async function removeConnection(c: SshConnection) {
     try {
-      if (form.secret && form.saveSecret) {
-        await invoke("ssh_secret_set", { id: c.id, secret: form.secret });
-      }
+      await deleteConnection(c);
     } catch (e) {
       error = String(e);
-      return;
     }
-    const i = connections.findIndex((x) => x.id === c.id);
-    if (i >= 0) connections[i] = c;
-    else connections.push(c);
-    form = null;
-    error = "";
-    await persist();
   }
 
-  async function forgetSecret() {
-    if (!form) return;
-    await invoke("ssh_secret_delete", { id: form.conn.id }).catch((e) => (error = String(e)));
-    form.hasSecret = false;
-  }
-
-  async function deleteConnection(c: SshConnection) {
-    const ok = await confirm(`Delete connection "${c.name}"? Its saved password is removed from the keychain too.`, {
-      title: "Delete connection",
-      kind: "warning",
-    });
-    if (!ok) return;
-    connections = connections.filter((x) => x.id !== c.id);
-    await invoke("ssh_secret_delete", { id: c.id }).catch(() => {});
-    await persist();
-  }
-
-  /** A group was deleted: its connections are now ungrouped. */
-  function groupDeleted(id: string) {
-    for (const c of connections) if (c.groupId === id) c.groupId = null;
-  }
-
-  async function browseKey() {
-    if (!form) return;
-    const path = await open({ multiple: false });
-    if (typeof path === "string") form.conn.keyPath = path;
+  function saveAdhoc() {
+    if (!adhoc) return;
+    form = { mode: "adhoc", conn: adhoc.conn, secret: adhoc.secret };
   }
 
   function params(c: SshConnection, saved: boolean, secret?: string, save?: boolean, trust?: string): ConnectParams {
@@ -188,6 +130,8 @@
       const out = await connect(params(c, saved, secret, save, trust), c.name || `${c.user}@${c.host}`);
       if (out.type === "hostKey") {
         hostKey = { outcome: out, conn: c, saved, secret, save };
+      } else if (!saved) {
+        adhoc = { conn: c, secret };
       }
     } catch (e) {
       const msg = String(e);
@@ -219,22 +163,11 @@
 
   /** `user@host[:port]` for a one-off, unsaved connection. */
   async function quickConnect() {
-    const m = quick.trim().match(/^([^@\s]+)@(\[[^\]]+\]|[^:\s]+)(?::(\d+))?$/);
-    if (!m) {
+    const c = parseQuick(quick);
+    if (!c) {
       error = "Quick connect takes user@host or user@host:port.";
       return;
     }
-    const c: SshConnection = {
-      id: crypto.randomUUID(),
-      groupId: null,
-      name: `${m[1]}@${m[2]}`,
-      host: m[2],
-      port: m[3] ? Number(m[3]) : 22,
-      user: m[1],
-      auth: "password",
-      keyPath: "",
-      notes: "",
-    };
     await start(c, false);
   }
 </script>
@@ -252,6 +185,13 @@
       />
       <button class="small" onclick={quickConnect} disabled={busy}>Go</button>
     </div>
+    {#if adhoc}
+      <div class="adhoc">
+        <span class="mono" title={`${adhoc.conn.user}@${adhoc.conn.host}:${adhoc.conn.port}`}>{adhoc.conn.name}</span>
+        <button class="link" onclick={saveAdhoc}>Save to a group...</button>
+        <button class="icon" title="Dismiss" onclick={() => (adhoc = null)}>x</button>
+      </div>
+    {/if}
     <input class="search" bind:value={search} placeholder="Search connections" spellcheck="false" />
     <div class="aside-actions">
       <button class="small" onclick={() => newConnection(null)}>+ Connection</button>
@@ -267,7 +207,7 @@
           </button>
           <div class="row-actions">
             <button class="icon" title="Edit" onclick={() => editConnection(c)}>e</button>
-            <button class="icon" title="Delete" onclick={() => deleteConnection(c)}>x</button>
+            <button class="icon" title="Delete" onclick={() => removeConnection(c)}>x</button>
           </div>
         </div>
       {/snippet}
@@ -315,53 +255,15 @@
 </div>
 
 {#if form}
-  <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (form = null)}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="Connection">
-      <h2>{form.mode === "new" ? "New connection" : "Edit connection"}</h2>
-      <div class="grid">
-        <label>Name <input bind:value={form.conn.name} placeholder="Core switch" /></label>
-        <label>
-          Group
-          <select bind:value={form.conn.groupId}>
-            <option value={null}>Ungrouped</option>
-            {#each sortedGroups() as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-          </select>
-        </label>
-        <label class="wide">Host <input class="mono" bind:value={form.conn.host} placeholder="10.0.0.1 or fw01.example.com" spellcheck="false" autocapitalize="off" /></label>
-        <label>Port <input class="mono" type="number" min="1" max="65535" bind:value={form.conn.port} use:selectOnFocus /></label>
-        <label>User <input class="mono" bind:value={form.conn.user} placeholder="admin" spellcheck="false" autocapitalize="off" /></label>
-        <label>
-          Authentication
-          <select bind:value={form.conn.auth}>
-            <option value="password">Password</option>
-            <option value="key">Private key</option>
-          </select>
-        </label>
-        {#if form.conn.auth === "key"}
-          <label class="wide">
-            Key file
-            <span class="inline">
-              <input class="mono" bind:value={form.conn.keyPath} placeholder="~/.ssh/id_ed25519" spellcheck="false" />
-              <button class="small" onclick={browseKey}>Browse</button>
-            </span>
-          </label>
-        {/if}
-        <label class="wide">
-          {form.conn.auth === "key" ? "Key passphrase" : "Password"}
-          <input type="password" bind:value={form.secret} placeholder={form.hasSecret ? "Saved in keychain (type to replace)" : form.conn.auth === "key" ? "Leave empty if the key has none" : "Asked on connect if not saved"} autocomplete="off" />
-        </label>
-        <div class="wide row">
-          <label class="check"><input type="checkbox" bind:checked={form.saveSecret} /> Save in OS keychain</label>
-          {#if form.hasSecret}<button class="link" onclick={forgetSecret}>Remove saved secret</button>{/if}
-        </div>
-        <label class="wide">Notes <textarea bind:value={form.conn.notes} rows="2" placeholder="Site, rack, ticket"></textarea></label>
-      </div>
-      <div class="dialog-actions">
-        <button class="small" onclick={() => (form = null)}>Cancel</button>
-        <button class="primary" onclick={saveForm}>Save</button>
-      </div>
-    </div>
-  </div>
+  <ConnectionDialog
+    mode={form.mode}
+    conn={form.conn}
+    secret={form.secret}
+    onclose={(c) => {
+      if (c && form?.mode === "adhoc") adhoc = null;
+      form = null;
+    }}
+  />
 {/if}
 
 {#if newGroup}
@@ -436,9 +338,7 @@
     gap: 0.5rem;
   }
 
-  input,
-  select,
-  textarea {
+  input {
     box-sizing: border-box;
     width: 100%;
     background: var(--input-bg);
@@ -450,9 +350,7 @@
     font-family: inherit;
   }
 
-  input:focus,
-  select:focus,
-  textarea:focus {
+  input:focus {
     outline: none;
     border-color: var(--accent);
   }
@@ -468,6 +366,27 @@
 
   .quick input {
     font-family: var(--mono);
+  }
+
+  .adhoc {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    padding: 0.3rem 0.45rem;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+  }
+
+  .adhoc .mono {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adhoc .link {
+    padding: 0;
   }
 
   .aside-actions {
@@ -522,7 +441,6 @@
     color: #fff;
   }
 
-
   .conn {
     display: flex;
     align-items: center;
@@ -537,9 +455,6 @@
   .conn:hover .row-actions {
     display: flex;
   }
-
-
-
 
   .conn-main {
     flex: 1 1 auto;
@@ -666,7 +581,6 @@
     margin: 0.3rem 0;
   }
 
-
   .busy {
     padding: 0 1rem;
   }
@@ -715,35 +629,6 @@
 
   .danger-text {
     color: var(--error-fg);
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.6rem 0.8rem;
-  }
-
-  .grid label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.76rem;
-    color: var(--muted);
-  }
-
-  .wide {
-    grid-column: 1 / -1;
-  }
-
-  .inline {
-    display: flex;
-    gap: 0.3rem;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
   }
 
   label.check {
