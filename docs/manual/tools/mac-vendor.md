@@ -33,7 +33,7 @@ There are no other options.
 **Dataset line** (above the input):
 
 - Normal: "N assignments loaded (MA-L x, MA-M y, MA-S z), IEEE data of YYYY-MM-DD". ", downloaded" is added when you downloaded a newer copy in Settings, and ", from file" when the build used a local copy of the registry.
-- Warning: "Seed dataset (N entries). Build with network, or set OUI_DATA_FILE, to load the full IEEE registry." This build has only a small sample set, so most lookups will find no vendor.
+- Warning: "Seed dataset (N entries)." This build has only a small sample set (developer test builds), so most lookups will find no vendor.
 
 **Vendor**: the registered organization name, or "No matching vendor in the dataset".
 
@@ -92,7 +92,7 @@ Same on macOS, Windows and Linux.
 
 **"too many octets (maximum 8)".** Paste one address at a time.
 
-**Every lookup says "No matching vendor in the dataset".** Check the dataset line. If it says "Seed dataset", this build did not include the full registry. Click **Download latest** in Settings > MAC vendor database, use an official release, or rebuild with network access or with `OUI_DATA_FILE` pointing at a downloaded registry CSV.
+**Every lookup says "No matching vendor in the dataset".** Check the dataset line. If it says "Seed dataset", this build did not include the full registry. Click **Download latest** in Settings > MAC vendor database, or use v0.3.3 or later (v0.3.2 and earlier releases shipped with only the seed set).
 
 ## Related tools
 

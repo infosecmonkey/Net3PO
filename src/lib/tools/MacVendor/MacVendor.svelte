@@ -52,8 +52,8 @@
   {#if db}
     <div class="dbline" class:warn={db.source === "seed"}>
       {#if db.source === "seed"}
-        Seed dataset ({db.total} entries). Build with network, or set
-        OUI_DATA_FILE, to load the full IEEE registry.
+        Seed dataset ({db.total} entries), so most lookups will find nothing.
+        Download the full IEEE registry in Settings.
       {:else}
         {db.total.toLocaleString()} assignments loaded
         (MA-L {db.maL.toLocaleString()}, MA-M {db.maM.toLocaleString()}, MA-S {db.maS.toLocaleString()}){db.source === "file" ? ", from file" : ""}{db.source === "downloaded" ? ", downloaded" : ""}{db.ieeeDate ? `, IEEE data of ${db.ieeeDate}` : ""}. Update it in Settings.

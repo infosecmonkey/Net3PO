@@ -41,8 +41,10 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm check
 ```
 
-The MAC vendor database is built from the IEEE registry at compile time. Set
-`OUI_OFFLINE=1` to build offline with the bundled seed set.
+The MAC vendor database is embedded from a committed IEEE registry snapshot
+(`src-tauri/oui/`). Refresh it with `pnpm oui:snapshot` before a release, or
+build with `OUI_REFRESH=1` to fetch the live registry. `OUI_OFFLINE=1` uses a
+small seed set for fast test builds.
 
 ## Feedback and support
 
