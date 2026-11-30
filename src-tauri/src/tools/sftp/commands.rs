@@ -367,6 +367,21 @@ pub async fn sftp_remove(
 }
 
 /// Cancel a running transfer.
+/// Largest activity export written.
+const MAX_ACTIVITY_EXPORT: usize = 20 * 1024 * 1024;
+
+/// Save the activity list (CSV built by the panel) to a path the user chose
+/// in the save dialog.
+#[tauri::command]
+pub async fn sftp_save_activity(path: String, contents: String) -> Result<(), String> {
+    if contents.len() > MAX_ACTIVITY_EXPORT {
+        return Err("export larger than 20 MB".into());
+    }
+    tokio::fs::write(&path, contents)
+        .await
+        .map_err(|e| format!("could not write {path}: {e}"))
+}
+
 #[tauri::command]
 pub fn sftp_cancel(registry: State<'_, SftpRegistry>, transfer: u32) {
     if let Some(f) = registry

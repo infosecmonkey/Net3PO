@@ -1,25 +1,38 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { confirm, open } from "@tauri-apps/plugin-dialog";
-  import { loadCollection } from "$lib/store";
+  import { confirm, open, save } from "@tauri-apps/plugin-dialog";
   import type { ConnectOutcome, ConnectParams, SshConnection } from "$lib/ssh/sessions.svelte";
+  import ExportMenu from "$lib/components/ExportMenu.svelte";
+  import GroupDialog from "$lib/components/GroupDialog.svelte";
   import GroupedList from "$lib/components/GroupedList.svelte";
-  import { groupName, groups, groupTree, loadGroups } from "$lib/groups.svelte";
+  import { groupName, groupTree, loadGroups, UNGROUPED } from "$lib/groups.svelte";
+  import ConnectionDialog from "$lib/ssh/ConnectionDialog.svelte";
+  import {
+    blankConnection,
+    deleteConnection,
+    endpoint,
+    groupDeleted,
+    loadConnections,
+    parseQuick,
+    savedConnections,
+  } from "$lib/ssh/connections.svelte";
+  import { activityCsv, activityTime, actionLabel, buildActivityReport, statusLabel } from "./report";
   import {
     cancel,
+    clearActivity,
     clearFinished,
     disconnect,
     formatSize,
     formatTime,
     join,
     list,
+    logActivity,
     sftp,
     transfer,
     type Entry,
   } from "./state.svelte";
 
-  let connections = $state<SshConnection[]>([]);
   let search = $state("");
   let quick = $state("");
   let busy = $state(false);
@@ -44,13 +57,20 @@
   }
   let hostKey = $state<HostKey | null>(null);
 
+  // Saved connection editor, also used to save an ad hoc connection.
+  let form = $state<{ mode: "new" | "edit" | "adhoc"; conn: SshConnection; secret?: string } | null>(null);
+  let newGroup = $state(false);
+  /** The last quick connection that logged in, offered for saving. */
+  let adhoc = $state<{ conn: SshConnection; secret?: string } | null>(null);
+  let activityMsg = $state("");
+
   // New folder or rename.
   let nameForm = $state<{ mode: "mkdir" | "rename"; from: string; name: string } | null>(null);
 
   onMount(async () => {
     try {
       await loadGroups();
-      connections = (await loadCollection<SshConnection>("ssh_connections")).items;
+      await loadConnections();
     } catch (e) {
       error = String(e);
     }
@@ -64,8 +84,21 @@
     const q = search.trim().toLowerCase();
     const match = (c: SshConnection) =>
       !q || `${c.name} ${c.host} ${c.user} ${groupName(c.groupId)}`.toLowerCase().includes(q);
-    return groupTree(connections, match, { searching: !!q, keepEmpty: false });
+    return groupTree(savedConnections.list, match, { searching: !!q, keepEmpty: true });
   });
+
+  function newConnection(groupId: string | null = null) {
+    error = "";
+    form = { mode: "new", conn: blankConnection(groupId === UNGROUPED ? null : groupId) };
+  }
+
+  async function removeConnection(c: SshConnection) {
+    try {
+      await deleteConnection(c);
+    } catch (e) {
+      error = String(e);
+    }
+  }
 
   function params(c: SshConnection, saved: boolean, secret?: string, save?: boolean, trust?: string): ConnectParams {
     return {
@@ -105,6 +138,8 @@
       if (sftp.session !== null) await disconnect();
       sftp.session = out.session;
       sftp.title = c.name || `${c.user}@${c.host}`;
+      sftp.server = endpoint(c);
+      if (!saved) adhoc = { conn: c, secret };
       await list(".");
     } catch (e) {
       const msg = String(e);
@@ -135,25 +170,12 @@
   }
 
   async function quickConnect() {
-    const m = quick.trim().match(/^([^@\s]+)@(\[[^\]]+\]|[^:\s]+)(?::(\d+))?$/);
-    if (!m) {
+    const c = parseQuick(quick);
+    if (!c) {
       error = "Quick connect takes user@host or user@host:port.";
       return;
     }
-    await start(
-      {
-        id: crypto.randomUUID(),
-        groupId: null,
-        name: `${m[1]}@${m[2]}`,
-        host: m[2],
-        port: m[3] ? Number(m[3]) : 22,
-        user: m[1],
-        auth: "password",
-        keyPath: "",
-        notes: "",
-      },
-      false,
-    );
+    await start(c, false);
   }
 
   const cwd = $derived(sftp.listing?.path ?? ".");
@@ -224,15 +246,24 @@
     const f = nameForm;
     const name = f.name.trim();
     if (!name) return;
+    const dir = cwd;
+    if (f.mode === "rename" && name === f.from) {
+      nameForm = null;
+      return;
+    }
+    const action = f.mode === "mkdir" ? "mkdir" : "rename";
+    const remote = f.mode === "mkdir" ? join(dir, name) : `${join(dir, f.from)} -> ${join(dir, name)}`;
     try {
       if (f.mode === "mkdir") {
-        await invoke("sftp_mkdir", { session: sftp.session, dir: cwd, name });
-      } else if (name !== f.from) {
-        await invoke("sftp_rename", { session: sftp.session, dir: cwd, from: f.from, to: name });
+        await invoke("sftp_mkdir", { session: sftp.session, dir, name });
+      } else {
+        await invoke("sftp_rename", { session: sftp.session, dir, from: f.from, to: name });
       }
+      logActivity({ action, status: "done", remote, local: "", bytes: null, message: "" });
       nameForm = null;
-      await list(cwd);
+      await list(dir);
     } catch (e) {
+      logActivity({ action, status: "failed", remote, local: "", bytes: null, message: String(e) });
       sftp.error = String(e);
       nameForm = null;
     }
@@ -248,9 +279,12 @@
     });
     if (!ok) return;
     for (const e of items) {
+      const remote = join(cwd, e.name);
       try {
         await invoke("sftp_remove", { session: sftp.session, dir: cwd, name: e.name, folder: e.kind === "dir" });
+        logActivity({ action: "delete", status: "done", remote, local: "", bytes: null, message: e.kind === "dir" ? "folder" : "" });
       } catch (err) {
+        logActivity({ action: "delete", status: "failed", remote, local: "", bytes: null, message: String(err) });
         sftp.error = String(err);
         break;
       }
@@ -260,7 +294,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (nameForm || prompt || hostKey || sftp.session === null) return;
+    if (nameForm || prompt || hostKey || form || newGroup || sftp.session === null) return;
     const t = e.target as HTMLElement;
     if (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
     if (e.key === "Backspace" && (e.metaKey || e.ctrlKey)) {
@@ -290,6 +324,26 @@
     return s > 0.5 ? `${formatSize(Math.round(t.done / s))}/s` : "";
   }
 
+  async function saveCsv() {
+    activityMsg = "";
+    const path = await save({ defaultPath: "sftp-activity.csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
+    if (!path) return;
+    try {
+      await invoke("sftp_save_activity", { path, contents: activityCsv(sftp.activity) });
+      activityMsg = `Saved ${path.split(/[\\/]/).pop()}`;
+    } catch (e) {
+      activityMsg = String(e);
+    }
+  }
+
+  async function confirmClearActivity() {
+    const ok = await confirm(`Clear the activity log (${sftp.activity.length} entries)? Export it first if you need a record.`, {
+      title: "Clear activity",
+      kind: "warning",
+    });
+    if (ok) clearActivity();
+  }
+
   const hasFinished = $derived(sftp.transfers.some((t) => t.status !== "running"));
 </script>
 
@@ -308,22 +362,33 @@
       />
       <button class="small" onclick={quickConnect} disabled={busy}>Go</button>
     </div>
-    <input class="search" bind:value={search} placeholder="Search connections" spellcheck="false" />
-    {#if groups.list.length || connections.length}
-      <GroupedList scope="sftp" branches={tree} manage={false} emptyText={search ? "No matches." : "No saved connections yet."}>
-        {#snippet row(c: SshConnection)}
-          <div class="conn">
-            <button class="conn-main" onclick={() => start(c)} disabled={busy} title={c.notes || `${c.user}@${c.host}:${c.port}`}>
-              <span class="cname">{c.name}</span>
-              <span class="chost">{c.user}@{c.host}{c.port !== 22 ? `:${c.port}` : ""}</span>
-            </button>
-          </div>
-        {/snippet}
-      </GroupedList>
-    {:else}
-      <p class="hint">No saved connections yet.</p>
+    {#if adhoc}
+      <div class="adhoc">
+        <span class="mono" title={`${adhoc.conn.user}@${adhoc.conn.host}:${adhoc.conn.port}`}>{adhoc.conn.name}</span>
+        <button class="link" onclick={() => adhoc && (form = { mode: "adhoc", conn: adhoc.conn, secret: adhoc.secret })}>Save to a group...</button>
+        <button class="icon" title="Dismiss" onclick={() => (adhoc = null)}>x</button>
+      </div>
     {/if}
-    <p class="hint">Saved connections, groups, passwords and pinned host keys are shared with the SSH tool. Add or edit them there.</p>
+    <input class="search" bind:value={search} placeholder="Search connections" spellcheck="false" />
+    <div class="aside-actions">
+      <button class="small" onclick={() => newConnection(null)}>+ Connection</button>
+      <button class="small" onclick={() => (newGroup = true)}>+ Group</button>
+    </div>
+    <GroupedList scope="sftp" branches={tree} onadd={(id) => newConnection(id)} ondeleted={groupDeleted} emptyText={search ? "No matches." : "No connections."}>
+      {#snippet row(c: SshConnection)}
+        <div class="conn">
+          <button class="conn-main" onclick={() => start(c)} disabled={busy} title={c.notes || `${c.user}@${c.host}:${c.port}`}>
+            <span class="cname">{c.name}</span>
+            <span class="chost">{c.user}@{c.host}{c.port !== 22 ? `:${c.port}` : ""}</span>
+          </button>
+          <div class="row-actions">
+            <button class="icon" title="Edit" onclick={() => (form = { mode: "edit", conn: c })}>e</button>
+            <button class="icon" title="Delete" onclick={() => removeConnection(c)}>x</button>
+          </div>
+        </div>
+      {/snippet}
+    </GroupedList>
+    <p class="hint">Connections, groups, saved passwords and pinned host keys are shared with the SSH tool.</p>
   </aside>
 
   <section class="main">
@@ -429,8 +494,58 @@
         {/each}
       </div>
     {/if}
+
+    {#if sftp.activity.length}
+      <details class="activity">
+        <summary>
+          <strong>Activity</strong>
+          <span class="muted">{sftp.activity.length} entr{sftp.activity.length === 1 ? "y" : "ies"} this session</span>
+        </summary>
+        <div class="act-actions">
+          <ExportMenu build={() => buildActivityReport(sftp.activity)} name="sftp-activity" />
+          <button class="small" onclick={saveCsv}>Save CSV...</button>
+          <button class="link" onclick={confirmClearActivity}>Clear</button>
+          {#if activityMsg}<span class="small muted">{activityMsg}</span>{/if}
+        </div>
+        <div class="act-wrap">
+          <table class="act">
+            <thead><tr><th>Time</th><th>Server</th><th>Action</th><th>Result</th><th>Remote</th><th>Local</th><th class="num">Size</th></tr></thead>
+            <tbody>
+              {#each sftp.activity.slice(0, 500) as a, i (i)}
+                <tr title={a.message}>
+                  <td class="mono">{activityTime(a.time).slice(11)}</td>
+                  <td class="mono">{a.server}</td>
+                  <td>{actionLabel(a.action)}</td>
+                  <td class="res {a.status}">{statusLabel(a.status)}</td>
+                  <td class="mono path-cell" title={a.remote}>{a.remote}</td>
+                  <td class="mono path-cell" title={a.local}>{a.local}</td>
+                  <td class="num mono">{a.bytes === null ? "" : formatSize(a.bytes)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+        {#if sftp.activity.length > 500}<p class="hint">Showing the newest 500. Export includes all {sftp.activity.length}.</p>{/if}
+      </details>
+    {/if}
   </section>
 </div>
+
+{#if form}
+  <ConnectionDialog
+    mode={form.mode}
+    conn={form.conn}
+    secret={form.secret}
+    onclose={(c) => {
+      if (c && form?.mode === "adhoc") adhoc = null;
+      form = null;
+    }}
+  />
+{/if}
+
+{#if newGroup}
+  <GroupDialog group={null} onclose={() => (newGroup = false)} />
+{/if}
 
 {#if nameForm}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (nameForm = null)}>
@@ -697,6 +812,82 @@
 
   .kind.folder {
     color: var(--accent);
+  }
+
+  .aside-actions {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  .adhoc {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    padding: 0.3rem 0.45rem;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+  }
+
+  .adhoc .mono {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adhoc .link {
+    padding: 0;
+  }
+
+  .activity {
+    border-top: 1px solid var(--border);
+    margin-top: 0.6rem;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.78rem;
+  }
+
+  .activity summary {
+    cursor: pointer;
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+
+  .act-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+  }
+
+  .act-wrap {
+    max-height: 30vh;
+    overflow: auto;
+  }
+
+  .path-cell {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .res.done {
+    color: var(--st-ok, #2ea043);
+  }
+
+  .res.failed {
+    color: var(--error-fg);
+  }
+
+  .res.cancelled,
+  .res.skipped {
+    color: var(--muted);
   }
 
   .transfers {

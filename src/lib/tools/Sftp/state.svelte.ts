@@ -39,6 +39,26 @@ export interface Transfer {
 /** Transfers kept in the list. */
 const MAX_TRANSFERS = 200;
 
+export type ActivityAction = "upload" | "download" | "mkdir" | "rename" | "delete";
+export type ActivityStatus = "done" | "failed" | "cancelled" | "skipped";
+
+/** One file operation, kept for the activity report. */
+export interface Activity {
+  /** Unix milliseconds when it finished. */
+  time: number;
+  /** user@host:port of the session. */
+  server: string;
+  action: ActivityAction;
+  status: ActivityStatus;
+  remote: string;
+  local: string;
+  bytes: number | null;
+  message: string;
+}
+
+/** Activity entries kept; the oldest drop off first. */
+export const MAX_ACTIVITY = 5000;
+
 export const sftp = $state<{
   session: number | null;
   title: string;
@@ -49,6 +69,10 @@ export const sftp = $state<{
   transfers: Transfer[];
   /** Last local folder downloads went to. */
   downloadDir: string;
+  /** user@host:port of the open session, for the activity log. */
+  server: string;
+  /** Every upload, download, new folder, rename and delete this run, newest first. */
+  activity: Activity[];
 }>({
   session: null,
   title: "",
@@ -58,7 +82,18 @@ export const sftp = $state<{
   error: "",
   transfers: [],
   downloadDir: "",
+  server: "",
+  activity: [],
 });
+
+/** Record a finished operation. */
+export function logActivity(a: Omit<Activity, "time" | "server">) {
+  sftp.activity = [{ ...a, time: Date.now(), server: sftp.server }, ...sftp.activity].slice(0, MAX_ACTIVITY);
+}
+
+export function clearActivity() {
+  sftp.activity = [];
+}
 
 /** Join a remote folder and a name. */
 export function join(dir: string, name: string): string {
@@ -86,6 +121,7 @@ export async function disconnect() {
   sftp.listing = null;
   sftp.selected = [];
   sftp.title = "";
+  sftp.server = "";
   if (s !== null) await invoke("sftp_close", { session: s }).catch(() => {});
 }
 
@@ -123,6 +159,12 @@ export async function transfer(
   };
   sftp.transfers = [row, ...sftp.transfers].slice(0, MAX_TRANSFERS);
   const live = () => sftp.transfers.find((t) => t.id === id);
+  const action: ActivityAction = direction === "up" ? "upload" : "download";
+  const remoteOf = (p?: string) =>
+    direction === "down" ? String(args.remote ?? "") : (p ?? join(String(args.dir ?? ""), name));
+  const localOf = (p?: string) => (direction === "up" ? String(args.local ?? "") : (p ?? String(args.dir ?? "")));
+  const log = (status: ActivityStatus, p: string | undefined, bytes: number | null, message: string) =>
+    logActivity({ action, status, remote: remoteOf(p), local: localOf(p), bytes, message });
   const command = direction === "up" ? "sftp_upload" : "sftp_download";
   let overwrite = false;
   for (;;) {
@@ -152,6 +194,7 @@ export async function transfer(
           t.status = "cancelled";
           t.message = "Skipped: already exists";
         }
+        log("skipped", out.path, null, "already exists");
         return false;
       }
       if (t) {
@@ -165,6 +208,8 @@ export async function transfer(
           t.message = "Cancelled";
         }
       }
+      if (out.type === "done") log("done", out.path, out.bytes, "");
+      else log("cancelled", undefined, live()?.done ?? null, "cancelled");
       return out.type === "done";
     } catch (e) {
       const t = live();
@@ -172,6 +217,7 @@ export async function transfer(
         t.status = "failed";
         t.message = String(e);
       }
+      log("failed", undefined, null, String(e));
       return false;
     }
   }
