@@ -12,7 +12,7 @@ nothing anywhere unless you click a button that does a network job.
   FortiGate Sniffer to PCAP, the Fortinet Command Builder and Network Snapshot (which reads
   local configuration with the OS's own commands).
 - **Network tools send traffic only to the target you enter, only when you click:** Dig, DNS
-  Analyzer, NTP Checker, Port Scanner, Visual Traceroute, HTTP Troubleshooter, Socket Tools,
+  Analyzer, NTP Checker, Port Scanner, Visual Traceroute, HTTP Troubleshooter, Traffic Generator, Socket Tools,
   Connectivity Monitor, Throughput Tester (client mode), Wake-on-LAN, SNMP Walk and Sweep, Switch Port Mapper, TLS Inspector, LDAPS Tester,
   SSH and SFTP. DNS Benchmark queries only the resolvers you tick, only when you click **Run**. RDP and VNC send nothing themselves: they open your installed
   client, which connects to the host you pick.

@@ -47,4 +47,5 @@ pub mod tftp_server;
 pub mod timestamp;
 pub mod tls_inspector;
 pub mod traceroute;
+pub mod traffic_gen;
 pub mod wake_on_lan;
