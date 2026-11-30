@@ -1,0 +1,86 @@
+// Sidebar search: extra words each tool answers to, beyond its name and
+// group, and the matcher that filters the sidebar as you type.
+
+import type { ToolDef, ToolGroup } from "./registry";
+
+/** Search terms per tool id. Protocols, commands and jobs people type. */
+export const KEYWORDS: Record<string, string> = {
+  projects: "workspace notes case ticket evidence reports",
+  "dns-analyzer": "dns audit spf dmarc dkim mx dnssec ns email domain mail",
+  "email-analyzer": "email mail header headers spf dkim dmarc received phishing smtp",
+  "tls-inspector": "tls ssl certificate cert https chain cipher expiry handshake x509",
+  "ldaps-tester": "ldap ldaps active directory ad bind starttls 636 389 kerberos domain controller",
+  "cert-converter": "certificate cert pem der p7b pfx p12 pkcs12 pkcs7 key chain convert openssl x509",
+  "jwt-saml": "jwt saml token oauth oidc sso assertion jws decode",
+  "event-log": "windows event log evtx security logon csv",
+  "pcap-inspector": "pcap pcapng capture wireshark packets sanitize extract tcpdump",
+  "ioc-extractor": "ioc indicators threat ip domain hash url defang",
+  "config-diff": "config diff compare configuration changes",
+  "script-decoder": "script powershell base64 obfuscated decode malware deobfuscate",
+  "encoder-workbench": "encode decode base64 hex url rot13 gzip cyberchef",
+  dig: "dns dig nslookup lookup records resolve a aaaa mx txt ns cname soa ptr srv caa",
+  "dns-benchmark": "dns benchmark resolver speed doh dot latency jumper",
+  "ntp-checker": "ntp time clock sync offset stratum",
+  "port-scanner": "port scan scanner nmap tcp connect open ports services",
+  traceroute: "traceroute tracert path hops mtr pmtu mtu route latency",
+  "http-troubleshooter": "http https curl web request headers redirect status proxy",
+  "traffic-generator": "traffic generator test replay pcap scapy firewall policy load eicar tcp udp dns http icmp",
+  "socket-tools": "socket tcp udp netcat nc telnet listen send banner",
+  "conn-monitor": "connectivity monitor ping uptime outage latency loss",
+  iperf: "iperf iperf3 throughput bandwidth speed test",
+  "net-snapshot": "network snapshot interfaces routes arp ip config ipconfig ifconfig",
+  "wake-on-lan": "wake on lan wol magic packet",
+  lldp: "lldp cdp neighbors switch discovery topology",
+  "snmp-walk": "snmp walk mib oid get v1 v2c v3 community",
+  "snmp-sweep": "snmp sweep subnet discovery scan inventory",
+  "port-mapper": "switch port mapper mac address table fdb bridge snmp",
+  "dhcp-monitor": "dhcp rogue server offer discover monitor",
+  "syslog-server": "syslog server logs 514 collector udp tcp",
+  "tftp-server": "tftp server 69 firmware upload download",
+  ssh: "ssh remote terminal shell console putty cli",
+  sftp: "sftp remote scp file transfer upload download ssh",
+  rdp: "rdp remote desktop windows mstsc",
+  vnc: "vnc remote desktop screen",
+  "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard",
+  "timestamp-converter": "timestamp epoch unix time date convert",
+  "hash-calculator": "hash md5 sha1 sha256 sha512 checksum",
+  "mtu-calculator": "mtu mss overhead ipsec gre vxlan tunnel fragmentation",
+  "regex-builder": "regex regular expression pattern match",
+  "grep-builder": "grep command search regex findstr select-string",
+  "filter-builder": "filter bpf tcpdump wireshark capture display filter sniffer",
+  "mac-vendor": "mac address vendor oui manufacturer ieee lookup",
+  obfuscator: "obfuscate redact sanitize anonymize scrub config ip",
+  "forti-builder": "fortinet fortigate fortios command cli builder",
+  "forti-sniffer": "fortinet fortigate sniffer diagnose pcap convert",
+  "debug-flow": "fortinet fortigate debug flow diagnose policy trace",
+  "session-list": "fortinet fortigate session list diagnose sys session",
+  settings: "settings preferences options clients update",
+};
+
+/** Lower-case words of a query, empty when there is nothing to match. */
+export function terms(query: string): string[] {
+  return query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+/** Words a tool is matched against: name, id and keywords (not the group, or "snmp" would list the whole Discovery and SNMP group). */
+function words(t: ToolDef): string[] {
+  return `${t.name} ${t.id} ${KEYWORDS[t.id] ?? ""}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+/**
+ * True when every term starts one of the tool's words, so "dns" finds Dig
+ * and "ip" does not match inside "script".
+ */
+export function matches(t: ToolDef, query: string[]): boolean {
+  const w = words(t);
+  return query.every((q) => w.some((x) => x.startsWith(q)));
+}
+
+/** Groups narrowed to matching tools; empty groups are dropped. */
+export function filterGroups(groups: ToolGroup[], query: string): ToolGroup[] {
+  const q = terms(query);
+  if (!q.length) return groups;
+  return groups
+    .map((g) => ({ category: g.category, tools: g.tools.filter((t) => matches(t, q)) }))
+    .filter((g) => g.tools.length > 0);
+}
