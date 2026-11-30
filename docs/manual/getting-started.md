@@ -7,6 +7,9 @@ its own panel. It runs on macOS, Windows and Linux, needs no account, and sends 
 
 - **Sidebar (left):** tools grouped by job. Click a group name to collapse or expand it;
   **Expand all / Collapse all** sits at the top. The app remembers which groups you closed.
+  **Search tools** at the top (Cmd+K on macOS, Ctrl+K on Windows and Linux) filters the list by
+  name and by what a tool does: "dns" finds Dig, "spf" finds the DNS and Email Header analyzers,
+  "fortigate" finds the Fortinet tools. Arrow keys move the highlight, Enter opens it, Esc clears.
 - **Main area:** the selected tool.
 - **Notes (right, optional):** a pop-out for project notes, toggled with
   **Cmd+Shift+N** (macOS) or **Ctrl+Shift+N** (Windows, Linux). See

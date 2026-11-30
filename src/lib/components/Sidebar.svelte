@@ -1,5 +1,6 @@
 <script lang="ts">
   import { toolGroups } from "$lib/tools/registry";
+  import { filterGroups } from "$lib/tools/search";
   import Icon from "./icons/Icon.svelte";
   import logoLight from "$lib/assets/net3po-logo-light.png";
   import logoDark from "$lib/assets/net3po-logo-dark.png";
@@ -16,6 +17,55 @@
   // Re-read when Settings change which remote clients are available.
   const groups = $derived(toolGroups());
   let aboutOpen = $state(false);
+
+  // Search: filters the list as you type; every group with a match opens.
+  let query = $state("");
+  let searchEl = $state<HTMLInputElement>();
+  let highlight = $state(0);
+  const searching = $derived(query.trim() !== "");
+  const shown = $derived(filterGroups(groups, query));
+  const matches = $derived(searching ? shown.flatMap((g) => g.tools).filter((t) => t.enabled) : []);
+
+  $effect(() => {
+    void query;
+    highlight = 0;
+  });
+
+  function choose(id: string) {
+    onselect(id);
+    query = "";
+    searchEl?.blur();
+  }
+
+  function onSearchKey(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (query) query = "";
+      else searchEl?.blur();
+    } else if (e.key === "Enter") {
+      const t = matches[highlight];
+      if (t) {
+        e.preventDefault();
+        choose(t.id);
+      }
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!matches.length) return;
+      e.preventDefault();
+      const n = matches.length;
+      highlight = (highlight + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+    }
+  }
+
+  // Cmd/Ctrl+K jumps to the search box from anywhere.
+  function onWindowKey(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      searchEl?.focus();
+      searchEl?.select();
+    }
+  }
+
+  const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
   // Collapsed groups, remembered on this computer. Everything starts
   // expanded; the group holding the open tool always stays open.
@@ -43,7 +93,7 @@
   }
 
   function isOpen(category: string): boolean {
-    return !collapsed.includes(category) || holdsSelected(category);
+    return searching || !collapsed.includes(category) || holdsSelected(category);
   }
 
   function toggle(category: string) {
@@ -61,7 +111,10 @@
   }
 </script>
 
+<svelte:window onkeydown={onWindowKey} />
+
 <nav class="sidebar">
+  <div class="top">
   <div class="brand">
     <picture>
       <source srcset={logoDark} media="(prefers-color-scheme: dark)" />
@@ -89,10 +142,31 @@
       </button>
     </span>
   </div>
-  <div class="all-row">
-    <button class="all" onclick={toggleAll}>{anyCollapsed ? "Expand all" : "Collapse all"}</button>
+  <div class="search">
+    <span class="search-icon"><Icon name="search" size={13} /></span>
+    <input
+      bind:this={searchEl}
+      bind:value={query}
+      onkeydown={onSearchKey}
+      type="search"
+      placeholder="Search tools"
+      aria-label="Search tools"
+      title={`Search tools (${isMac ? "Cmd" : "Ctrl"}+K). Enter opens the highlighted tool, Esc clears.`}
+      spellcheck="false"
+      autocomplete="off"
+      autocapitalize="off"
+    />
+    <kbd>{isMac ? "⌘K" : "Ctrl+K"}</kbd>
   </div>
-  {#each groups as group (group.category)}
+  </div>
+  {#if !searching}
+    <div class="all-row">
+      <button class="all" onclick={toggleAll}>{anyCollapsed ? "Expand all" : "Collapse all"}</button>
+    </div>
+  {:else if !shown.length}
+    <p class="none">No tools match "{query.trim()}".</p>
+  {/if}
+  {#each shown as group (group.category)}
     {@const open = isOpen(group.category)}
     <div class="group">
       <button
@@ -112,8 +186,9 @@
             <button
               class="tool"
               class:active={tool.id === selected}
+              class:hl={searching && matches[highlight]?.id === tool.id}
               disabled={!tool.enabled}
-              onclick={() => tool.enabled && onselect(tool.id)}
+              onclick={() => tool.enabled && (searching ? choose(tool.id) : onselect(tool.id))}
             >
               <span class="tool-icon"><Icon name={tool.icon} /></span>
               <span class="tool-name">{tool.name}</span>
@@ -148,10 +223,16 @@
     font-size: 1rem;
     letter-spacing: 0.02em;
     padding: 1rem 0.75rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Logo and search stay put while the tool list scrolls. */
+  .top {
     position: sticky;
     top: 0;
+    z-index: 1;
     background: var(--sidebar-bg);
-    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.45rem;
   }
 
   .brand picture,
@@ -237,15 +318,16 @@
     border: none;
     text-align: left;
     font-size: 0.7rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--muted);
+    color: var(--accent);
     padding: 0.15rem 1rem 0.25rem;
     cursor: pointer;
   }
 
   .group-label:hover {
-    color: var(--fg);
+    opacity: 0.8;
   }
 
   .chev {
@@ -262,9 +344,63 @@
     margin-left: auto;
     font-size: 0.62rem;
     letter-spacing: 0;
-    border: 1px solid var(--border);
+    font-weight: 500;
+    border: 1px solid currentColor;
     border-radius: 8px;
     padding: 0 0.35rem;
+  }
+
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin: 0.6rem 0.75rem 0;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 0.5rem;
+    display: flex;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .search input {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--fg);
+    font-size: 0.8rem;
+    padding: 0.35rem 3.2rem 0.35rem 1.7rem;
+  }
+
+  .search input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .search input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .search kbd {
+    position: absolute;
+    right: 0.45rem;
+    font-family: inherit;
+    font-size: 0.62rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0 0.25rem;
+    pointer-events: none;
+  }
+
+  .none {
+    margin: 0.8rem 1rem;
+    font-size: 0.78rem;
+    color: var(--muted);
   }
 
   ul {
@@ -290,6 +426,11 @@
 
   .tool:hover:not(:disabled) {
     background: var(--hover);
+  }
+
+  .tool.hl {
+    background: var(--hover);
+    border-left-color: var(--accent);
   }
 
   .tool.active {
