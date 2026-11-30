@@ -13,7 +13,7 @@ nothing anywhere unless you click a button that does a network job.
   local configuration with the OS's own commands).
 - **Network tools send traffic only to the target you enter, only when you click:** Dig, DNS
   Analyzer, NTP Checker, Port Scanner, Visual Traceroute, HTTP Troubleshooter, Socket Tools,
-  Connectivity Monitor, Throughput Tester (client mode), Wake-on-LAN, SNMP Walk and Sweep, Switch Port Mapper, TLS Inspector,
+  Connectivity Monitor, Throughput Tester (client mode), Wake-on-LAN, SNMP Walk and Sweep, Switch Port Mapper, TLS Inspector, LDAPS Tester,
   SSH and SFTP. DNS Benchmark queries only the resolvers you tick, only when you click **Run**. RDP and VNC send nothing themselves: they open your installed
   client, which connects to the host you pick.
 - **Listeners accept traffic only while running:** Syslog Server, TFTP Server, DHCP Monitor and
@@ -36,6 +36,7 @@ nothing anywhere unless you click a button that does a network job.
 | Network snapshots | App data folder, `snapshots/` |
 | Tool history and settings (for example recent targets) | App data folder |
 | Unsaved note draft, sidebar layout, redaction settings | App's local web storage |
+| LDAPS Tester form (never passwords) | App data folder (`ldaps_settings`) |
 | Obfuscator categories, rules and exclusions (never its mapping, which stays in memory) | App data folder (`obfuscator_settings`) |
 
 App data folder:

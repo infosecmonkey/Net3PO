@@ -40,6 +40,7 @@ use tools::http_client::commands::http_send;
 use tools::ioc::commands::{ioc_extract, ioc_transform};
 use tools::iperf::commands::{IperfRegistry, iperf_client, iperf_detect, iperf_server, iperf_stop};
 use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_scan};
+use tools::ldaps_tester::commands::{LdapsRegistry, ldaps_cancel, ldaps_test};
 use tools::lldp::commands::{LldpRegistry, lldp_listen, lldp_read_file, lldp_status, lldp_stop};
 use tools::mac_vendor::commands::{mac_db_info, mac_lookup};
 use tools::mtu_calc::commands::mtu_calculate;
@@ -93,6 +94,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(ScanRegistry::default())
         .manage(BenchRegistry::default())
+        .manage(LdapsRegistry::default())
         .manage(PcapRegistry::default())
         .manage(HashRegistry::default())
         .manage(MonitorRegistry::default())
@@ -247,6 +249,8 @@ pub fn run() {
             tls_decode_file,
             tls_inspect,
             tls_test_suites,
+            ldaps_test,
+            ldaps_cancel,
             sock_send,
             sock_listen,
             sock_timing,
