@@ -27,6 +27,7 @@ pub const COLLECTIONS: &[&str] = &[
     "rdp_hosts",
     "vnc_hosts",
     "dns_resolvers",
+    "ldaps_settings",
 ];
 
 /// Largest collection file accepted, on load and on save.

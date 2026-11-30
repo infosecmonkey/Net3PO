@@ -13,7 +13,7 @@ app from the help button.
 | Group | Tools |
 | --- | --- |
 | Workspace | Projects: collect results and notes from several tools and export one report (HTML, PDF, Markdown, text), redacted if needed |
-| Analysis | DNS Analyzer (SPF, DMARC, DKIM, MX, DNSSEC, NS), Email Header Analyzer, TLS Inspector, Certificate Converter (PEM, DER, P7B, PFX; chain and key matching), JWT / SAML Inspector, Windows Event Log, PCAP Inspector (with clean copies for sharing and extraction of HTTP, FTP and TFTP files and G.711 calls), IOC Extractor, Config Diff, Script Decoder (unwraps obfuscated Python, JavaScript, Bash and PowerShell statically), Encoder Workbench (with a shell command explainer) |
+| Analysis | DNS Analyzer (SPF, DMARC, DKIM, MX, DNSSEC, NS), Email Header Analyzer, TLS Inspector, LDAPS Tester (trust, TLS, bind and search, with Active Directory error codes), Certificate Converter (PEM, DER, P7B, PFX; chain and key matching), JWT / SAML Inspector, Windows Event Log, PCAP Inspector (with clean copies for sharing and extraction of HTTP, FTP and TFTP files and G.711 calls), IOC Extractor, Config Diff, Script Decoder (unwraps obfuscated Python, JavaScript, Bash and PowerShell statically), Encoder Workbench (with a shell command explainer) |
 | Troubleshooting | Dig, DNS Benchmark (UDP, TCP, DoT, DoH), NTP Checker, Port Scanner (TCP connect), Visual Traceroute with Path MTU, HTTP Troubleshooter, Socket Tools, Connectivity Monitor, Throughput Tester (iperf3 compatible), Network Snapshot, Wake-on-LAN |
 | Discovery and SNMP | LLDP / CDP Neighbors, SNMP Walk (v1, v2c, v3), SNMP Sweep, Switch Port Mapper, DHCP Monitor (rogue server detection) |
 | Servers | Syslog Server, TFTP Server |
@@ -41,8 +41,10 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm check
 ```
 
-The MAC vendor database is built from the IEEE registry at compile time. Set
-`OUI_OFFLINE=1` to build offline with the bundled seed set.
+The MAC vendor database is embedded from a committed IEEE registry snapshot
+(`src-tauri/oui/`). Refresh it with `pnpm oui:snapshot` before a release, or
+build with `OUI_REFRESH=1` to fetch the live registry. `OUI_OFFLINE=1` uses a
+small seed set for fast test builds.
 
 ## Feedback and support
 

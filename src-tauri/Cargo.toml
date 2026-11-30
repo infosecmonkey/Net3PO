@@ -21,6 +21,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 ureq = "2"
+flate2 = "1"
 
 [dependencies]
 tauri = { version = "2", features = [] }
@@ -58,6 +59,10 @@ x509-parser = { version = "0.18", features = ["verify"] }
 # Certificate converter: PKCS#12 read/write, key formats and legacy
 # encrypted PEM keys. All pure Rust; most already in the tree via russh.
 p12-keystore = "0.4"
+# LDAPS tester: async LDAP over the same rustls/ring stack, and the OS trust
+# store so enterprise CAs installed on the machine are honored.
+ldap3 = { version = "0.12", default-features = false, features = ["tls-rustls-ring"] }
+rustls-native-certs = "0.8"
 pkcs8 = { version = "0.11", features = ["encryption", "3des"] }
 p256 = { version = "0.14", default-features = false, features = ["arithmetic"] }
 p384 = { version = "0.14", default-features = false, features = ["arithmetic"] }

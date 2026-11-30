@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "licenses:check": "node scripts/check-npm-licenses.mjs",
     "notices": "node scripts/notices.mjs",
-    "manual": "node scripts/build-manual.mjs"
+    "manual": "node scripts/build-manual.mjs",
+    "oui:snapshot": "node scripts/update-oui-snapshot.mjs"
   },
   "private": true,
   "license": "Apache-2.0",
