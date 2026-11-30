@@ -22,7 +22,7 @@
 7. The session opens in a tab. Open more connections for more tabs.
 8. Switch to another tool: the SSH session bar appears at the top. Click **Dock terminal** to work in the session under that tool.
 
-For a one-off login, type `user@host` or `user@host:port` in the box at the top of the list and press Enter or click **Go**.
+For a one-off login, type `user@host` or `user@host:port` in the box at the top of the list and press Enter or click **Go**. After it logs in, **Save to a group...** appears under the box to save it as a connection, with the password you typed offered for the keychain.
 
 ## Inputs and options
 
@@ -30,7 +30,7 @@ Connection list (left side):
 
 | Control | What it does |
 |---|---|
-| Quick connect box | `user@host` or `user@host:port` (IPv6 in brackets, for example `admin@[2001:db8::1]:2222`). Password auth only. Nothing is saved except the pinned host key. |
+| Quick connect box | `user@host` or `user@host:port` (IPv6 in brackets, for example `admin@[2001:db8::1]:2222`). Password auth only. Nothing is saved except the pinned host key, unless you click **Save to a group...** afterwards. |
 | Search connections | Filters by name, host, user and notes. |
 | + Connection, + Group | Create a connection or a group. |
 | Group row | Collapse or expand (`+` / `-`), with a count. Row buttons: **+** add a connection to this group, **e** rename, **x** delete (its members in every tool move to Ungrouped). |
@@ -41,7 +41,7 @@ Connection editor:
 | Field | What it means | Default / accepted values |
 |---|---|---|
 | Name | Label in the list. If empty, the host is used. | Empty |
-| Group | Group to file it under. | Ungrouped |
+| Group | Group to file it under. **New group...** creates one without leaving the editor. | Ungrouped |
 | Host | Host name, IPv4 or IPv6 address. | Required |
 | Port | SSH port. | 22; 1 to 65535 |
 | User | Login name. At most 64 characters, no spaces. | Required |
@@ -85,7 +85,7 @@ The app opens a TCP connection to the host and port you pick, only when you clic
 What is stored, and where:
 
 - **Connections and groups** (name, host, port, user, auth type, key file path, notes) are saved in the app data folder as `ssh_connections` and `ssh_groups`. They contain no passwords.
-- **Passwords and key passphrases** are stored only in the OS keychain, under the service name `OmniPacket SSH`, one entry per saved connection. They are never sent back to the user interface; the editor only learns whether a secret exists. A secret typed in the connection editor is saved when you click Save. A secret typed in the connect prompt is saved only after a successful login, and only if you ticked the box. Quick connect never saves a secret.
+- **Passwords and key passphrases** are stored only in the OS keychain, under the service name `OmniPacket SSH`, one entry per saved connection. They are never sent back to the user interface; the editor only learns whether a secret exists. A secret typed in the connection editor is saved when you click Save. A secret typed in the connect prompt is saved only after a successful login, and only if you ticked the box. Quick connect saves a secret only if you then click **Save to a group...** and leave **Save in OS keychain** ticked.
 - **Pinned host keys** (host, port, algorithm, SHA256 fingerprint, date) are saved in the app data folder as `ssh_known_hosts`. They are separate from your OpenSSH `known_hosts` file, which is not read or changed.
 - **Private keys** are read from the path you give at connect time and are not copied.
 - Terminal output is held in memory only and is gone when you close the tab or the app.
