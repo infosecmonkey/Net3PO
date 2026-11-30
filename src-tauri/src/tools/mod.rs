@@ -22,6 +22,7 @@ pub mod http_client;
 pub mod ioc;
 pub mod iperf;
 pub mod jwt_saml;
+pub mod ldaps_tester;
 pub mod lldp;
 pub mod mac_vendor;
 pub mod mtu_calc;

@@ -1,5 +1,5 @@
-//! MAC vendor lookup. The IEEE registry CSV is fetched and embedded at build
-//! time (see build.rs). A newer copy downloaded from Settings, kept in the
+//! MAC vendor lookup. The IEEE registry CSV is embedded at build time from
+//! the committed snapshot in `oui/` (see build.rs). A newer copy downloaded from Settings, kept in the
 //! app data folder, is used instead when present and valid.
 
 pub mod commands;
@@ -12,11 +12,12 @@ use std::sync::{Arc, OnceLock, RwLock};
 
 use core::Database;
 
-/// The registry CSV embedded by build.rs. May be the live IEEE data, a file
-/// provided via OUI_DATA_FILE, or a small seed set when fetching was skipped.
+/// The registry CSV embedded by build.rs: the IEEE snapshot (or a fresh
+/// fetch with OUI_REFRESH), a file from OUI_DATA_FILE, or a small seed set
+/// with OUI_OFFLINE.
 const OUI_DATA: &str = include_str!(concat!(env!("OUT_DIR"), "/oui_data.csv"));
 
-/// Where the embedded data came from: "live", "file", or "seed".
+/// Where the embedded data came from: "live" (IEEE data), "file", or "seed".
 pub const OUI_SOURCE: &str = env!("OUI_SOURCE");
 
 /// IEEE date of the embedded data (YYYY-MM-DD), empty when unknown.
@@ -86,4 +87,20 @@ pub(crate) fn replace(l: Loaded) -> Arc<Loaded> {
 
 pub(crate) fn reset_to_embedded() -> Arc<Loaded> {
     replace(embedded())
+}
+
+#[cfg(test)]
+mod embedded_tests {
+    use super::*;
+
+    /// Guards against shipping a build whose table is only the seed set.
+    #[test]
+    fn embedded_snapshot_is_full_registry() {
+        if OUI_SOURCE == "seed" {
+            return; // OUI_OFFLINE test builds
+        }
+        let s = embedded().db.stats();
+        assert!(s.ma_l > 20_000 && s.ma_m > 1_000 && s.ma_s > 1_000, "{s:?}");
+        assert!(update::validate(&s).is_ok());
+    }
 }

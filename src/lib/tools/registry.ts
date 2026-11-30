@@ -173,6 +173,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./TlsInspector/TlsInspector.svelte"),
   },
   {
+    id: "ldaps-tester",
+    icon: "user-check",
+    name: "LDAPS Tester",
+    category: "Analysis",
+    enabled: true,
+    load: () => import("./LdapsTester/LdapsTester.svelte"),
+  },
+  {
     id: "cert-converter",
     icon: "file-badge",
     name: "Certificate Converter",

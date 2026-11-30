@@ -61,11 +61,14 @@ jobs:
         with:
           workspaces: src-tauri
 
-      # Release builds fetch the live IEEE OUI registry (no OUI_OFFLINE); the
-      # build script falls back to the bundled seed set if the fetch fails.
+      # Release builds embed the committed IEEE OUI snapshot (src-tauri/oui,
+      # refreshed with `pnpm oui:snapshot`); IEEE answers GitHub runners with
+      # HTTP 418, so they cannot fetch it. OUI_REQUIRE_FULL fails the build
+      # rather than shipping the small seed set.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUI_REQUIRE_FULL: "1"
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Net3PO ${{ github.ref_name }}
