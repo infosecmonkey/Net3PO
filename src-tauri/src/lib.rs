@@ -84,6 +84,9 @@ use tools::tftp_server::commands::{TftpRegistry, tftp_start, tftp_stop};
 use tools::timestamp::commands::{ts_convert, ts_now};
 use tools::tls_inspector::commands::{tls_decode, tls_decode_file, tls_inspect, tls_test_suites};
 use tools::traceroute::commands::{TraceRegistry, trace_method, trace_run, trace_stop};
+use tools::traffic_gen::commands::{
+    TrafficRegistry, traffic_generate, traffic_load_pcap, traffic_replay, traffic_stop,
+};
 use tools::wake_on_lan::commands::{WolRegistry, wol_check, wol_interfaces, wol_send, wol_stop};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -93,6 +96,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(ScanRegistry::default())
         .manage(BenchRegistry::default())
+        .manage(TrafficRegistry::default())
         .manage(PcapRegistry::default())
         .manage(HashRegistry::default())
         .manage(MonitorRegistry::default())
@@ -247,6 +251,10 @@ pub fn run() {
             tls_decode_file,
             tls_inspect,
             tls_test_suites,
+            traffic_generate,
+            traffic_stop,
+            traffic_load_pcap,
+            traffic_replay,
             sock_send,
             sock_listen,
             sock_timing,

@@ -55,6 +55,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "1"
 ring = "0.17"
 x509-parser = { version = "0.18", features = ["verify"] }
+# Traffic generator: jitter and random payloads (already in the tree via hickory).
+rand = "0.10.3"
 # Certificate converter: PKCS#12 read/write, key formats and legacy
 # encrypted PEM keys. All pure Rust; most already in the tree via russh.
 p12-keystore = "0.4"
@@ -92,6 +94,3 @@ strip = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_IO"] }
-
-[dev-dependencies]
-rand = "0.10.3"

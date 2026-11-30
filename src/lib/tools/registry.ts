@@ -197,6 +197,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./HttpTroubleshooter/HttpTroubleshooter.svelte"),
   },
   {
+    id: "traffic-generator",
+    icon: "zap",
+    name: "Traffic Generator",
+    category: "Troubleshooting",
+    enabled: true,
+    load: () => import("./TrafficGen/TrafficGen.svelte"),
+  },
+  {
     id: "conn-monitor",
     icon: "activity",
     name: "Connectivity Monitor",

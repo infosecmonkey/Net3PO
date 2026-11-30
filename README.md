@@ -14,7 +14,7 @@ app from the help button.
 | --- | --- |
 | Workspace | Projects: collect results and notes from several tools and export one report (HTML, PDF, Markdown, text), redacted if needed |
 | Analysis | DNS Analyzer (SPF, DMARC, DKIM, MX, DNSSEC, NS), Email Header Analyzer, TLS Inspector, Certificate Converter (PEM, DER, P7B, PFX; chain and key matching), JWT / SAML Inspector, Windows Event Log, PCAP Inspector (with clean copies for sharing and extraction of HTTP, FTP and TFTP files and G.711 calls), IOC Extractor, Config Diff, Script Decoder (unwraps obfuscated Python, JavaScript, Bash and PowerShell statically), Encoder Workbench (with a shell command explainer) |
-| Troubleshooting | Dig, DNS Benchmark (UDP, TCP, DoT, DoH), NTP Checker, Port Scanner (TCP connect), Visual Traceroute with Path MTU, HTTP Troubleshooter, Socket Tools, Connectivity Monitor, Throughput Tester (iperf3 compatible), Network Snapshot, Wake-on-LAN |
+| Troubleshooting | Dig, DNS Benchmark (UDP, TCP, DoT, DoH), NTP Checker, Port Scanner (TCP connect), Visual Traceroute with Path MTU, HTTP Troubleshooter, Traffic Generator (TCP, UDP, DNS, HTTP, ICMP and EICAR test traffic, plus session replay from a PCAP), Socket Tools, Connectivity Monitor, Throughput Tester (iperf3 compatible), Network Snapshot, Wake-on-LAN |
 | Discovery and SNMP | LLDP / CDP Neighbors, SNMP Walk (v1, v2c, v3), SNMP Sweep, Switch Port Mapper, DHCP Monitor (rogue server detection) |
 | Servers | Syslog Server, TFTP Server |
 | Remote | SSH (OS keychain secrets, host key pinning, tabs), SFTP, and RDP and VNC launchers for the installed clients, all sharing one set of connection groups |
