@@ -465,7 +465,7 @@
     background: none;
     border: 1px solid transparent;
     border-radius: 6px;
-    padding: 0.3rem 0.5rem 0.3rem 1.4rem;
+    padding: 0.3rem 0.5rem;
     color: var(--fg);
     cursor: pointer;
     text-align: left;

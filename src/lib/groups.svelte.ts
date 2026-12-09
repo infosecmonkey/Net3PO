@@ -8,6 +8,32 @@ import { loadCollection, saveCollection, type Collection } from "$lib/store";
 export interface Group {
   id: string;
   name: string;
+  /** Header color as #rrggbb; missing means the accent orange. */
+  color?: string;
+}
+
+/** Preset group colors, chosen to read on light and dark backgrounds. */
+export const GROUP_COLORS: { name: string; value: string }[] = [
+  { name: "Orange", value: "" },
+  { name: "Red", value: "#e5484d" },
+  { name: "Amber", value: "#d4a017" },
+  { name: "Green", value: "#30a46c" },
+  { name: "Teal", value: "#12a594" },
+  { name: "Blue", value: "#3e7bfa" },
+  { name: "Purple", value: "#8e4ec6" },
+  { name: "Pink", value: "#d6409f" },
+  { name: "Gray", value: "#8b8d98" },
+];
+
+/** A stored color if it is a plain #rrggbb value, else "" (accent orange). */
+export function safeColor(c: string | null | undefined): string {
+  return c && /^#[0-9a-f]{6}$/i.test(c) ? c : "";
+}
+
+/** CSS color for a group id: its own color, the accent, or muted for Ungrouped. */
+export function groupColor(id: string): string {
+  if (id === UNGROUPED) return "var(--muted)";
+  return safeColor(groups.list.find((g) => g.id === id)?.color) || "var(--accent)";
 }
 
 /** Pseudo group id for items without a (known) group. */
@@ -55,22 +81,27 @@ export function sortedGroups(): Group[] {
 }
 
 /** Add a group, or return the existing one with the same name. */
-export async function addGroup(name: string): Promise<Group | null> {
+export async function addGroup(name: string, color = ""): Promise<Group | null> {
   const n = name.trim();
   if (!n) return null;
   const same = groups.list.find((g) => g.name.toLowerCase() === n.toLowerCase());
   if (same) return same;
-  const g = { id: crypto.randomUUID(), name: n };
+  const c = safeColor(color);
+  const g: Group = { id: crypto.randomUUID(), name: n, ...(c ? { color: c } : {}) };
   groups.list.push(g);
   await persist();
   return g;
 }
 
-export async function renameGroup(id: string, name: string) {
+/** Rename a group and set its color ("" for the accent orange). */
+export async function updateGroup(id: string, name: string, color = "") {
   const g = groups.list.find((x) => x.id === id);
   const n = name.trim();
   if (!g || !n) return;
   g.name = n;
+  const c = safeColor(color);
+  if (c) g.color = c;
+  else delete g.color;
   await persist();
 }
 
