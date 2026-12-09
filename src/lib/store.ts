@@ -18,7 +18,8 @@ export type Collection =
   | "rdp_hosts"
   | "vnc_hosts"
   | "dns_resolvers"
-  | "ldaps_settings";
+  | "ldaps_settings"
+  | "serial_settings";
 
 export interface Loaded<T> {
   items: T[];
