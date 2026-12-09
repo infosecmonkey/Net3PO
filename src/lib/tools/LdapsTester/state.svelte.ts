@@ -95,3 +95,14 @@ export function saveForm() {
   if (!ldaps.loaded) return;
   saveCollection("ldaps_settings", [$state.snapshot(ldaps.form)]).catch(() => {});
 }
+
+/** Back to a blank form: certificates, passwords, log and the saved settings. */
+export function clearAll() {
+  ldaps.form = { ...DEFAULT_FORM, certs: [] };
+  ldaps.password = "";
+  ldaps.p12Password = "";
+  ldaps.log = [];
+  ldaps.result = null;
+  ldaps.startedAt = "";
+  saveForm();
+}

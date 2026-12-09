@@ -43,7 +43,7 @@
 | Base DN, Filter, Scope, Attributes, Limit | The search. Attributes are separated by commas or spaces; empty means all. | Filter `(objectClass=*)` when empty. Scope Subtree. Limit 5, at most 500. |
 | Timeout (s) | Per step: resolve, connect, TLS, bind, search. | 10. 1 to 120. |
 
-The form, except passwords, is remembered between launches.
+The form, except passwords, is remembered between launches, including the loaded certificate paths. **Clear all** (next to **Run test**) empties the form, the certificate list, both passwords and the log, and forgets the saved form.
 
 ## Reading the results
 
