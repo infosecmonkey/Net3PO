@@ -19,6 +19,7 @@
     macs: boolean;
     serials: boolean;
     certificates: boolean;
+    pii: boolean;
     fakeAddresses: boolean;
     rulesText: string;
     exclusionsText: string;
@@ -33,6 +34,7 @@
     macs: true,
     serials: true,
     certificates: true,
+    pii: true,
     fakeAddresses: true,
     rulesText: "",
     exclusionsText: "",
@@ -40,17 +42,18 @@
 
   const CATEGORIES: { key: keyof Settings; label: string; covers: string }[] = [
     { key: "ips", label: "IP addresses", covers: "IPv4 and IPv6, with prefix, port, zone or brackets" },
-    { key: "hostnames", label: "Hostnames and domains", covers: "FQDNs, plus hostname, host-name and sysname lines" },
+    { key: "hostnames", label: "Hostnames and domains", covers: "FQDNs, hostname, host-name and sysname lines, host= and devname= fields" },
     { key: "emails", label: "Email addresses", covers: "user@domain" },
     { key: "usernames", label: "Usernames", covers: "user= fields, DOMAIN\\user, admin and local accounts in configs" },
     {
       key: "secrets",
       label: "Passwords, keys and tokens",
-      covers: "FortiOS ENC values, Cisco secrets and keys, PAN-OS and Junos secrets, hashes, password= fields, API keys, bearer tokens, private keys",
+      covers: "FortiOS ENC values, Cisco secrets and keys, PAN-OS and Junos secrets, hashes, DB_PASSWORD= and other secret fields, credentials in URLs and command lines, cloud and SaaS tokens, bearer tokens, private keys",
     },
     { key: "macs", label: "MAC addresses", covers: "colon, dash and Cisco dot notation" },
     { key: "serials", label: "Serial numbers", covers: "Fortinet serials and serial= fields" },
     { key: "certificates", label: "Certificates", covers: "PEM certificate blocks" },
+    { key: "pii", label: "PII (cards, SSNs, phones)", covers: "Luhn-valid card numbers, US SSNs, phone numbers" },
   ];
 
   /** Types a manual selection can be replaced as. */
@@ -134,6 +137,7 @@
       macs: s.macs,
       serials: s.serials,
       certificates: s.certificates,
+      pii: s.pii,
       fakeAddresses: s.fakeAddresses,
       // Manual selections first, so they win over the saved rules.
       rules: [...manual, ...parseRules(s.rulesText)],
@@ -312,7 +316,7 @@
   <header>
     <h1>Obfuscator</h1>
     <p class="sub">
-      Replace IPs, hostnames, accounts, secrets, MACs and serial numbers before you paste text into an AI
+      Replace IPs, hostnames, accounts, secrets, MACs, serial numbers and personal data before you paste text into an AI
       assistant, a ticket or an email. Restore puts the real values back into the reply. Offline.
     </p>
   </header>
@@ -717,6 +721,9 @@
   }
   mark.custom {
     --h: 100;
+  }
+  mark.pii {
+    --h: 20;
   }
 
   .manual {

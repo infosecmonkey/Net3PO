@@ -25,12 +25,14 @@ export interface RedactOptions {
   macs?: boolean;
   serials?: boolean;
   certificates?: boolean;
+  /** Card numbers, SSNs and phone numbers. */
+  pii?: boolean;
   fakeAddresses?: boolean;
   rules: RedactRule[];
   exclusions: string[];
 }
 
-export type RedactKind = "custom" | "secret" | "ip" | "host" | "user" | "mac" | "serial";
+export type RedactKind = "custom" | "secret" | "ip" | "host" | "user" | "mac" | "serial" | "pii";
 
 export interface MappingEntry {
   kind: RedactKind;
@@ -131,4 +133,5 @@ export const KIND_LABEL: Record<RedactKind, string> = {
   user: "User",
   mac: "MAC",
   serial: "Serial",
+  pii: "PII",
 };
