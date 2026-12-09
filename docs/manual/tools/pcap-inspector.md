@@ -60,7 +60,7 @@ Example: a capture of a failing web request shows Top talkers `192.0.2.10` and `
 | Option | What it does | Default |
 |---|---|---|
 | Remove payloads | Keeps the link, IP and TCP/UDP headers (8 bytes of ICMP) and removes everything after them: application data, DNS names, TLS server names, logins. Each packet keeps its original length on the wire, so Wireshark shows it as "Packet size limited during capture". | On |
-| Replace IP addresses | IPv4 and IPv6 source and destination addresses, ARP addresses, addresses quoted inside ICMP errors, and neighbor discovery targets. Uses the Obfuscator's fake addresses: private stays private, public stays public, hosts in the same /8, /16 or /24 stay together. Loopback, multicast and documentation addresses are kept. IP, TCP, UDP and ICMPv6 checksums are corrected. | On |
+| Replace IP addresses | IPv4 and IPv6 source and destination addresses, ARP addresses, addresses quoted inside ICMP errors, and neighbor discovery targets. Uses the Obfuscator's fake addresses: private stays private, public stays public, hosts in the same /8, /16 or /24 stay together. Loopback and multicast addresses are kept; documentation addresses change only their host part. IP, TCP, UDP and ICMPv6 checksums are corrected. | On |
 | Replace MAC addresses | Ethernet and Linux cooked capture addresses, ARP, and neighbor discovery link-layer options. The vendor prefix (OUI) is kept; broadcast and multicast MACs are kept. | On |
 | Match the Obfuscator session | Uses the Obfuscator's session key, so addresses get the same fakes as text you obfuscate there. If no session exists yet, this starts one. | Off |
 
