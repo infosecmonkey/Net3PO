@@ -6,6 +6,9 @@ import { invoke } from "@tauri-apps/api/core";
 /** Collections the app persists. Keep in sync with `store::core::COLLECTIONS`. */
 export type Collection =
   | "fortinet_saved_commands"
+  | "cisco_ios_saved_commands"
+  | "cisco_ftd_saved_commands"
+  | "panos_saved_commands"
   | "fortinet_interfaces"
   | "grep_saved_queries"
   | "ssh_groups"
