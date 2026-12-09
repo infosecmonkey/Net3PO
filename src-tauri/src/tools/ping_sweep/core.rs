@@ -344,10 +344,10 @@ mod tests {
 
     #[test]
     fn broadcast_address() {
-        let b = broadcast_target("10.1.106.0/24").unwrap();
-        assert_eq!(b.addr, Ipv4Addr::new(10, 1, 106, 255));
-        assert!(b.contains(Ipv4Addr::new(10, 1, 106, 7)));
-        assert!(!b.contains(Ipv4Addr::new(10, 1, 107, 7)));
+        let b = broadcast_target("10.20.30.0/24").unwrap();
+        assert_eq!(b.addr, Ipv4Addr::new(10, 20, 30, 255));
+        assert!(b.contains(Ipv4Addr::new(10, 20, 30, 7)));
+        assert!(!b.contains(Ipv4Addr::new(10, 20, 31, 7)));
         assert_eq!(
             broadcast_target("192.0.2.77/26").unwrap().addr,
             Ipv4Addr::new(192, 0, 2, 127)
