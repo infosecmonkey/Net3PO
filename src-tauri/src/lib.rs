@@ -56,6 +56,10 @@ use tools::pcap_inspector::commands::{
     PcapRegistry, pcap_cancel, pcap_close, pcap_extract, pcap_extract_save, pcap_open,
     pcap_open_external, pcap_packet, pcap_query, pcap_sanitize,
 };
+use tools::ping_sweep::commands::{
+    PingSweepRegistry, ping_broadcast, ping_sweep, ping_sweep_cancel, ping_sweep_count,
+    ping_sweep_info,
+};
 use tools::port_mapper::commands::{PortMapRegistry, port_map, port_map_cancel, port_map_save};
 use tools::port_scanner::commands::{ScanRegistry, port_scan, port_scan_cancel};
 use tools::regex_builder::commands::{regex_recipes, regex_replace, regex_test};
@@ -105,6 +109,7 @@ pub fn run() {
             Ok(())
         })
         .manage(ScanRegistry::default())
+        .manage(PingSweepRegistry::default())
         .manage(BenchRegistry::default())
         .manage(LdapsRegistry::default())
         .manage(TrafficRegistry::default())
@@ -203,6 +208,11 @@ pub fn run() {
             dns_analyze,
             port_scan,
             port_scan_cancel,
+            ping_sweep,
+            ping_sweep_cancel,
+            ping_sweep_count,
+            ping_sweep_info,
+            ping_broadcast,
             cert_read_file,
             cert_inspect,
             cert_export,

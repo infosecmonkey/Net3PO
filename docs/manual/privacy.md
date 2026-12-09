@@ -12,9 +12,12 @@ nothing anywhere unless you click a button that does a network job.
   FortiGate Sniffer to PCAP, the Fortinet Command Builder and Network Snapshot (which reads
   local configuration with the OS's own commands).
 - **Network tools send traffic only to the target you enter, only when you click:** Dig, DNS
-  Analyzer, NTP Checker, Port Scanner, Visual Traceroute, HTTP Troubleshooter, Traffic Generator, Socket Tools,
+  Analyzer, NTP Checker, Ping Sweep, Port Scanner, Visual Traceroute, HTTP Troubleshooter, Traffic Generator, Socket Tools,
   Connectivity Monitor, Throughput Tester (client mode), Wake-on-LAN, SNMP Walk and Sweep, Switch Port Mapper, TLS Inspector, LDAPS Tester,
-  SSH and SFTP. DNS Benchmark queries only the resolvers you tick, only when you click **Run**. RDP and VNC send nothing themselves: they open your installed
+  SSH and SFTP. Ping Sweep sends ICMP echo requests and TCP connection attempts (ports 443 and 80
+  by default) to every address in the range you enter, or one ICMP echo to the broadcast address
+  in broadcast mode, then reads the local ARP table and looks up PTR names through your system
+  resolver. DNS Benchmark queries only the resolvers you tick, only when you click **Run**. RDP and VNC send nothing themselves: they open your installed
   client, which connects to the host you pick.
 - **Listeners accept traffic only while running:** Syslog Server, TFTP Server, DHCP Monitor and
   the Throughput Tester in server mode
@@ -57,7 +60,8 @@ entries from your OS keychain.
 ## Files you open
 
 Captures, logs and configs you open are read locally and stay where they are. Net3PO does not
-copy them anywhere. A result is written to disk only when you export it or add it to a project.
+copy them anywhere. A result is written to disk only when you export it or add it to a project, or when you turn on
+**Log to file** in the Connectivity Monitor, which appends to the file you choose.
 
 ## Reports
 

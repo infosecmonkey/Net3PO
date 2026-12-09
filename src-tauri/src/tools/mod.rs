@@ -30,6 +30,7 @@ pub mod net_snapshot;
 pub mod ntp_check;
 pub mod obfuscator;
 pub mod pcap_inspector;
+pub mod ping_sweep;
 pub mod port_mapper;
 pub mod port_scanner;
 pub mod regex_builder;

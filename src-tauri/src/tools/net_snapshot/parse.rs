@@ -905,35 +905,7 @@ pub fn windows_all(json: &str) -> Result<WindowsParts, String> {
         push_scope(&mut dns, alias, servers, search);
     }
 
-    let neighbors = all
-        .neighbors
-        .into_vec()
-        .into_iter()
-        .filter_map(|n| {
-            let mac = n
-                .link_layer_address
-                .as_deref()
-                .and_then(norm_mac)
-                .unwrap_or_default();
-            let state = n.state.unwrap_or_default().to_lowercase();
-            // Group MACs, and the all-zero placeholder Windows keeps for
-            // unreachable entries, are not hosts.
-            if is_group_mac(&mac) || state == "unreachable" {
-                return None;
-            }
-            let mac = if mac == "00:00:00:00:00:00" {
-                String::new()
-            } else {
-                mac
-            };
-            Some(Neighbor {
-                ip: strip_zone(&n.ip_address).to_string(),
-                mac,
-                iface: n.interface_alias,
-                state,
-            })
-        })
-        .collect();
+    let neighbors = win_neighbors(all.neighbors.into_vec());
 
     let names: HashMap<u32, String> = all
         .procs
@@ -963,6 +935,57 @@ pub fn windows_all(json: &str) -> Result<WindowsParts, String> {
         neighbors,
         listeners,
     })
+}
+
+/// Turn `Get-NetNeighbor` rows into neighbors, dropping group MACs and the
+/// placeholders Windows keeps for unreachable entries.
+fn win_neighbors(list: Vec<WinNeighbor>) -> Vec<Neighbor> {
+    list.into_iter()
+        .filter_map(|n| {
+            let mac = n
+                .link_layer_address
+                .as_deref()
+                .and_then(norm_mac)
+                .unwrap_or_default();
+            let state = n.state.unwrap_or_default().to_lowercase();
+            // Group MACs, and the all-zero placeholder Windows keeps for
+            // unreachable entries, are not hosts.
+            if is_group_mac(&mac) || state == "unreachable" {
+                return None;
+            }
+            let mac = if mac == "00:00:00:00:00:00" {
+                String::new()
+            } else {
+                mac
+            };
+            Some(Neighbor {
+                ip: strip_zone(&n.ip_address).to_string(),
+                mac,
+                iface: n.interface_alias,
+                state,
+            })
+        })
+        .collect()
+}
+
+/// PowerShell that lists only the neighbor (ARP / ND) cache, as JSON.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const WINDOWS_NEIGHBOR_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+@(Get-NetNeighbor | Select-Object IPAddress, LinkLayerAddress, InterfaceAlias, @{n='State';e={"$($_.State)"}}) | ConvertTo-Json -Depth 2 -Compress
+"#;
+
+/// Parse the JSON written by [`WINDOWS_NEIGHBOR_SCRIPT`].
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn windows_neighbors(json: &str) -> Result<Vec<Neighbor>, String> {
+    let json = json.trim_start_matches('\u{feff}').trim();
+    if json.is_empty() {
+        return Ok(Vec::new());
+    }
+    let list: Many<WinNeighbor> =
+        serde_json::from_str(json).map_err(|e| format!("unexpected PowerShell output: {e}"))?;
+    Ok(win_neighbors(list.into_vec()))
 }
 
 #[cfg(test)]
@@ -1287,6 +1310,20 @@ udp   UNCONN 0      0     [fe80::1%eth0]:546          [::]:*
         assert_eq!(w.listeners.len(), 1);
         assert_eq!(w.listeners[0].process.as_deref(), Some("svchost"));
         assert!(windows_all("garbage").is_err());
+    }
+
+    #[test]
+    fn windows_neighbor_only_output() {
+        let one = r#"{"IPAddress":"192.0.2.1","LinkLayerAddress":"02-00-00-00-00-01","InterfaceAlias":"Ethernet","State":"Reachable"}"#;
+        let n = windows_neighbors(one).unwrap();
+        assert_eq!(
+            (n[0].ip.as_str(), n[0].mac.as_str()),
+            ("192.0.2.1", "02:00:00:00:00:01")
+        );
+        let many = r#"[{"IPAddress":"192.0.2.2","LinkLayerAddress":"00-00-00-00-00-00","InterfaceAlias":"Ethernet","State":"Unreachable"},{"IPAddress":"192.0.2.255","LinkLayerAddress":"FF-FF-FF-FF-FF-FF","InterfaceAlias":"Ethernet","State":"Permanent"}]"#;
+        assert!(windows_neighbors(many).unwrap().is_empty());
+        assert!(windows_neighbors("").unwrap().is_empty());
+        assert!(windows_neighbors("garbage").is_err());
     }
     #[test]
     fn macos_lsof_fallback() {
