@@ -21,6 +21,7 @@ use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
 
 use super::core::{self, AuthKind, ConnectParams, HostKeyStatus, KnownHost};
+use super::keys;
 use crate::store::commands::{StoreLock, app_data_dir};
 use crate::store::core as store;
 
@@ -602,6 +603,57 @@ pub fn ssh_forget_host(
         .filter_map(|k| serde_json::to_value(k).ok())
         .collect();
     store::save(&dir, KNOWN_HOSTS, items).map_err(|e| e.to_string())
+}
+
+/// The user's `.ssh` folder and the private keys in it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyList {
+    /// Full path of the `.ssh` folder (it may not exist yet).
+    pub dir: String,
+    /// Operating system: "macos", "windows", "linux", ...
+    pub os: String,
+    /// Local user name, offered as the default key comment.
+    pub user: String,
+    pub keys: Vec<keys::KeyInfo>,
+}
+
+fn ssh_dir() -> Result<std::path::PathBuf, String> {
+    core::home_dir()
+        .map(|h| keys::ssh_dir(&h))
+        .ok_or_else(|| "could not find the home folder".to_string())
+}
+
+/// List private keys in `~/.ssh` (Windows: `%USERPROFILE%\.ssh`). Returns
+/// paths and metadata only, never key contents.
+#[tauri::command]
+pub async fn ssh_keys_list() -> Result<KeyList, String> {
+    let dir = ssh_dir()?;
+    let user = std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default();
+    let d = dir.clone();
+    let found = tauri::async_runtime::spawn_blocking(move || keys::list_keys(&d))
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(KeyList {
+        dir: dir.to_string_lossy().into_owned(),
+        os: std::env::consts::OS.to_string(),
+        user,
+        keys: found,
+    })
+}
+
+/// Generate a new key pair in `~/.ssh`. Runs off the async runtime since RSA
+/// generation can take a few seconds. The passphrase is wiped when the
+/// request is dropped.
+#[tauri::command]
+pub async fn ssh_key_generate(
+    request: keys::GenerateRequest,
+) -> Result<keys::GeneratedKey, String> {
+    let dir = ssh_dir()?;
+    tauri::async_runtime::spawn_blocking(move || keys::generate_key(&dir, &request))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

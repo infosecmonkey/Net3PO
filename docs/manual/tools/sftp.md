@@ -12,7 +12,7 @@
 
 ## Quick start
 
-1. Open **SFTP**. Click a saved connection, add one with **+ Connection**, or use quick connect for a one-off.
+1. Open **SFTP**. Click a saved connection, add one with **+ Connection**, or use quick connect for a one-off. For key auth the connection editor lists the private keys in your `.ssh` folder and can generate a new key pair; see [SSH](ssh.md#inputs-and-options).
 2. Click the connection in the list.
 3. On first connect, compare the fingerprint in **Verify host key** with the device, then click **Trust and connect**. A host already trusted in the SSH tool connects straight away.
 4. The login folder opens. Double-click folders to go in, **Up** (or Backspace) to go back.
@@ -75,7 +75,7 @@ Downloaded files are ordinary files in the folder you picked.
 ## Platform notes
 
 - The server must have the SFTP subsystem enabled. OpenSSH does by default. On network devices it is often a separate setting, and some only allow SCP; those cannot be used here.
-- Keychain behavior on each OS is as described in [SSH](ssh.md#platform-notes).
+- Keychain behavior on each OS, the key list, generated key permissions and the macOS hidden-folder shortcut (Cmd+Shift+.) are as described in [SSH](ssh.md#platform-notes).
 
 ## Troubleshooting
 
