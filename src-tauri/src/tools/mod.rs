@@ -15,6 +15,7 @@ pub mod event_log;
 pub mod fgt_session;
 pub mod fgt_sniffer;
 pub mod filter_builder;
+pub mod format_validator;
 pub mod fortinet_builder;
 pub mod grep_builder;
 pub mod hashes;

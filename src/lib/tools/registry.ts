@@ -99,6 +99,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./ConfigDiff/ConfigDiff.svelte"),
   },
   {
+    id: "format-validator",
+    icon: "file-check",
+    name: "Format Validator",
+    category: "Analysis",
+    enabled: true,
+    load: () => import("./FormatValidator/FormatValidator.svelte"),
+  },
+  {
     id: "event-log",
     icon: "logs",
     name: "Windows Event Log",
@@ -453,7 +461,7 @@ const TOOLS: ToolDef[] = [
  */
 const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects"] },
-  { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "script-decoder", "encoder-workbench"] },
+  { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
   { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server"] },

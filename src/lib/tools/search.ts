@@ -16,6 +16,8 @@ export const KEYWORDS: Record<string, string> = {
   "pcap-inspector": "pcap pcapng capture wireshark packets sanitize extract tcpdump",
   "ioc-extractor": "ioc indicators threat ip domain hash url defang",
   "config-diff": "config diff compare configuration changes",
+  "format-validator":
+    "yaml yml json jsonc toml xml csv tsv ini env dotenv lint linter validate validator syntax format pretty print beautify minify check convert docker compose kubernetes ansible",
   "script-decoder": "script powershell base64 obfuscated decode malware deobfuscate",
   "encoder-workbench": "encode decode base64 hex url rot13 gzip cyberchef",
   dig: "dns dig nslookup lookup records resolve a aaaa mx txt ns cname soa ptr srv caa",
