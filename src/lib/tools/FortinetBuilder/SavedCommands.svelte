@@ -6,8 +6,10 @@
   interface Props {
     items: SavedCommand[];
     onchange: (items: SavedCommand[]) => void;
+    /** Default file name for Export shown. */
+    exportName?: string;
   }
-  let { items, onchange }: Props = $props();
+  let { items, onchange, exportName = "fortigate-commands.txt" }: Props = $props();
 
   let search = $state("");
   let editing = $state<string | null>(null);
@@ -89,7 +91,7 @@
 
 <div class="row">
   <input class="search" bind:value={search} placeholder="Search title, notes, or command" spellcheck="false" />
-  <button class="secondary" onclick={() => exportText(shown, "fortigate-commands.txt")} disabled={shown.length === 0}>Export shown</button>
+  <button class="secondary" onclick={() => exportText(shown, exportName)} disabled={shown.length === 0}>Export shown</button>
   <button class="secondary danger" onclick={removeAll} disabled={items.length === 0}>{confirmAll ? "Click again to delete all" : "Delete all"}</button>
 </div>
 {#if message}<p class="muted note">{message}</p>{/if}

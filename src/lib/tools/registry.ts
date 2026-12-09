@@ -387,6 +387,34 @@ const TOOLS: ToolDef[] = [
     load: () => import("./DebugFlow/DebugFlow.svelte"),
   },
 
+  // Cisco
+  {
+    id: "cisco-ios-builder",
+    icon: "router",
+    name: "Cisco IOS Command Builder",
+    category: "Cisco",
+    enabled: true,
+    load: () => import("./VendorBuilder/CiscoIosBuilder.svelte"),
+  },
+  {
+    id: "cisco-ftd-builder",
+    icon: "brick-wall",
+    name: "Cisco FTD Command Builder",
+    category: "Cisco",
+    enabled: true,
+    load: () => import("./VendorBuilder/CiscoFtdBuilder.svelte"),
+  },
+
+  // Palo Alto Networks
+  {
+    id: "panos-builder",
+    icon: "shield",
+    name: "PAN-OS Command Builder",
+    category: "Palo Alto Networks",
+    enabled: true,
+    load: () => import("./VendorBuilder/PanosBuilder.svelte"),
+  },
+
   // Decoders
   {
     id: "script-decoder",
@@ -484,6 +512,8 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },
+  { category: "Cisco", tools: ["cisco-ios-builder", "cisco-ftd-builder"] },
+  { category: "Palo Alto Networks", tools: ["panos-builder"] },
 ];
 
 /** Tools grouped for the sidebar, in LAYOUT order. */

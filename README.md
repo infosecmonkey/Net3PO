@@ -20,6 +20,8 @@ app from the help button.
 | Remote | SSH (OS keychain secrets, host key pinning, tabs), Serial Console (USB serial adapters, chipset detection, session logs), SFTP, and RDP and VNC launchers for the installed clients, all sharing one set of connection groups |
 | Utilities | Subnet Calculator (IPv4/IPv6, splitting), Timestamp Converter, Hash Calculator, MTU Calculator, Regex Builder, Grep Builder, Packet Filter Builder, MAC Vendor Lookup, Obfuscator (remove IPs, names, accounts, secrets, MACs and serials before pasting into an AI assistant or a ticket, then restore the reply) |
 | Fortinet | Fortinet Command Builder, FortiGate Sniffer to PCAP, Debug Flow Parser, Session List Parser (`diagnose sys session list` with decoded flags and offload reasons) |
+| Cisco | Cisco IOS Command Builder (IOS-XE, Catalyst 9000, classic IOS 15.x), Cisco FTD Command Builder (packet-tracer, capture with trace, Lina and Snort checks) |
+| Palo Alto Networks | PAN-OS Command Builder (packet-diag flow and capture stages, legacy and Advanced Routing Engine) |
 
 ## Build from source
 

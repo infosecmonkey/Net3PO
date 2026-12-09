@@ -1,20 +1,33 @@
 <script lang="ts">
   // Generated command with Copy, Save .txt, and Save for later. Shared by
-  // every builder tab.
+  // every builder tab, and by the Cisco and PAN-OS builders. Lines under a
+  // "# Caution" note (up to the next blank line) are highlighted.
   import { invoke } from "@tauri-apps/api/core";
   import { save } from "@tauri-apps/plugin-dialog";
   import { openTabs, sendTo, type SessionTab } from "$lib/ssh/sessions.svelte";
-  import type { BuildError, FortinetCategory } from "$lib/tools/types";
+  import type { BuildError } from "$lib/tools/types";
   import { planSend } from "./send";
 
   interface Props {
-    category: FortinetCategory;
+    category: string;
+    /** Save .txt default file name prefix. */
+    filePrefix?: string;
     defaultTitle: string;
     command: string;
     error: BuildError | null;
     onsave: (title: string, notes: string) => void;
   }
-  let { category, defaultTitle, command, error, onsave }: Props = $props();
+  let { category, filePrefix = "fortigate", defaultTitle, command, error, onsave }: Props = $props();
+
+  /** Lines tagged as caution (inside a "# Caution" block) for highlighting. */
+  let marked = $derived.by(() => {
+    let inCaution = false;
+    return command.split("\n").map((text) => {
+      if (text.trim() === "") inCaution = false;
+      else if (text.startsWith("# Caution")) inCaution = true;
+      return { text, caution: inCaution };
+    });
+  });
 
   let copied = $state(false);
   let saving = $state(false);
@@ -102,7 +115,7 @@
   async function saveFile() {
     try {
       const path = await save({
-        defaultPath: `fortigate-${category}.txt`,
+        defaultPath: `${filePrefix}-${category}.txt`,
         filters: [{ name: "Text", extensions: ["txt"] }],
       });
       if (typeof path !== "string") return;
@@ -166,7 +179,7 @@
   {#if error}
     <div class="error mono">{error.message}</div>
   {:else}
-    <pre class="code mono">{command}</pre>
+    <pre class="code mono">{#each marked as l, i (i)}<span class:caution={l.caution}>{l.text}</span>{#if i < marked.length - 1}{"\n"}{/if}{/each}</pre>
   {/if}
   {#if saving}
     <div class="savebox">
@@ -273,6 +286,12 @@
     white-space: pre-wrap;
     word-break: break-word;
     user-select: text;
+  }
+
+  /* Same amber as the .warnline notes in the forms. */
+  .caution {
+    background: rgba(198, 144, 38, 0.18);
+    box-shadow: -0.4rem 0 0 rgba(198, 144, 38, 0.18);
   }
 
   .savebox {
