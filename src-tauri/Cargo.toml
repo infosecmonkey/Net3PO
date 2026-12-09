@@ -92,6 +92,10 @@ zeroize = "1"
 # Serial console: port enumeration and I/O. No libudev, so no native build
 # deps on Linux (enumeration falls back to sysfs).
 serialport = { version = "4.10", default-features = false }
+# Format validator: YAML 1.2 event parser with spans (small, pure Rust) and
+# TOML (already in the tree via tauri-utils).
+saphyr-parser = "0.4"
+toml = { version = "1", features = ["preserve_order"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

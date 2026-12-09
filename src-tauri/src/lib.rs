@@ -30,6 +30,9 @@ use tools::event_log::commands::{
 use tools::fgt_session::commands::session_parse;
 use tools::fgt_sniffer::commands::{fgt_parse, fgt_read_file, fgt_save};
 use tools::filter_builder::commands::filter_build;
+use tools::format_validator::commands::{
+    fv_convert, fv_detect, fv_format, fv_minify, fv_read_file, fv_save_file, fv_validate,
+};
 use tools::fortinet_builder::commands::{
     fortinet_bpf_add, fortinet_bpf_preset, fortinet_build, fortinet_offload_snippet,
     fortinet_save_text,
@@ -170,6 +173,13 @@ pub fn run() {
             fgt_read_file,
             diff_compare,
             diff_read_file,
+            fv_validate,
+            fv_detect,
+            fv_format,
+            fv_minify,
+            fv_convert,
+            fv_read_file,
+            fv_save_file,
             diff_save,
             report_export,
             report_redact_preview,
