@@ -1,41 +1,15 @@
 <script lang="ts">
   // Obfuscator: replace addresses, names, accounts, secrets, MACs and serial
   // numbers in pasted text before it goes to an AI assistant, a ticket or an
-  // email, then map the reply back. Offline; the mapping stays in memory.
+  // email, then map the reply back. Offline; the mapping and the manual
+  // selections stay in memory.
   import { invoke } from "@tauri-apps/api/core";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { loadCollection, saveCollection } from "$lib/store";
-  import {
-    KIND_LABEL,
-    parseExclusions,
-    parseRules,
-    type MappingEntry,
-    type RedactKind,
-    type RedactOptions,
-  } from "$lib/report/redact";
-  import { resetSession, session } from "./session.svelte";
+  import { KIND_LABEL, parseExclusions, parseRules, type RedactKind, type RedactOptions } from "$lib/report/redact";
+  import { resetSession, session, type Obfuscated, type Restored } from "./session.svelte";
 
-  interface Piece {
-    text: string;
-    kind: RedactKind | null;
-  }
-  interface Obfuscated {
-    text: string;
-    key: string;
-    mapping: MappingEntry[];
-    replacements: number;
-    emails: number;
-    privateKeys: number;
-    certificates: number;
-    pieces: Piece[] | null;
-  }
-  interface Restored {
-    text: string;
-    restored: number;
-    secretsKept: number;
-    unknown: string[];
-  }
   interface Settings {
     ips: boolean;
     hostnames: boolean;
@@ -64,31 +38,54 @@
     exclusionsText: "",
   };
 
-  const CATEGORIES: { key: keyof Settings; label: string }[] = [
-    { key: "ips", label: "IP addresses" },
-    { key: "hostnames", label: "Hostnames and domains" },
-    { key: "emails", label: "Email addresses" },
-    { key: "usernames", label: "Usernames" },
-    { key: "secrets", label: "Passwords, keys and tokens" },
-    { key: "macs", label: "MAC addresses" },
-    { key: "serials", label: "Serial numbers" },
-    { key: "certificates", label: "Certificates" },
+  const CATEGORIES: { key: keyof Settings; label: string; covers: string }[] = [
+    { key: "ips", label: "IP addresses", covers: "IPv4 and IPv6, with prefix, port, zone or brackets" },
+    { key: "hostnames", label: "Hostnames and domains", covers: "FQDNs, plus hostname, host-name and sysname lines" },
+    { key: "emails", label: "Email addresses", covers: "user@domain" },
+    { key: "usernames", label: "Usernames", covers: "user= fields, DOMAIN\\user, admin and local accounts in configs" },
+    {
+      key: "secrets",
+      label: "Passwords, keys and tokens",
+      covers: "FortiOS ENC values, Cisco secrets and keys, PAN-OS and Junos secrets, hashes, password= fields, API keys, bearer tokens, private keys",
+    },
+    { key: "macs", label: "MAC addresses", covers: "colon, dash and Cisco dot notation" },
+    { key: "serials", label: "Serial numbers", covers: "Fortinet serials and serial= fields" },
+    { key: "certificates", label: "Certificates", covers: "PEM certificate blocks" },
   ];
 
+  /** Types a manual selection can be replaced as. */
+  const MANUAL_KINDS: { kind: RedactKind; label: string }[] = [
+    { kind: "secret", label: "Password or secret" },
+    { kind: "host", label: "Hostname" },
+    { kind: "user", label: "Username" },
+    { kind: "ip", label: "IP address" },
+    { kind: "custom", label: "Other" },
+  ];
+
+  /** Rule and exclusion length limit on the Rust side. */
+  const MAX_SELECTION = 500;
+  /** Re-run this long after the last edit. */
+  const LIVE_DELAY = 350;
+
   let settings = $state<Settings>({ ...DEFAULTS });
-  let loaded = false;
+  let loaded = $state(false);
   let tab = $state<"obfuscate" | "restore">("obfuscate");
-  let input = $state("");
-  let result = $state<Obfuscated | null>(null);
   let busy = $state(false);
   let error = $state("");
   let copied = $state("");
   let filter = $state("");
   let showSecrets = $state(false);
-
-  let reply = $state("");
   let restoreSecrets = $state(false);
-  let restored = $state<Restored | null>(null);
+
+  let selection = $state("");
+  let manualKind = $state<RedactKind>("secret");
+  let selNote = $state("");
+  let menu = $state<{ x: number; y: number } | null>(null);
+  let inputEl = $state<HTMLTextAreaElement | null>(null);
+  let outEl = $state<HTMLPreElement | null>(null);
+
+  let runSeq = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   onMount(async () => {
     try {
@@ -100,13 +97,34 @@
     loaded = true;
   });
 
+  onDestroy(() => clearTimeout(timer));
+
   $effect(() => {
     const snapshot = $state.snapshot(settings);
     if (loaded) saveCollection("obfuscator_settings", [snapshot]).catch(() => {});
   });
 
+  // Live output: re-run whenever the text, a category, a rule or a manual
+  // selection changes, so the output always matches the current input.
+  $effect(() => {
+    const text = session.input;
+    JSON.stringify(settings);
+    JSON.stringify(session.manual);
+    JSON.stringify(session.keep);
+    if (!loaded) return;
+    clearTimeout(timer);
+    if (!text.trim()) {
+      runSeq++;
+      session.result = null;
+      error = "";
+      return;
+    }
+    timer = setTimeout(() => void obfuscate(), LIVE_DELAY);
+  });
+
   function options(): RedactOptions {
     const s = settings;
+    const manual = session.manual.map((m) => ({ find: m.text, replace: "", regex: false, kind: m.kind, exact: true }));
     return {
       ips: s.ips,
       hostnames: s.hostnames,
@@ -117,38 +135,43 @@
       serials: s.serials,
       certificates: s.certificates,
       fakeAddresses: s.fakeAddresses,
-      rules: parseRules(s.rulesText),
-      exclusions: parseExclusions(s.exclusionsText),
+      // Manual selections first, so they win over the saved rules.
+      rules: [...manual, ...parseRules(s.rulesText)],
+      exclusions: [...parseExclusions(s.exclusionsText), ...session.keep],
     };
   }
 
   async function obfuscate() {
-    if (!input.trim() || busy) return;
+    clearTimeout(timer);
+    if (!session.input.trim()) return;
+    const seq = ++runSeq;
     busy = true;
-    error = "";
     try {
       const r = await invoke<Obfuscated>("obfuscate_text", {
-        text: input,
+        text: session.input,
         opts: options(),
         key: session.key,
         mapping: $state.snapshot(session.mapping),
       });
+      // A newer run started while this one was working; its result wins.
+      if (seq !== runSeq) return;
       session.key = r.key;
       session.mapping = r.mapping;
-      result = r;
+      session.result = r;
+      error = "";
     } catch (e) {
-      error = String(e);
+      if (seq === runSeq) error = String(e);
     } finally {
-      busy = false;
+      if (seq === runSeq) busy = false;
     }
   }
 
   async function restore() {
-    if (!reply.trim()) return;
+    if (!session.reply.trim()) return;
     error = "";
     try {
-      restored = await invoke<Restored>("obfuscate_restore", {
-        text: reply,
+      session.restored = await invoke<Restored>("obfuscate_restore", {
+        text: session.reply,
         mapping: $state.snapshot(session.mapping),
         secrets: restoreSecrets,
       });
@@ -158,16 +181,88 @@
   }
 
   async function newSession() {
-    if (session.mapping.length > 0) {
+    if (session.mapping.length > 0 || session.manual.length > 0 || session.keep.length > 0) {
       const ok = await ask(
-        "Start a new session? The current mapping is discarded, so earlier output can no longer be restored.",
+        "Start a new session? The current mapping and your selections are discarded, so earlier output can no longer be restored.",
         { title: "New session", kind: "warning" },
       );
       if (!ok) return;
     }
     resetSession();
-    result = null;
-    restored = null;
+  }
+
+  // ------------------------------------------------------------ selection
+
+  /** Selected text in the input or the output, or "". */
+  function readSelection(): string {
+    const el = inputEl;
+    if (el && document.activeElement === el && el.selectionStart !== el.selectionEnd) {
+      return el.value.slice(el.selectionStart, el.selectionEnd);
+    }
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && outEl && sel.anchorNode && outEl.contains(sel.anchorNode)) {
+      return sel.toString();
+    }
+    return "";
+  }
+
+  function updateSelection() {
+    selection = readSelection().trim();
+  }
+
+  /** Why `value` cannot become a manual rule, or "" when it can. */
+  function selectionProblem(value: string): string {
+    if (!value) return "Select some text first.";
+    if (value.length > MAX_SELECTION) return `Select at most ${MAX_SELECTION} characters.`;
+    if (/\[[A-Z]+-\d+\]|\[(?:PRIVATE KEY|CERTIFICATE) REMOVED\]/.test(value)) return "That text is already replaced.";
+    if (session.mapping.some((m) => m.token === value && m.original !== value)) return "That text is already replaced.";
+    return "";
+  }
+
+  function addManual(kind: RedactKind, value = selection) {
+    menu = null;
+    const problem = selectionProblem(value);
+    selNote = problem;
+    if (problem) return;
+    session.keep = session.keep.filter((k) => k !== value);
+    const others = session.manual.filter((m) => m.text !== value);
+    session.manual = [...others, { text: value, kind }];
+    manualKind = kind;
+  }
+
+  function addKeep(value = selection) {
+    menu = null;
+    const problem = selectionProblem(value);
+    selNote = problem;
+    if (problem) return;
+    session.manual = session.manual.filter((m) => m.text !== value);
+    if (!session.keep.includes(value)) session.keep = [...session.keep, value];
+  }
+
+  function onContextMenu(e: MouseEvent) {
+    updateSelection();
+    if (!selection) return;
+    e.preventDefault();
+    menu = { x: e.clientX, y: e.clientY };
+  }
+
+  function onInputKey(e: KeyboardEvent) {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key === "Enter") {
+      e.preventDefault();
+      void obfuscate();
+    } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
+      e.preventDefault();
+      updateSelection();
+      addManual(manualKind);
+    }
+  }
+
+  function closeMenu(e: MouseEvent | KeyboardEvent) {
+    if (!menu) return;
+    if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+    if (e instanceof MouseEvent && (e.target as HTMLElement | null)?.closest(".ctx")) return;
+    menu = null;
   }
 
   async function copy(key: string, value: string) {
@@ -180,15 +275,18 @@
     }
   }
 
-  function onKey(e: KeyboardEvent, run: () => void) {
+  function onReplyKey(e: KeyboardEvent) {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      run();
+      void restore();
     }
   }
 
   const mask = (v: string) => (v.length <= 2 ? "••" : `${v[0]}${"•".repeat(Math.min(v.length - 2, 10))}${v[v.length - 1]}`);
+  const kindLabel = (k: RedactKind) => MANUAL_KINDS.find((m) => m.kind === k)?.label ?? KIND_LABEL[k];
 
+  const result = $derived(session.result);
+  const restored = $derived(session.restored);
   const thisRun = $derived((result?.mapping ?? []).filter((m) => m.count > 0));
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
@@ -205,7 +303,10 @@
     for (const m of thisRun) counts.set(m.kind, (counts.get(m.kind) ?? 0) + 1);
     return [...counts].map(([k, n]) => `${n} ${KIND_LABEL[k]}`).join(", ");
   });
+  const selShort = $derived(selection.length > 40 ? `${selection.slice(0, 40)}...` : selection);
 </script>
+
+<svelte:window onmousedown={closeMenu} onkeydown={closeMenu} />
 
 <div class="panel">
   <header>
@@ -229,7 +330,7 @@
   {#if tab === "obfuscate"}
     <div class="opts">
       {#each CATEGORIES as c (c.key)}
-        <label class="check"><input type="checkbox" bind:checked={settings[c.key] as boolean} /> {c.label}</label>
+        <label class="check" title={c.covers}><input type="checkbox" bind:checked={settings[c.key] as boolean} /> {c.label}</label>
       {/each}
     </div>
     <div class="row">
@@ -258,14 +359,56 @@
     <textarea
       class="mono"
       rows="10"
-      bind:value={input}
+      bind:this={inputEl}
+      bind:value={session.input}
       spellcheck="false"
       placeholder="paste a config, log or command output"
-      onkeydown={(e) => onKey(e, obfuscate)}
+      onkeydown={onInputKey}
+      onselect={updateSelection}
+      onmouseup={updateSelection}
+      onkeyup={updateSelection}
+      oncontextmenu={onContextMenu}
     ></textarea>
     <div class="row">
-      <button class="primary" onclick={obfuscate} disabled={busy || !input.trim()}>{busy ? "Working..." : "Obfuscate"}</button>
-      <span class="muted small">Ctrl or Cmd + Enter</span>
+      <button class="primary" onclick={obfuscate} disabled={!session.input.trim()}>{busy ? "Working..." : "Obfuscate"}</button>
+      <span class="muted small">Output updates as you type. Ctrl or Cmd + Enter to run now.</span>
+    </div>
+
+    <div class="manual">
+      <div class="row tight">
+        <span class="muted">Selection:</span>
+        {#if selection}<code class="sel" title={selection}>{selShort}</code>{:else}<span class="muted small">highlight text in the input or the output</span>{/if}
+        <select bind:value={manualKind} aria-label="Replace selection as">
+          {#each MANUAL_KINDS as k (k.kind)}<option value={k.kind}>{k.label}</option>{/each}
+        </select>
+        <button class="mini" onclick={() => addManual(manualKind)} disabled={!selection}>Obfuscate selection</button>
+        <button class="mini" onclick={() => addKeep()} disabled={!selection}>Never obfuscate</button>
+        <span class="muted small">Ctrl or Cmd + Shift + O, or right-click</span>
+      </div>
+      {#if selNote}<div class="warn">{selNote}</div>{/if}
+      {#if session.manual.length || session.keep.length}
+        <ul class="chips">
+          {#each session.manual as m (m.text)}
+            <li>
+              <mark class={m.kind}>{kindLabel(m.kind)}</mark>
+              <code>{m.kind === "secret" && !showSecrets ? mask(m.text) : m.text}</code>
+              <button class="x" title="Remove" aria-label="Remove {kindLabel(m.kind)} rule" onclick={() => (session.manual = session.manual.filter((x) => x.text !== m.text))}>×</button>
+            </li>
+          {/each}
+          {#each session.keep as k (k)}
+            <li>
+              <span class="keep">Never</span>
+              <code>{k}</code>
+              <button class="x" title="Remove" aria-label="Remove never-obfuscate entry" onclick={() => (session.keep = session.keep.filter((x) => x !== k))}>×</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <p class="muted small">
+        Every exact occurrence of a selected value is replaced with the same token. Selections are kept in memory for this
+        session only and never saved to disk. Never obfuscate keeps a value that was detected but should stay; select the
+        whole value.
+      </p>
     </div>
     {#if error}<div class="error">{error}</div>{/if}
 
@@ -279,7 +422,9 @@
         <span class="spacer"></span>
         <button class="mini" onclick={() => copy("out", result?.text ?? "")}>{copied === "out" ? "Copied" : "Copy output"}</button>
       </div>
-      <pre class="out mono">{#if result.pieces}{#each result.pieces as p, i (i)}{#if p.kind}<mark class={p.kind}>{p.text}</mark>{:else}{p.text}{/if}{/each}{:else}{result.text}{/if}</pre>
+      <!-- Mouse selection in the output is a shortcut; the input offers the same with the keyboard. -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <pre class="out mono" bind:this={outEl} onmouseup={updateSelection} oncontextmenu={onContextMenu}>{#if result.pieces}{#each result.pieces as p, i (i)}{#if p.kind}<mark class={p.kind}>{p.text}</mark>{:else}{p.text}{/if}{/each}{:else}{result.text}{/if}</pre>
       <p class="warn">Detection is by pattern and context and can miss names it cannot know. Read the output before you send it, and add rules for anything left.</p>
 
       {#if thisRun.length}
@@ -311,13 +456,13 @@
     <textarea
       class="mono"
       rows="10"
-      bind:value={reply}
+      bind:value={session.reply}
       spellcheck="false"
       placeholder="paste the reply that uses the replaced values"
-      onkeydown={(e) => onKey(e, restore)}
+      onkeydown={onReplyKey}
     ></textarea>
     <div class="row">
-      <button class="primary" onclick={restore} disabled={!reply.trim() || session.mapping.length === 0}>Restore</button>
+      <button class="primary" onclick={restore} disabled={!session.reply.trim() || session.mapping.length === 0}>Restore</button>
       <label class="check"><input type="checkbox" bind:checked={restoreSecrets} /> Put secrets back too</label>
     </div>
     {#if error}<div class="error">{error}</div>{/if}
@@ -338,6 +483,17 @@
         </p>
       {/if}
     {/if}
+  {/if}
+
+  {#if menu}
+    <div class="ctx" role="menu" style="left: {menu.x}px; top: {menu.y}px">
+      <div class="ctx-title">Obfuscate as</div>
+      {#each MANUAL_KINDS as k (k.kind)}
+        <button role="menuitem" onclick={() => addManual(k.kind)}>{k.label}</button>
+      {/each}
+      <hr />
+      <button role="menuitem" onclick={() => addKeep()}>Never obfuscate</button>
+    </div>
   {/if}
 </div>
 
@@ -561,6 +717,117 @@
   }
   mark.custom {
     --h: 100;
+  }
+
+  .manual {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.2rem 0.6rem;
+    margin: 0.4rem 0 0.7rem;
+  }
+
+  .manual p {
+    margin: 0.3rem 0 0.4rem;
+  }
+
+  .row.tight {
+    margin: 0.4rem 0;
+    gap: 0.5rem;
+  }
+
+  .sel {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0 0.3rem;
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chips {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.3rem 0;
+    padding: 0;
+  }
+
+  .chips li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.1rem 0.2rem 0.1rem 0.35rem;
+    font-size: 0.76rem;
+  }
+
+  .chips code {
+    font-family: var(--mono);
+    overflow-wrap: anywhere;
+  }
+
+  .keep {
+    color: var(--muted);
+  }
+
+  .x {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0 0.2rem;
+  }
+
+  .x:hover {
+    color: var(--fg);
+  }
+
+  .ctx {
+    position: fixed;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    min-width: 11rem;
+    background: var(--bg, var(--input-bg));
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.25rem;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  }
+
+  .ctx-title {
+    color: var(--muted);
+    font-size: 0.7rem;
+    padding: 0.15rem 0.5rem;
+  }
+
+  .ctx button {
+    background: none;
+    border: none;
+    color: var(--fg);
+    text-align: left;
+    font-size: 0.8rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .ctx button:hover {
+    background: var(--input-bg);
+  }
+
+  .ctx hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0.2rem 0;
   }
 
   h2 {

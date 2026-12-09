@@ -56,9 +56,14 @@ pub enum RedactError {
 pub struct Rule {
     /// Text to find (case-insensitive), or a regular expression.
     pub find: String,
-    /// Replacement; empty means a numbered `[CUSTOM-n]` token.
+    /// Replacement; empty means a numbered token of `kind`.
     pub replace: String,
     pub regex: bool,
+    /// What the match is, for its token (`[SECRET-n]`, a fake IP). None
+    /// means `[CUSTOM-n]`. Ignored when `replace` is set.
+    pub kind: Option<Kind>,
+    /// Match case exactly (manual selections); otherwise case-insensitive.
+    pub exact: bool,
 }
 
 /// What to redact.
@@ -160,11 +165,19 @@ fn re(p: &str) -> Regex {
     Regex::new(p).expect("valid built-in pattern")
 }
 
-static TOKEN: LazyLock<Regex> = LazyLock::new(|| re(r"^\[[A-Z]+-\d+\]$"));
+/// Opens and closes a placeholder for a manual rule's replacement while the
+/// built-in patterns run, so they never rewrite it. Private-use characters.
+const HOLD_OPEN: char = '\u{E000}';
+const HOLD_CLOSE: char = '\u{E001}';
+
+static TOKEN: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:\[[A-Z]+-\d+\]|\x{E000}\d+\x{E001})$"));
 
 /// Text that already holds a replacement somewhere inside.
-static HAS_TOKEN: LazyLock<Regex> =
-    LazyLock::new(|| re(r"\[[A-Z]+-\d+\]|\[(?:PRIVATE KEY|CERTIFICATE) REMOVED\]"));
+static HAS_TOKEN: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"\[[A-Z]+-\d+\]|\[(?:PRIVATE KEY|CERTIFICATE) REMOVED\]|\x{E000}\d+\x{E001}")
+});
+
+static HELD: LazyLock<Regex> = LazyLock::new(|| re(r"\x{E000}(\d+)\x{E001}"));
 
 static PRIVATE_KEY: LazyLock<Regex> = LazyLock::new(|| {
     re(
@@ -173,24 +186,59 @@ static PRIVATE_KEY: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// `password: x`, `api_key=x`, `community = "x"`: a keyword, a separator, a value.
+/// JSON and YAML keys may be quoted: `"password": "x"`.
 static SECRET_KV: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r#"(?i)\b(password|passwd|pwd|passphrase|secret|psksecret|api[_-]?key|access[_-]?key|secret[_-]?key|client[_-]?secret|auth[_-]?token|access[_-]?token|token|community)(\s*[:=]\s*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)"#,
+        r#"(?i)\b(password|passwd|pwd|passphrase|secret|psksecret|psk|api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|access[_-]?token|refresh[_-]?token|token|credentials?|community)(["']?\s*[:=]\s*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;"'}]+)"#,
     )
 });
 
 /// Device config lines: FortiOS `set password ENC x`, Cisco `enable secret 5 x`,
-/// `username u password 7 x`, `snmp-server community x RO`, `key-string 7 x`.
+/// `username u privilege 15 secret 9 x`, `snmp-server community x RO`,
+/// `key-string 7 x`, `tacacs-server key x`, PAN-OS and Junos `set ... secret x`.
+/// Group 4 is an encryption type or format word kept before the value.
 static SECRET_CONFIG: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"(?im)(",
+        // FortiOS: the keyword right after `set`.
+        r"\bset[ \t]+(?:password|passwd|psksecret|secret|key|auth-pwd|priv-pwd|passphrase|pre-shared-key|private-key|password2|ppk-secret|auth-password|sso-password|secondary-secret|tertiary-secret|community|ldap-password|md5-key)",
+        // PAN-OS and Junos: the keyword later in a `set` line.
+        r"|^[ \t]*set[ \t]+[^\r\n]*?[ \t](?:secret|phash|password|passwd|pre-shared-key|encrypted-password|authentication-key|bind-password|community-string|authpwd|privpwd|auth-password|priv-password|passphrase|psk)",
+        // Cisco IOS, ASA, NX-OS.
+        r"|\benable[ \t]+(?:secret|password)(?:[ \t]+level[ \t]+\d+)?",
+        r"|\busername[ \t]+\S+(?:[ \t]+(?:privilege[ \t]+\d+|algorithm-type[ \t]+\S+|view[ \t]+\S+|role[ \t]+\S+))*[ \t]+(?:password|secret)",
+        r"|^[ \t]*password",
+        r"|^[ \t]*key[ \t]+[0-9]",
+        r"|\bkey-string",
+        r"|\bsnmp-server[ \t]+community",
+        r"|\bsnmp[ \t]+community",
+        r"|\bpre-shared-key(?:[ \t]+(?:local|remote))?(?:[ \t]+(?:address|hostname)[ \t]+\S+(?:[ \t]+\d{1,3}(?:\.\d{1,3}){3})?[ \t]+key)?",
+        r"|\bcrypto[ \t]+isakmp[ \t]+key",
+        r"|\b(?:tacacs|radius)-server[ \t]+(?:host[ \t]+\S+(?:[ \t]+(?:auth-port|acct-port|port|timeout|single-connection)(?:[ \t]+\d+)?)*[ \t]+)?key",
+        r"|\b(?:message-digest-key|authentication-key)[ \t]+\d+[ \t]+md5",
+        r"|\bip[ \t]+ospf[ \t]+authentication-key",
+        r"|\bsnmp-server[ \t]+user[ \t]+\S+[ \t]+\S+[ \t]+v3(?:[ \t]+encrypted)?[ \t]+auth[ \t]+\S+",
+        r"|[ \t]priv[ \t]+(?:des|3des|aes(?:[ \t]+\d+)?)",
+        r")([ \t]+)((?:ENC[ \t]+|[0-9][ \t]+|ascii-text[ \t]+|hexadecimal[ \t]+|key[ \t]+)?)",
+        r#"("[^"\r\n]*"|[^\s<>]+)"#,
+    ))
+});
+
+/// PAN-OS and other XML configs: `<phash>x</phash>`, `<key>x</key>`.
+static SECRET_XML: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r"(?im)(\bset\s+(?:password|passwd|psksecret|secret|key|auth-pwd|priv-pwd|passphrase|pre-shared-key|private-key|password2|ppk-secret|auth-password|sso-password)|\benable\s+(?:secret|password)|\busername\s+\S+\s+(?:password|secret)|\bkey-string|\bsnmp-server\s+community|\bpre-shared-key|\bcrypto\s+isakmp\s+key)(\s+)((?:ENC\s+|[0-9]\s+)?)(\S+)",
+        r"(?i)<(phash|key|password|passwd|secret|shared-secret|private-key|pre-shared-key|community|community-string|authpwd|privpwd|auth-password|priv-password|bind-password|passphrase|psk|api-key|token)>([^<\r\n]+)</([a-z-]+)>",
     )
 });
+
+/// Unix crypt, Cisco type 5/8/9 and Junos `$9$` hashes.
+static SECRET_HASH: LazyLock<Regex> =
+    LazyLock::new(|| re(r"\$(?:1|2[abxy]?|5|6|7|8|9|y|sha1|md5)\$[A-Za-z0-9./$=+_-]{4,}"));
 
 /// Recognizable credential formats that stand on their own.
 static SECRET_STANDALONE: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r"\b(?:AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})\b|(?i:\bBearer\s+)[A-Za-z0-9._~+/=-]{16,}",
+        r"\b(?:AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})\b|\b((?i:Bearer|Basic)[ \t]+)([A-Za-z0-9._~+/=-]{12,})",
     )
 });
 
@@ -207,14 +255,21 @@ static FORTI_ENC: LazyLock<Regex> =
 /// `set hostname "x"`, `hostname x`, `sysname x`, `Hostname: x`.
 static HOST_CMD: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r#"(?im)^([ \t]*(?:(?:set[ \t]+)?host-?name|sysname|switchname)(?:[ \t]*[:=][ \t]*|[ \t]+))("[^"\r\n]+"|[^\s"]+)"#,
+        r#"(?im)^([ \t]*(?:(?:set[ \t]+(?:system[ \t]+|deviceconfig[ \t]+system[ \t]+)?)?host-?name|sysname|switchname)(?:[ \t]*[:=][ \t]*|[ \t]+))("[^"\r\n]+"|[^\s";]+)"#,
     )
 });
 
 /// Config lines that name an account: `set username x`, LDAP bind users.
 static SET_USER: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r#"(?im)^([ \t]*set[ \t]+(?:username|admin-username|ldap-username|bind-user|sso-username)[ \t]+)("[^"\r\n]*"|\S+)"#,
+        r#"(?im)^([ \t]*set[ \t]+(?:username|admin-username|ldap-username|bind-user|sso-username|system[ \t]+login[ \t]+user|mgt-config[ \t]+users)[ \t]+)("[^"\r\n]*"|\S+)"#,
+    )
+});
+
+/// Cisco `username jdoe privilege 15 secret ...`: group 2 is the account.
+static CISCO_USER: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r#"(?im)^([ \t]*username[ \t]+)("[^"\r\n]*"|\S+)([ \t]+(?:privilege|password|secret|algorithm-type|view|role|nopassword|attributes|encrypted|autocommand)\b)"#,
     )
 });
 
@@ -452,6 +507,7 @@ fn parse_exclusion(s: &str) -> Option<Exclusion> {
 struct CompiledRule {
     re: Regex,
     replace: String,
+    kind: Kind,
 }
 
 struct Redactor<'a> {
@@ -467,6 +523,8 @@ struct Redactor<'a> {
     certificates: usize,
     /// Set for fake addresses.
     key: Option<FakeKey>,
+    /// Manual rule replacements held out of the built-in patterns.
+    held: Vec<String>,
 }
 
 /// The lookup key for an original value.
@@ -532,7 +590,7 @@ impl<'a> Redactor<'a> {
                 regex::escape(r.find.trim())
             };
             let re = RegexBuilder::new(&pattern)
-                .case_insensitive(true)
+                .case_insensitive(!r.exact)
                 .size_limit(RULE_REGEX_SIZE)
                 .build()
                 .map_err(|e| RedactError::BadRegex(n, e.to_string()))?;
@@ -542,6 +600,7 @@ impl<'a> Redactor<'a> {
             rules.push(CompiledRule {
                 re,
                 replace: r.replace.trim().to_string(),
+                kind: r.kind.unwrap_or(Kind::Custom),
             });
         }
         let exclusions = opts
@@ -562,6 +621,7 @@ impl<'a> Redactor<'a> {
             private_keys: 0,
             certificates: 0,
             key: None,
+            held: Vec::new(),
         })
     }
 
@@ -594,7 +654,7 @@ impl<'a> Redactor<'a> {
     }
 
     fn excluded(&self, kind: Kind, value: &str) -> bool {
-        if kind == Kind::Secret || kind == Kind::Custom {
+        if kind == Kind::Custom {
             return false;
         }
         let v = value.trim_end_matches('.').to_lowercase();
@@ -688,17 +748,32 @@ impl<'a> Redactor<'a> {
             return String::new();
         }
         let mut out = s.to_string();
+        // Rule replacements are held as placeholders until the end, so the
+        // built-in patterns never rewrite them (a fake IP faked twice, a
+        // fixed replacement that looks like a hostname).
+        let hold = !s.contains([HOLD_OPEN, HOLD_CLOSE]);
+        self.held.clear();
 
         for i in 0..self.rules.len() {
             let re = self.rules[i].re.clone();
             let replace = self.rules[i].replace.clone();
+            let kind = self.rules[i].kind;
             out = re
                 .replace_all(&out, |c: &Captures| {
                     let m = &c[0];
-                    if replace.is_empty() {
-                        self.token_or(Kind::Custom, m)
+                    if HAS_TOKEN.is_match(m) {
+                        return m.to_string();
+                    }
+                    let r = if replace.is_empty() {
+                        self.token_or(kind, m)
                     } else {
                         self.fixed(m, &replace)
+                    };
+                    if hold {
+                        self.held.push(r);
+                        format!("{HOLD_OPEN}{}{HOLD_CLOSE}", self.held.len() - 1)
+                    } else {
+                        r
                     }
                 })
                 .into_owned();
@@ -718,19 +793,27 @@ impl<'a> Redactor<'a> {
                     format!("{}{}", &c[1], self.token_or(Kind::Secret, v))
                 })
                 .into_owned();
-            out = SECRET_CONFIG
+            out = SECRET_XML
                 .replace_all(&out, |c: &Captures| {
-                    // Already replaced (a removed key block or a token).
-                    if c[4].trim_start_matches('"').starts_with('[') {
+                    let v = c[2].trim();
+                    if !c[1].eq_ignore_ascii_case(&c[3]) || v.is_empty() {
                         return c[0].to_string();
                     }
-                    format!(
-                        "{}{}{}{}",
-                        &c[1],
-                        &c[2],
-                        &c[3],
-                        self.token_or(Kind::Secret, &c[4])
-                    )
+                    let t = self.token_or(Kind::Secret, v);
+                    format!("<{}>{t}</{}>", &c[1], &c[3])
+                })
+                .into_owned();
+            out = SECRET_CONFIG
+                .replace_all(&out, |c: &Captures| {
+                    let quoted = c[4].starts_with('"');
+                    let v = c[4].trim_matches('"');
+                    // Already replaced (a removed key block or a token).
+                    if v.is_empty() || v.starts_with('[') || HAS_TOKEN.is_match(v) {
+                        return c[0].to_string();
+                    }
+                    let t = self.token_or(Kind::Secret, v);
+                    let t = if quoted { format!("\"{t}\"") } else { t };
+                    format!("{}{}{}{t}", &c[1], &c[2], &c[3])
                 })
                 .into_owned();
             out = SECRET_KV
@@ -743,6 +826,17 @@ impl<'a> Redactor<'a> {
                 })
                 .into_owned();
             out = SECRET_STANDALONE
+                .replace_all(&out, |c: &Captures| match (c.get(1), c.get(2)) {
+                    // Keep the `Bearer ` scheme so the header still reads.
+                    (Some(scheme), Some(v)) => format!(
+                        "{}{}",
+                        scheme.as_str(),
+                        self.token_or(Kind::Secret, v.as_str())
+                    ),
+                    _ => self.token_or(Kind::Secret, &c[0]),
+                })
+                .into_owned();
+            out = SECRET_HASH
                 .replace_all(&out, |c: &Captures| self.token_or(Kind::Secret, &c[0]))
                 .into_owned();
         }
@@ -760,6 +854,17 @@ impl<'a> Redactor<'a> {
         out = self.forti_context(&out);
 
         if self.opts.usernames {
+            out = CISCO_USER
+                .replace_all(&out, |c: &Captures| {
+                    let quoted = c[2].starts_with('"');
+                    let v = c[2].trim_matches('"');
+                    match self.whole(Kind::User, v) {
+                        Some(t) if quoted => format!("{}\"{t}\"{}", &c[1], &c[3]),
+                        Some(t) => format!("{}{t}{}", &c[1], &c[3]),
+                        None => c[0].to_string(),
+                    }
+                })
+                .into_owned();
             out = SET_USER
                 .replace_all(&out, |c: &Captures| {
                     let quoted = c[2].starts_with('"');
@@ -878,6 +983,18 @@ impl<'a> Redactor<'a> {
                     } else {
                         m.to_string()
                     }
+                })
+                .into_owned();
+        }
+        if !self.held.is_empty() {
+            let held = std::mem::take(&mut self.held);
+            out = HELD
+                .replace_all(&out, |c: &Captures| {
+                    c[1].parse::<usize>()
+                        .ok()
+                        .and_then(|i| held.get(i))
+                        .cloned()
+                        .unwrap_or_default()
                 })
                 .into_owned();
         }
@@ -1246,7 +1363,7 @@ mod tests {
         assert_eq!(one("AKIAABCDEFGHIJKLMNOP"), "[SECRET-1]");
         assert_eq!(
             one("Authorization: Bearer abcdefghijklmnop1234"),
-            "Authorization: [SECRET-1]"
+            "Authorization: Bearer [SECRET-1]"
         );
     }
 
@@ -1272,11 +1389,13 @@ mod tests {
                     find: "Acme Widgets".into(),
                     replace: "Customer".into(),
                     regex: false,
+                    ..Rule::default()
                 },
                 Rule {
                     find: r"TICKET-\d+".into(),
                     replace: String::new(),
                     regex: true,
+                    ..Rule::default()
                 },
             ],
             exclusions: vec!["example.net".into(), "192.0.2.0/24".into()],
@@ -1292,6 +1411,7 @@ mod tests {
                 find: "(".into(),
                 replace: String::new(),
                 regex: true,
+                ..Rule::default()
             }],
             ..all()
         };
@@ -1304,6 +1424,7 @@ mod tests {
                 find: "x*".into(),
                 replace: String::new(),
                 regex: true,
+                ..Rule::default()
             }],
             ..all()
         };
@@ -1660,5 +1781,346 @@ end
         // Report redaction keeps its old defaults.
         let d = RedactOptions::default();
         assert!(!d.macs && !d.serials && !d.certificates && !d.fake_addresses);
+    }
+
+    /// Every value in `secrets` must be gone from the output.
+    fn assert_gone(out: &str, secrets: &[&str]) {
+        for v in secrets {
+            assert!(!out.contains(v), "{v} left in:\n{out}");
+        }
+    }
+
+    #[test]
+    fn fortios_secrets_all_forms() {
+        let cfg = "\
+config system admin
+    edit \"netops\"
+        set password ENC SH2nlSm9QL9tapcHPXIqAXvX7vB=
+    next
+end
+config vpn ipsec phase1-interface
+    edit \"to-branch\"
+        set psksecret ENC wQ8Ff1Xb0aQ==
+    next
+end
+config system snmp user
+    edit \"snmpv3\"
+        set auth-pwd ENC abcdEFGH1234
+        set priv-pwd ENC zyxwVUTS9876
+    next
+end
+config user radius
+    edit \"rad1\"
+        set secret ENC qwertyQWERTY
+        set secondary-secret ENC asdfASDF
+    next
+end
+config user local
+    edit \"guest1\"
+        set passwd Pl41nT3xt
+    next
+end
+config system snmp community
+    edit 1
+        set community \"comm-ro\"
+    next
+end
+";
+        let r = redact_text(cfg, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "SH2nlSm9",
+                "wQ8Ff1",
+                "abcdEFGH",
+                "zyxwVUTS",
+                "qwertyQ",
+                "asdfASDF",
+                "Pl41nT3xt",
+                "comm-ro",
+                "netops",
+                "snmpv3",
+                "guest1",
+            ],
+        );
+        assert!(r.text.contains("set password ENC [SECRET-1]"));
+        assert!(r.text.contains("set community \"[SECRET-"));
+    }
+
+    #[test]
+    fn cisco_secrets_all_forms() {
+        let cfg = "\
+hostname CORE-SW1
+enable secret 9 $9$abcdefghijkl$mnopqrstuvwxyz0123456789ABCDEF
+enable password Cisco123
+username jdoe privilege 15 secret 5 $1$abcd$XYZxyz0123456789
+username ops privilege 15 algorithm-type scrypt secret Scrypt99
+username admin password 7 0822455D0A16
+line vty 0 4
+ password 7 094F471A1A0A
+ password Vty0nly
+snmp-server community S3cr3tRO RO
+snmp-server community Wr1teMe RW 10
+snmp-server user mon grp v3 auth sha AuthPw123 priv aes 128 PrivPw456
+key chain OSPF
+ key 1
+  key-string 7 121A0C041104
+crypto isakmp key Sup3rK3y address 198.51.100.7
+crypto keyring KR
+ pre-shared-key address 198.51.100.8 key Ke1ringK
+tunnel-group 198.51.100.9 ipsec-attributes
+ ikev1 pre-shared-key AsaPsk01
+ ikev2 remote-authentication pre-shared-key PskTwo
+tacacs-server key Tac4csK3y
+radius-server key Rad1usK3y
+tacacs-server host 10.1.1.20 key T4cKey2
+tacacs server TAC1
+ key 7 0507070D2D4D
+ ip ospf message-digest-key 1 md5 OspfMd5
+ntp authentication-key 1 md5 NtpK3y 7
+";
+        let r = redact_text(cfg, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "CORE-SW1",
+                "$9$",
+                "Cisco123",
+                "$1$",
+                "Scrypt99",
+                "0822455D",
+                "094F471A",
+                "Vty0nly",
+                "S3cr3tRO",
+                "Wr1teMe",
+                "AuthPw123",
+                "PrivPw456",
+                "121A0C04",
+                "Sup3rK3y",
+                "Ke1ringK",
+                "AsaPsk01",
+                "PskTwo",
+                "Tac4csK3y",
+                "Rad1usK3y",
+                "T4cKey2",
+                "0507070D",
+                "OspfMd5",
+                "NtpK3y",
+                "jdoe",
+            ],
+        );
+        // Structure is kept: key IDs, privilege levels, types, the RO flag.
+        for kept in [
+            " key 1\n",
+            "privilege 15 secret 5 [SECRET-",
+            "password 7 [SECRET-",
+            "] RO\n",
+            "username admin password",
+            "auth sha [SECRET-",
+            "priv aes 128 [SECRET-",
+            "address 198.51.100.",
+        ] {
+            assert!(r.text.contains(kept), "{kept} missing in:\n{}", r.text);
+        }
+    }
+
+    #[test]
+    fn panos_and_junos_secrets() {
+        let cfg = "\
+<entry name=\"admin\"><phash>$1$saltsalt$abcdefghijklmnopqrstuv</phash></entry>
+<pre-shared-key><key>-AQ==abcdEFGHijkl==</key></pre-shared-key>
+<password>xmlpass</password><secret>xmlsecret</secret>
+set network ike gateway gw1 authentication pre-shared-key key -AQ==PanKey==
+set shared server-profile radius r1 server s1 secret RadSecret1
+set mgt-config users opsuser phash $5$abc$defghijkl
+set deviceconfig system hostname PA-EDGE-1
+set system host-name junos-fw1
+set system root-authentication encrypted-password \"$6$juniper$abcdefghijk\"
+set system login user jdoe authentication encrypted-password \"$6$x$yz0123456\"
+set snmp community JunComm authorization read-only
+set security ike policy p1 pre-shared-key ascii-text \"$9$abcDEF123ghi\"
+authentication-key \"$9$hierKeyValue\";
+";
+        let r = redact_text(cfg, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "saltsalt",
+                "abcdEFGH",
+                "xmlpass",
+                "xmlsecret",
+                "PanKey",
+                "RadSecret1",
+                "defghijkl",
+                "PA-EDGE-1",
+                "junos-fw1",
+                "juniper",
+                "yz0123456",
+                "JunComm",
+                "abcDEF123",
+                "hierKeyValue",
+                "opsuser",
+                "jdoe",
+            ],
+        );
+        assert!(r.text.contains("pre-shared-key key [SECRET-"));
+        assert!(r.text.contains("ascii-text \"[SECRET-"));
+        assert!(r.text.contains("<phash>[SECRET-"));
+    }
+
+    #[test]
+    fn generic_secrets() {
+        let text = "\
+password=hunter2
+passwd: hunter3
+secret: hunter4
+api_key=AbCdEf123456
+\"password\": \"jsonpw\", \"token\": \"jsontok\"
+token: tok_abcdef123456
+Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEA1234
+-----END RSA PRIVATE KEY-----
+-----BEGIN CERTIFICATE-----
+MIIBszCCAVmgAwIBAgIU
+-----END CERTIFICATE-----
+";
+        let r = redact_text(text, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "hunter",
+                "AbCdEf",
+                "jsonpw",
+                "jsontok",
+                "tok_abc",
+                "abcdefghijklmnop",
+                "MIIEow",
+                "MIIBsz",
+            ],
+        );
+        assert!(r.text.contains("Bearer [SECRET-"));
+        assert_eq!(r.private_keys, 1);
+        assert_eq!(r.certificates, 1);
+        // Same value, same token.
+        let r = redact_text("password=x1y2 and secret: x1y2", &text_opts(), KEY, &[]).unwrap();
+        assert_eq!(r.text, "password=[SECRET-1] and secret: [SECRET-1]");
+    }
+
+    #[test]
+    fn ips_in_every_shape() {
+        let text = "\
+host 10.0.0.5/24 port 10.0.0.6:443 \"10.0.0.7\" (10.0.0.8), [10.0.0.9]; 10.0.0.10.
+route 10.20.0.0 255.255.0.0 10.20.30.254
+peer 192.0.2.10 198.51.100.7 203.0.113.10
+ipv6 2001:db8:10:20::5/64 fe80::1c2b:3cff:fe4d:5e6f%eth0 2600:1f18:aaaa:1::10 [2600:1f18:aaaa:1::11]:443
+";
+        let r = redact_text(text, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "10.0.0.5/",
+                "10.0.0.6:",
+                "\"10.0.0.7\"",
+                "(10.0.0.8)",
+                "[10.0.0.9]",
+                "10.0.0.10.",
+                "10.20.0.0",
+                "10.20.30.254",
+                "192.0.2.10",
+                "198.51.100.7",
+                "203.0.113.10",
+                "2001:db8:10:20::5",
+                "fe4d:5e6f",
+                "1f18:aaaa",
+            ],
+        );
+        // Shapes survive: prefix, port, quotes, brackets, zone, mask.
+        for kept in [
+            "/24 port",
+            ":443 \"",
+            "\" (",
+            "), [",
+            "]; ",
+            " 255.255.0.0 ",
+            "/64 ",
+            "%eth0",
+            "]:443",
+        ] {
+            assert!(r.text.contains(kept), "{kept} missing in:\n{}", r.text);
+        }
+        // Numbered tokens replace them too.
+        let opts = RedactOptions {
+            fake_addresses: false,
+            ..text_opts()
+        };
+        let r = redact_text("a 192.0.2.10 b 192.0.2.10/32", &opts, KEY, &[]).unwrap();
+        assert_eq!(r.text, "a [IP-1] b [IP-1]/32");
+    }
+
+    fn manual(find: &str, kind: Option<Kind>) -> Rule {
+        Rule {
+            find: find.into(),
+            kind,
+            exact: true,
+            ..Rule::default()
+        }
+    }
+
+    #[test]
+    fn manual_rules_by_kind() {
+        let opts = RedactOptions {
+            rules: vec![
+                manual("BranchOffice7", Some(Kind::Host)),
+                manual("s3cr3t-phrase", Some(Kind::Secret)),
+                manual("Project Falcon", None),
+                manual("10.9.9.9", Some(Kind::Ip)),
+            ],
+            ..text_opts()
+        };
+        let text = "set alias BranchOffice7 note s3cr3t-phrase for Project Falcon; \
+                    project falcon stays; gw 10.9.9.9 and 10.9.9.9; host BranchOffice7.";
+        let r = redact_text(text, &opts, KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "BranchOffice7",
+                "s3cr3t-phrase",
+                "Project Falcon",
+                "10.9.9.9",
+            ],
+        );
+        // Exact case only.
+        assert!(r.text.contains("project falcon stays"));
+        assert!(r.text.contains("[HOST-1]") && r.text.contains("[SECRET-1]"));
+        assert!(r.text.contains("[CUSTOM-1]"));
+        // The IP is faked once, not again by the IP pass, and consistently.
+        let ip = r.mapping.iter().find(|m| m.original == "10.9.9.9").unwrap();
+        assert_eq!(ip.kind, Kind::Ip);
+        assert_eq!(r.text.matches(ip.token.as_str()).count(), 2);
+        let back = crate::tools::obfuscator::core::restore(&r.text, &r.mapping, true);
+        assert_eq!(back.text, text);
+        // A manual secret shares its token with the same value found by pattern.
+        let r = redact_text("password=s3cr3t-phrase s3cr3t-phrase", &opts, KEY, &[]).unwrap();
+        assert_eq!(r.text, "password=[SECRET-1] [SECRET-1]");
+    }
+
+    #[test]
+    fn keep_list_covers_secrets_and_hosts() {
+        let opts = RedactOptions {
+            exclusions: vec!["public".into(), "ntp.example.com".into()],
+            ..text_opts()
+        };
+        let r = redact_text(
+            "snmp-server community public RO\nntp server ntp.example.com\npassword=other",
+            &opts,
+            KEY,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            r.text,
+            "snmp-server community public RO\nntp server ntp.example.com\npassword=[SECRET-1]"
+        );
     }
 }

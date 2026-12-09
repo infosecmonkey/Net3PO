@@ -9,6 +9,10 @@ export interface RedactRule {
   find: string;
   replace: string;
   regex: boolean;
+  /** Token type when `replace` is empty; default `custom`. */
+  kind?: RedactKind;
+  /** Match case exactly. */
+  exact?: boolean;
 }
 
 export interface RedactOptions {
