@@ -15,6 +15,7 @@
     targetLabel,
     toCsv,
     type Kind,
+    type LogMode,
     type MonitorEvent,
     type Sample,
     type TargetDef,
@@ -41,6 +42,21 @@
   let runId = 0;
   let startedTargets = $state<TargetDef[]>([]);
 
+  // Log to file: written by the backend, one line per failure (or result).
+  let logOn = $state(false);
+  let logPath = $state("");
+  let logMode = $state<LogMode>("failures");
+  let logError = $state("");
+  let loggingTo = $state("");
+
+  async function chooseLog() {
+    const path = await save({
+      defaultPath: logPath || "connectivity.log",
+      filters: [{ name: "Log", extensions: ["log", "txt"] }],
+    });
+    if (path) logPath = path;
+  }
+
   function addTarget() {
     if (targets.length < MAX_TARGETS) targets = [...targets, { id: nextTarget++, kind: "tcp", address: "", port: null }];
   }
@@ -60,14 +76,27 @@
       error = "Add at least one target.";
       return;
     }
+    if (logOn && !logPath) {
+      error = "Choose a log file, or turn off Log to file.";
+      return;
+    }
     error = "";
     message = "";
+    logError = "";
+    loggingTo = "";
     startedTargets = active.map((t) => ({ ...t, address: t.address.trim() }));
     runId = Math.floor(Math.random() * 0x7fffffff);
     running = true;
     const ch = new Channel<MonitorEvent>();
     ch.onmessage = (ev) => {
-      if (ev.type === "started") icmpMethod = ev.icmpMethod;
+      if (ev.type === "started") {
+        icmpMethod = ev.icmpMethod;
+        loggingTo = ev.logPath ?? "";
+      }
+      if (ev.type === "logError") {
+        logError = ev.message;
+        loggingTo = "";
+      }
       if (ev.type === "overrun") overruns++;
       if (ev.type === "sample") {
         const s = ev.sample;
@@ -88,6 +117,7 @@
           targets: startedTargets.map((t) => ({ id: t.id, kind: t.kind, address: t.address, port: t.port ?? 0 })),
           intervalMs: Math.max(1, intervalS) * 1000,
           timeoutMs,
+          log: logOn ? { path: logPath, mode: logMode } : null,
         },
         onEvent: ch,
       });
@@ -180,6 +210,24 @@
       {#if history.size}<button class="second" onclick={clear}>Clear</button>{/if}
     {/if}
   </div>
+  <div class="row logrow">
+    <label class="inline check"><input type="checkbox" bind:checked={logOn} disabled={running} /> Log to file</label>
+    {#if logOn}
+      <button class="second small" onclick={chooseLog} disabled={running}>{logPath ? "Change file" : "Choose file"}</button>
+      <span class="mono small path" title={logPath}>{logPath ? logPath.split(/[\\/]/).pop() : "no file chosen"}</span>
+      <select bind:value={logMode} disabled={running} aria-label="Log mode">
+        <option value="failures">Failures only</option>
+        <option value="all">All results</option>
+      </select>
+    {/if}
+  </div>
+  {#if logOn}
+    <p class="hint">
+      Appends one line per failure with a local ISO 8601 timestamp, and a line when the target answers
+      again with the failure count and downtime. Each line is flushed as it is written.
+    </p>
+  {/if}
+  {#if logError}<div class="error mono">Log file: {logError}. Monitoring continues without logging.</div>{/if}
   <p class="hint">
     TCP times the connect call; HTTP times the whole request and counts status below 400 as up;
     ICMP measures echo round trip{icmpMethod ? ` (${icmpMethod})` : ""}. A failed ICMP probe does
@@ -191,7 +239,7 @@
   {#if shown.length}
     <div class="bar">
       <span class="muted small">
-        {running ? "Running" : "Stopped"}{dropped ? ` · oldest samples dropped past ${MAX_SAMPLES} per target` : ""}{overruns ? ` · ${overruns} probes ran past the interval` : ""}
+        {running ? "Running" : "Stopped"}{running && loggingTo ? ` · logging to ${loggingTo.split(/[\\/]/).pop()}` : ""}{dropped ? ` · oldest samples dropped past ${MAX_SAMPLES} per target` : ""}{overruns ? ` · ${overruns} probes ran past the interval` : ""}
       </span>
       <span class="actions">
         {#if message}<span class="muted small">{message}</span>{/if}
@@ -335,6 +383,21 @@
 
   .num {
     width: 6rem;
+  }
+
+  .logrow {
+    margin-top: 0.6rem;
+  }
+
+  .check {
+    color: var(--fg);
+  }
+
+  .path {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .spacer {

@@ -12,6 +12,7 @@ use tauri::ipc::Channel;
 use tokio::sync::watch;
 use tokio::time::MissedTickBehavior;
 
+use super::log::{self as mlog, LineBuilder, LogSpec, LogWriter};
 use super::probes::{self, Sample, Target};
 
 /// Most targets in one monitor.
@@ -30,6 +31,49 @@ pub struct MonitorRequest {
     pub targets: Vec<Target>,
     pub interval_ms: u64,
     pub timeout_ms: u64,
+    /// Append failures (or every result) to a file.
+    #[serde(default)]
+    pub log: Option<LogSpec>,
+}
+
+/// The open log file and the per-target failure state, shared by the
+/// target tasks. Dropped (logging off) after the first write error.
+struct Logger {
+    writer: LogWriter,
+    lines: LineBuilder,
+}
+
+type SharedLog = Arc<Mutex<Option<Logger>>>;
+
+/// Write the line for one sample, if any. On a write error, logging stops
+/// and the UI is told why.
+fn log_sample(log: &SharedLog, t: &Target, s: &Sample, ev: &Channel<MonitorEvent>) {
+    let mut guard = log.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(logger) = guard.as_mut() else {
+        return;
+    };
+    let Some(line) = logger.lines.line(t, s, mlog::timestamp) else {
+        return;
+    };
+    if let Err(message) = logger.writer.write_line(&line) {
+        *guard = None;
+        let _ = ev.send(MonitorEvent::LogError { message });
+    }
+}
+
+/// Write a session marker line (start or stop), ignoring errors here: the
+/// next sample reports them.
+fn log_marker(log: &SharedLog, text: &str) {
+    let mut guard = log.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(logger) = guard.as_mut() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or_default();
+        let _ = logger
+            .writer
+            .write_line(&format!("{} {text}", mlog::timestamp(now)));
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -41,6 +85,8 @@ pub struct MonitorRequest {
 pub enum MonitorEvent {
     Started {
         icmp_method: String,
+        /// The log file in use, if any.
+        log_path: Option<String>,
     },
     Sample {
         sample: Sample,
@@ -49,6 +95,10 @@ pub enum MonitorEvent {
     Overrun {
         target: u32,
         ms: u64,
+    },
+    /// Writing the log file failed; logging stopped, probing goes on.
+    LogError {
+        message: String,
     },
     Stopped,
 }
@@ -95,6 +145,27 @@ pub async fn mon_start(
     // A probe never runs longer than the interval allows.
     let timeout = Duration::from_millis(req.timeout_ms.clamp(200, 30_000)).min(interval);
 
+    // Open the log before probing so a bad path fails the start at once.
+    let log_path = req.log.as_ref().map(|l| l.path.trim().to_string());
+    let log: SharedLog = Arc::new(Mutex::new(match &req.log {
+        Some(spec) => Some(Logger {
+            writer: LogWriter::open(std::path::Path::new(spec.path.trim()))?,
+            lines: LineBuilder::new(spec.mode),
+        }),
+        None => None,
+    }));
+    if req.log.is_some() {
+        let names: Vec<String> = req.targets.iter().map(mlog::label).collect();
+        log_marker(
+            &log,
+            &format!(
+                "START monitor every {} s: {}",
+                interval.as_secs(),
+                names.join(", ")
+            ),
+        );
+    }
+
     let (tx, rx) = watch::channel(false);
     registry
         .inner
@@ -103,6 +174,7 @@ pub async fn mon_start(
         .insert(id, tx);
     let _ = on_event.send(MonitorEvent::Started {
         icmp_method: crate::tools::traceroute::probe::method(),
+        log_path,
     });
 
     let ident = (id & 0xffff) as u16;
@@ -110,6 +182,7 @@ pub async fn mon_start(
     for t in req.targets {
         let mut stop = rx.clone();
         let ev = on_event.clone();
+        let log = log.clone();
         tasks.spawn(async move {
             let mut tick = tokio::time::interval(interval);
             tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -128,6 +201,7 @@ pub async fn mon_start(
                     _ = stop.changed() => break,
                     r = probe => match r { Ok(s) => s, Err(_) => continue },
                 };
+                log_sample(&log, &t, &sample, &ev);
                 let _ = ev.send(MonitorEvent::Sample { sample });
                 let took = started.elapsed();
                 if took > interval {
@@ -143,6 +217,7 @@ pub async fn mon_start(
     let _ = stop.wait_for(|s| *s).await;
     tasks.abort_all();
     while tasks.join_next().await.is_some() {}
+    log_marker(&log, "STOP monitor");
     registry
         .inner
         .lock()
