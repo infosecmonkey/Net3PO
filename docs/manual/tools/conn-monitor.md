@@ -10,6 +10,7 @@
 - Catch intermittent drops that a single ping or one-off test misses.
 - Compare layers at once: ICMP to a gateway, TCP to a service port and an HTTP health URL, side by side, to see which layer fails first.
 - Produce a timestamped CSV of every probe for a ticket or a post-incident review.
+- Run a continuous ping that writes every failure, with a timestamp, to a log file (**Log to file**).
 
 ## Quick start
 
@@ -17,9 +18,10 @@
 2. In the first row, choose a probe type (**TCP**, **HTTP** or **ICMP**) and enter the address. For TCP, also enter the port (for example `192.0.2.10` port `443`). For HTTP, enter a URL such as `https://app.example.com/health`.
 3. Click **+ Add target** for more rows (up to 20).
 4. Set **Every (s)** and **Timeout (ms)**, or keep the defaults.
-5. Click **Start**. Each target gets a card with a status dot, a latency graph and statistics.
-6. Click **Stop** when done. The history is kept: **Resume** continues into it, **Clear** discards it.
-7. Use **Export samples (CSV)** for raw data, or **Export** for a report with outage windows.
+5. Optional: tick **Log to file**, click **Choose file**, and pick **Failures only** or **All results**.
+6. Click **Start**. Each target gets a card with a status dot, a latency graph and statistics.
+7. Click **Stop** when done. The history is kept: **Resume** continues into it, **Clear** discards it.
+8. Use **Export samples (CSV)** for raw data, or **Export** for a report with outage windows.
 
 ## Inputs and options
 
@@ -32,6 +34,9 @@
 | + Add target | Add a row. | Up to 20 targets. |
 | Every (s) | Probe interval for each target. | 5. 1 to 3600. |
 | Timeout (ms) | Limit for each probe. It is capped at the interval. | 2000. 200 to 30000. |
+| Log to file | Append results to a text file while running. | Off. |
+| Choose file / Change file | Pick the log file in a Save dialog. An existing file is appended to, never overwritten. | Required when Log to file is on. |
+| Log mode | **Failures only** writes failed probes and a recovery line; **All results** writes every probe. | Failures only. |
 | Start / Resume / Stop / Clear | Start probing, continue into existing history, stop, or discard the history. | |
 
 Targets and settings cannot be changed while running.
@@ -73,6 +78,23 @@ Start            End              Duration  Failed  First failure
 
 ICMP to the gateway never failed and TCP had only brief misses, so the network path held while the application returned 503. That points at the service rather than the network.
 
+### Log file
+
+With **Log to file** on, the backend appends one line per entry and flushes each line to disk as it is written, so a crash or power loss loses nothing already logged. Timestamps are local time with the UTC offset, ISO 8601 with milliseconds. A session starts with a `START` line listing the targets and ends with a `STOP` line.
+
+```
+2026-12-09T15:03:58.001-05:00 START monitor every 5 s: 192.0.2.1, 192.0.2.10:443
+2026-12-09T15:04:05.123-05:00 FAIL 192.0.2.1 icmp no reply
+2026-12-09T15:04:10.120-05:00 FAIL 192.0.2.1 icmp no reply
+2026-12-09T15:04:12.400-05:00 FAIL 192.0.2.10:443 tcp timed out (no answer within the timeout)
+2026-12-09T15:05:28.130-05:00 OK 192.0.2.1 icmp echo reply 1.8 ms after 17 failures, down 00:01:23
+2026-12-09T15:20:00.000-05:00 STOP monitor
+```
+
+Each line is `timestamp result target probe status`, then the round trip for `OK` lines. `FAIL` lines for TCP and HTTP add the failure detail in parentheses. The `OK ... after N failures, down HH:MM:SS` line is written when a failing target answers again; the downtime runs from its first failed probe. In **All results** mode every successful probe also gets an `OK` line.
+
+If the file cannot be opened, Start fails with the reason. If a write fails later (disk full, file removed, network share gone), logging stops, a red **Log file:** message explains why, and monitoring continues. One run writes at most 1 GB to the log.
+
 ## What the results do and do not tell you
 
 - **A failed ICMP probe does not mean the service is down.** Devices often drop or rate-limit ICMP. Use a TCP or HTTP probe on the service itself.
@@ -91,7 +113,7 @@ When you click **Start** or **Resume**, each target is probed once per interval 
 - **HTTP:** one HTTP/1.1 GET request to the URL, with the default headers of [HTTP Troubleshooter](http-troubleshooter.md) (User-Agent `Net3PO/<version>`, `Connection: close`).
 - **ICMP:** one 64-byte echo request (on Linux without ICMP socket permission, a UDP probe instead; see Platform notes).
 
-Host names are resolved through the system resolver for each probe. Nothing is sent before you click Start, and probing stops when you click Stop. Samples are held in memory only; nothing is written to disk unless you export.
+Host names are resolved through the system resolver for each probe. Nothing is sent before you click Start, and probing stops when you click Stop. Samples are held in memory only; nothing is written to disk unless you export or turn on **Log to file**, which writes only to the file you choose.
 
 ## Export and projects
 
@@ -126,6 +148,10 @@ ICMP uses the same unprivileged probe as [Visual Traceroute](traceroute.md), and
 
 **"N probes ran past the interval".** Probes take longer than the interval (often DNS or a slow HTTP endpoint). Increase **Every (s)** or lower **Timeout (ms)**.
 
+**"could not open log file ...".** The folder does not exist or is not writable. Pick another location with **Change file**.
+
+**"Log file: could not write to the log file ..." or "log file reached the 1024 MB limit".** Logging stopped but probes continue. Free disk space or choose a new file, then Stop and Start.
+
 **"export larger than 50 MB".** Clear old history, or export in smaller runs.
 
 ## Related tools
@@ -133,5 +159,6 @@ ICMP uses the same unprivileged probe as [Visual Traceroute](traceroute.md), and
 - [Visual Traceroute](traceroute.md) to find where a path fails once you know when.
 - [Socket Tools](socket-tools.md) for one-off TCP connect timing with statistics.
 - [HTTP Troubleshooter](http-troubleshooter.md) to dig into a failing HTTP target.
+- [Ping Sweep](ping-sweep.md) to find which hosts in a subnet are up before monitoring them.
 - [Port Scanner](port-scanner.md) to check which ports are open before monitoring them.
 - [NTP Checker](ntp-checker.md) to confirm clock offset before correlating outage times with logs.

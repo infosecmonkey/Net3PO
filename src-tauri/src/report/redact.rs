@@ -56,9 +56,14 @@ pub enum RedactError {
 pub struct Rule {
     /// Text to find (case-insensitive), or a regular expression.
     pub find: String,
-    /// Replacement; empty means a numbered `[CUSTOM-n]` token.
+    /// Replacement; empty means a numbered token of `kind`.
     pub replace: String,
     pub regex: bool,
+    /// What the match is, for its token (`[SECRET-n]`, a fake IP). None
+    /// means `[CUSTOM-n]`. Ignored when `replace` is set.
+    pub kind: Option<Kind>,
+    /// Match case exactly (manual selections); otherwise case-insensitive.
+    pub exact: bool,
 }
 
 /// What to redact.
@@ -77,6 +82,8 @@ pub struct RedactOptions {
     pub serials: bool,
     /// Remove certificate blocks (they name the organization).
     pub certificates: bool,
+    /// Payment card numbers (Luhn checked), US SSNs and phone numbers.
+    pub pii: bool,
     /// Replace IPs and MACs with keyed fake addresses that keep subnets and
     /// vendor prefixes, instead of numbered tokens. Needs a session key.
     pub fake_addresses: bool,
@@ -98,6 +105,7 @@ impl Default for RedactOptions {
             macs: false,
             serials: false,
             certificates: false,
+            pii: false,
             fake_addresses: false,
             exclusions: Vec::new(),
         }
@@ -114,6 +122,7 @@ pub enum Kind {
     User,
     Mac,
     Serial,
+    Pii,
 }
 
 impl Kind {
@@ -126,6 +135,7 @@ impl Kind {
             Self::User => "USER",
             Self::Mac => "MAC",
             Self::Serial => "SERIAL",
+            Self::Pii => "PII",
         }
     }
 }
@@ -160,11 +170,19 @@ fn re(p: &str) -> Regex {
     Regex::new(p).expect("valid built-in pattern")
 }
 
-static TOKEN: LazyLock<Regex> = LazyLock::new(|| re(r"^\[[A-Z]+-\d+\]$"));
+/// Opens and closes a placeholder for a manual rule's replacement while the
+/// built-in patterns run, so they never rewrite it. Private-use characters.
+const HOLD_OPEN: char = '\u{E000}';
+const HOLD_CLOSE: char = '\u{E001}';
+
+static TOKEN: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:\[[A-Z]+-\d+\]|\x{E000}\d+\x{E001})$"));
 
 /// Text that already holds a replacement somewhere inside.
-static HAS_TOKEN: LazyLock<Regex> =
-    LazyLock::new(|| re(r"\[[A-Z]+-\d+\]|\[(?:PRIVATE KEY|CERTIFICATE) REMOVED\]"));
+static HAS_TOKEN: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"\[[A-Z]+-\d+\]|\[(?:PRIVATE KEY|CERTIFICATE) REMOVED\]|\x{E000}\d+\x{E001}")
+});
+
+static HELD: LazyLock<Regex> = LazyLock::new(|| re(r"\x{E000}(\d+)\x{E001}"));
 
 static PRIVATE_KEY: LazyLock<Regex> = LazyLock::new(|| {
     re(
@@ -172,26 +190,136 @@ static PRIVATE_KEY: LazyLock<Regex> = LazyLock::new(|| {
     )
 });
 
-/// `password: x`, `api_key=x`, `community = "x"`: a keyword, a separator, a value.
+/// `password: x`, `DB_PASSWORD=x`, `"client_secret": "x"`, `X-API-Key: x`,
+/// `--password=x`: an identifier holding a secret word, a separator, a value.
+/// The name is checked component by component afterwards (`secret_name`), so
+/// `keyboard_layout` and `password_policy` are left alone. Group 1 is the
+/// character before the name, group 3 the separator (with a closing quote).
 static SECRET_KV: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r#"(?i)\b(password|passwd|pwd|passphrase|secret|psksecret|api[_-]?key|access[_-]?key|secret[_-]?key|client[_-]?secret|auth[_-]?token|access[_-]?token|token|community)(\s*[:=]\s*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)"#,
+        r#"(?i)(^|[^a-z0-9_.])((?:[a-z0-9][a-z0-9_.-]*?)?(?:pass|pwd|secret|token|key|auth|credential|psk|community|webhook|sess)[a-z0-9_.-]*)(["']?[ \t]*(?:=>|[:=])[ \t]*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s"',;&}]+)"#,
+    )
+});
+
+/// `scheme://user:password@host`: group 2 is the user, group 3 the password.
+static URL_CREDS: LazyLock<Regex> =
+    LazyLock::new(|| re(r#"(?i)\b([a-z][a-z0-9+.-]{1,20}://)([^\s:/?#@"'<>]*):([^\s/?#"'<>]+)@"#));
+
+/// `--password value`, `--api-token value`: long options with a space.
+static CLI_LONG: LazyLock<Regex> = LazyLock::new(|| {
+    re(r#"(?i)(^|[ \t])--([a-z0-9][a-z0-9-]*)([ \t]+)("[^"\r\n]*"|'[^'\r\n]*'|[^\s"'-][^\s"']*)"#)
+});
+
+/// MySQL and MariaDB clients: `-pPASSWORD` attached to the flag.
+static CLI_MYSQL_P: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r#"(?m)(\b(?i:mysql[a-z]*|mariadb[a-z-]*)\b[^\r\n]*?[ \t]-p)("[^"\r\n]*"|'[^'\r\n]*'|[^\s"']+)"#,
+    )
+});
+
+/// `sshpass -p x`, `docker login -p x` (and podman, nerdctl, buildah).
+static CLI_SPACED_P: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r#"(?m)(\b(?:sshpass|(?:docker|podman|nerdctl|buildah)[ \t]+login)\b[^\r\n]*?[ \t]-p[ \t]*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s"']+)"#,
+    )
+});
+
+/// The account in `docker login -u x` and `mysql -u x` / `mysql -ux`.
+static CLI_USER: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r#"(?m)(\b(?:(?:docker|podman|nerdctl|buildah)[ \t]+login|(?i:mysql[a-z]*|mariadb[a-z-]*))\b[^\r\n]*?[ \t](?:-u|--username|--user)(?:[ \t]+|=)?)("[^"\r\n]*"|'[^'\r\n]*'|[^\s"'-][^\s"']*)"#,
+    )
+});
+
+/// `curl -u user:password`, `--user user:password`.
+static CLI_USERPASS: LazyLock<Regex> =
+    LazyLock::new(|| re(r#"(^|[ \t])(-u|--user)([ \t]+|=)(["']?)([^\s:"']+):([^\s"']+)"#));
+
+/// Webhook URLs whose path is the credential (Slack, Discord).
+static WEBHOOK_PATH: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"(?i)((?:hooks\.slack\.com/(?:services|workflows|triggers)|discord(?:app)?\.com/api/webhooks)/)([A-Za-z0-9_/-]+)",
     )
 });
 
 /// Device config lines: FortiOS `set password ENC x`, Cisco `enable secret 5 x`,
-/// `username u password 7 x`, `snmp-server community x RO`, `key-string 7 x`.
+/// `username u privilege 15 secret 9 x`, `snmp-server community x RO`,
+/// `key-string 7 x`, `tacacs-server key x`, PAN-OS and Junos `set ... secret x`.
+/// Group 4 is an encryption type or format word kept before the value.
 static SECRET_CONFIG: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"(?im)(",
+        // FortiOS: the keyword right after `set`.
+        r"\bset[ \t]+(?:password|passwd|psksecret|secret|key|api-key|apikey|token|client-secret|oauth-secret|secret-key|access-key|auth-pwd|priv-pwd|passphrase|pre-shared-key|private-key|password2|ppk-secret|auth-password|sso-password|secondary-secret|tertiary-secret|community|ldap-password|md5-key)",
+        // PAN-OS and Junos: the keyword later in a `set` line.
+        r"|^[ \t]*set[ \t]+[^\r\n]*?[ \t](?:secret|phash|password|passwd|pre-shared-key|encrypted-password|authentication-key|bind-password|community-string|authpwd|privpwd|auth-password|priv-password|passphrase|psk)",
+        // Cisco IOS, ASA, NX-OS.
+        r"|\benable[ \t]+(?:secret|password)(?:[ \t]+level[ \t]+\d+)?",
+        r"|\busername[ \t]+\S+(?:[ \t]+(?:privilege[ \t]+\d+|algorithm-type[ \t]+\S+|view[ \t]+\S+|role[ \t]+\S+))*[ \t]+(?:password|secret)",
+        r"|^[ \t]*password",
+        r"|^[ \t]*key[ \t]+[0-9]",
+        r"|\bkey-string",
+        r"|\bsnmp-server[ \t]+community",
+        r"|\bsnmp[ \t]+community",
+        r"|\bpre-shared-key(?:[ \t]+(?:local|remote))?(?:[ \t]+(?:address|hostname)[ \t]+\S+(?:[ \t]+\d{1,3}(?:\.\d{1,3}){3})?[ \t]+key)?",
+        r"|\bcrypto[ \t]+isakmp[ \t]+key",
+        r"|\b(?:tacacs|radius)-server[ \t]+(?:host[ \t]+\S+(?:[ \t]+(?:auth-port|acct-port|port|timeout|single-connection)(?:[ \t]+\d+)?)*[ \t]+)?key",
+        r"|\b(?:message-digest-key|authentication-key)[ \t]+\d+[ \t]+md5",
+        r"|\bip[ \t]+ospf[ \t]+authentication-key",
+        r"|\bsnmp-server[ \t]+user[ \t]+\S+[ \t]+\S+[ \t]+v3(?:[ \t]+encrypted)?[ \t]+auth[ \t]+\S+",
+        r"|[ \t]priv[ \t]+(?:des|3des|aes(?:[ \t]+\d+)?)",
+        r")([ \t]+)((?:ENC[ \t]+|[0-9][ \t]+|ascii-text[ \t]+|hexadecimal[ \t]+|key[ \t]+)?)",
+        r#"("[^"\r\n]*"|[^\s<>=:][^\s<>]*)"#,
+    ))
+});
+
+/// PAN-OS and other XML configs: `<phash>x</phash>`, `<key>x</key>`.
+static SECRET_XML: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r"(?im)(\bset\s+(?:password|passwd|psksecret|secret|key|auth-pwd|priv-pwd|passphrase|pre-shared-key|private-key|password2|ppk-secret|auth-password|sso-password)|\benable\s+(?:secret|password)|\busername\s+\S+\s+(?:password|secret)|\bkey-string|\bsnmp-server\s+community|\bpre-shared-key|\bcrypto\s+isakmp\s+key)(\s+)((?:ENC\s+|[0-9]\s+)?)(\S+)",
+        r"(?i)<(phash|key|password|passwd|secret|shared-secret|private-key|pre-shared-key|community|community-string|authpwd|privpwd|auth-password|priv-password|bind-password|passphrase|psk|api-key|token)>([^<\r\n]+)</([a-z-]+)>",
     )
 });
 
-/// Recognizable credential formats that stand on their own.
+/// Unix crypt, Cisco type 5/8/9 and Junos `$9$` hashes.
+static SECRET_HASH: LazyLock<Regex> =
+    LazyLock::new(|| re(r"\$(?:1|2[abxy]?|5|6|7|8|9|y|sha1|md5)\$[A-Za-z0-9./$=+_-]{4,}"));
+
+/// Recognizable credential formats that stand on their own: AWS, JWT,
+/// GitHub, Slack, OpenAI and Anthropic, GitLab, Stripe, Google, SendGrid,
+/// HashiCorp Vault and npm. No trailing `\b`, so a value that ends in `-`
+/// or `_` is taken whole. Groups 1 and 2 are a `Bearer` or `Basic` value.
 static SECRET_STANDALONE: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"\b(?:(?:AKIA|ASIA)[0-9A-Z]{16,}",
+        r"|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
+        r"|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}",
+        r"|xox[abprse]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}",
+        r"|sk-[A-Za-z0-9_-]{20,}",
+        r"|gl(?:pat|dt|rt|ptt|cbt|ft|imt|soat|oas)-[A-Za-z0-9_-]{20,}",
+        r"|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|whsec_[A-Za-z0-9]{20,}",
+        r"|AIza[0-9A-Za-z_-]{30,}",
+        r"|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}",
+        r"|hv[sbr]\.[A-Za-z0-9_-]{20,}",
+        r"|npm_[A-Za-z0-9]{30,})",
+        r"|\b((?i:Bearer|Basic)[ \t]+)([A-Za-z0-9._~+/=-]{12,})",
+    ))
+});
+
+/// Payment card numbers: 4-4-4-4(-3), Amex 4-6-5, or 13 to 19 digits in a
+/// row. Checked afterwards for a card prefix and the Luhn digit.
+static CARD: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r"\b(?:AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})\b|(?i:\bBearer\s+)[A-Za-z0-9._~+/=-]{16,}",
+        r"\b(?:\d{4}([ -])\d{4}[ -]\d{4}[ -]\d{4}(?:[ -]\d{3})?|\d{4}[ -]\d{6}[ -]\d{5}|\d{13,19})\b",
     )
+});
+
+/// US social security numbers.
+static SSN: LazyLock<Regex> = LazyLock::new(|| re(r"\b\d{3}-\d{2}-\d{4}\b"));
+
+/// Phone numbers: `+44 20 7946 0958`, `+1-555-010-0235`, `+12025550123`,
+/// `(555) 010-0235`, `555-010-0235`, `555.010.0235`.
+static PHONE: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){1,5}|(?:\(\d{3}\)[ .-]?|\b\d{3}[.-])\d{3}[.-]\d{4}\b")
 });
 
 static CERTIFICATE: LazyLock<Regex> = LazyLock::new(|| {
@@ -207,14 +335,28 @@ static FORTI_ENC: LazyLock<Regex> =
 /// `set hostname "x"`, `hostname x`, `sysname x`, `Hostname: x`.
 static HOST_CMD: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r#"(?im)^([ \t]*(?:(?:set[ \t]+)?host-?name|sysname|switchname)(?:[ \t]*[:=][ \t]*|[ \t]+))("[^"\r\n]+"|[^\s"]+)"#,
+        r#"(?im)^([ \t]*(?:(?:set[ \t]+(?:system[ \t]+|deviceconfig[ \t]+system[ \t]+)?)?host-?name|sysname|switchname)(?:[ \t]*[:=][ \t]*|[ \t]+))("[^"\r\n]+"|[^\s";]+)"#,
+    )
+});
+
+/// `host=LAPTOP-1`, `hostname: x`, FortiOS log `devname="x"`.
+static HOST_KV: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r#"(?i)(^|[^a-z0-9_.-])((?:host|hostname|host-name|host_name|devname|device-name|device_name|computername|computer_name|client-hostname|client_hostname)[ \t]*[:=][ \t]*)("[^"\r\n]+"|[^\s",;&<>]+)"#,
     )
 });
 
 /// Config lines that name an account: `set username x`, LDAP bind users.
 static SET_USER: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r#"(?im)^([ \t]*set[ \t]+(?:username|admin-username|ldap-username|bind-user|sso-username)[ \t]+)("[^"\r\n]*"|\S+)"#,
+        r#"(?im)^([ \t]*set[ \t]+(?:username|admin-username|ldap-username|bind-user|sso-username|system[ \t]+login[ \t]+user|mgt-config[ \t]+users)[ \t]+)("[^"\r\n]*"|\S+)"#,
+    )
+});
+
+/// Cisco `username jdoe privilege 15 secret ...`: group 2 is the account.
+static CISCO_USER: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r#"(?im)^([ \t]*username[ \t]+)("[^"\r\n]*"|\S+)([ \t]+(?:privilege|password|secret|algorithm-type|view|role|nopassword|attributes|encrypted|autocommand)\b)"#,
     )
 });
 
@@ -393,6 +535,9 @@ const BUILTIN_USERS: &[&str] = &[
     "root",
 ];
 
+/// `login=failed` is an outcome, not an account.
+const LOGIN_RESULTS: &[&str] = &["success", "successful", "failed", "failure", "ok", "denied"];
+
 /// FortiOS sections whose `edit` names are accounts.
 const USER_SECTIONS: &[&str] = &["system admin", "user local", "system snmp user"];
 
@@ -412,6 +557,335 @@ fn looks_like_host(s: &str) -> bool {
         return !FILE_EXT_2.contains(&tld.as_str());
     }
     TLDS.contains(&tld.as_str())
+}
+
+/// How sure a field name is that its value is a secret.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Strength {
+    /// `key`, `auth`, `pass`, `session`: numbers and short words are skipped.
+    Weak,
+    /// `password`, `secret`, `token`, `api_key`: any real value is redacted.
+    Strong,
+}
+
+/// Name components that always mean a secret.
+const SECRET_STRONG: &[&str] = &[
+    "password",
+    "passwords",
+    "passwd",
+    "pwd",
+    "passphrase",
+    "secret",
+    "secrets",
+    "psk",
+    "psksecret",
+    "token",
+    "tokens",
+    "apikey",
+    "credential",
+    "credentials",
+    "community",
+    "webhook",
+    "privatekey",
+    "accesskey",
+    "secretkey",
+    "masterkey",
+    "signingkey",
+    "encryptionkey",
+];
+/// Components that hold a secret when they end a longer word
+/// (`bindpassword`, `clientsecret`, `jsessionid`).
+const SECRET_SUFFIX: &[&str] = &[
+    "password",
+    "passwd",
+    "passphrase",
+    "secret",
+    "token",
+    "apikey",
+    "credentials",
+    "sessionid",
+    "sessid",
+];
+/// Components that usually mean a secret.
+const SECRET_WEAK: &[&str] = &["key", "keys", "auth", "pass", "session"];
+/// Words before `key` that make it a credential (`api_key`, `ACCESS_KEY`).
+const KEY_QUALIFIERS: &[&str] = &[
+    "api",
+    "access",
+    "secret",
+    "private",
+    "master",
+    "signing",
+    "encryption",
+    "client",
+    "license",
+    "auth",
+    "shared",
+    "preshared",
+    "ssh",
+    "app",
+    "consumer",
+    "publishable",
+    "subscription",
+    "account",
+    "storage",
+    "service",
+    "stripe",
+    "admin",
+];
+/// A last component that says the value describes a secret rather than
+/// being one: `password_policy`, `primary_key_column`, `token_url`.
+const NOT_SECRET_LAST: &[&str] = &[
+    "policy",
+    "policies",
+    "column",
+    "col",
+    "layout",
+    "length",
+    "len",
+    "size",
+    "id",
+    "ids",
+    "name",
+    "names",
+    "type",
+    "types",
+    "method",
+    "mode",
+    "file",
+    "filename",
+    "path",
+    "dir",
+    "url",
+    "uri",
+    "endpoint",
+    "expiry",
+    "expires",
+    "expiration",
+    "expire",
+    "age",
+    "timeout",
+    "ttl",
+    "count",
+    "enabled",
+    "enable",
+    "required",
+    "field",
+    "prompt",
+    "hint",
+    "format",
+    "algorithm",
+    "alg",
+    "algo",
+    "bits",
+    "version",
+    "label",
+    "header",
+    "location",
+    "server",
+    "host",
+    "port",
+    "provider",
+    "scheme",
+    "realm",
+    "protocol",
+    "level",
+    "scope",
+    "class",
+    "index",
+    "idx",
+    "usage",
+    "store",
+    "stdin",
+    "env",
+    "var",
+    "min",
+    "max",
+    "complexity",
+    "strength",
+    "history",
+    "lockout",
+    "reset",
+    "rotation",
+    "interval",
+    "days",
+    "retries",
+    "attempts",
+    "status",
+    "state",
+    "result",
+    "user",
+    "username",
+    "fingerprint",
+];
+/// Values that are settings, not secrets.
+const NOT_SECRET_VALUES: &[&str] = &[
+    "true",
+    "false",
+    "yes",
+    "no",
+    "null",
+    "none",
+    "nil",
+    "on",
+    "off",
+    "enabled",
+    "disabled",
+    "enable",
+    "disable",
+    "required",
+    "optional",
+    "undefined",
+    "n/a",
+    "-",
+];
+/// More words that follow `auth:` or `key:` without being secrets.
+const NOT_SECRET_WEAK_VALUES: &[&str] = &[
+    "success", "failed", "failure", "ok", "basic", "digest", "bearer", "ntlm", "kerberos", "plain",
+    "login", "md5", "sha", "sha1", "sha256", "sha512", "aes", "des", "local", "radius", "ldap",
+    "tacacs", "saml", "oauth", "oidc", "pap", "chap", "mschap", "mschapv2", "any", "all",
+];
+
+/// Split a field name into lowercase components on `_`, `-`, `.` and
+/// camelCase boundaries.
+fn name_parts(name: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    for word in name.split(['_', '-', '.']) {
+        let mut cur = String::new();
+        let mut prev_lower = false;
+        for ch in word.chars() {
+            if ch.is_ascii_uppercase() && prev_lower && !cur.is_empty() {
+                parts.push(std::mem::take(&mut cur));
+            }
+            prev_lower = ch.is_ascii_lowercase() || ch.is_ascii_digit();
+            cur.push(ch.to_ascii_lowercase());
+        }
+        if !cur.is_empty() {
+            parts.push(cur);
+        }
+    }
+    parts
+}
+
+/// Whether a field name holds a secret, and how sure that is.
+fn secret_name(name: &str) -> Option<Strength> {
+    let parts = name_parts(name);
+    let last = parts.last()?;
+    if parts.first().is_some_and(|p| p == "no") {
+        return None;
+    }
+    let session = parts.iter().any(|p| p.starts_with("sess"));
+    if NOT_SECRET_LAST.contains(&last.as_str()) && !(session && last == "id") {
+        return None;
+    }
+    let mut found = None;
+    for (i, p) in parts.iter().enumerate() {
+        let p = p.as_str();
+        if SECRET_STRONG.contains(&p) || SECRET_SUFFIX.iter().any(|s| p.ends_with(s)) {
+            return Some(Strength::Strong);
+        }
+        if (p == "key" || p == "keys") && i > 0 && KEY_QUALIFIERS.contains(&parts[i - 1].as_str()) {
+            return Some(Strength::Strong);
+        }
+        if SECRET_WEAK.contains(&p) || (p == "id" && session) {
+            found = Some(Strength::Weak);
+        }
+    }
+    found
+}
+
+/// Whether `v` (quotes removed) is worth redacting under a name of `strength`.
+fn secret_value(v: &str, strength: Strength) -> bool {
+    let v = v.trim();
+    if v.is_empty()
+        || HAS_TOKEN.is_match(v)
+        || v.chars().all(|c| c == '*')
+        || (v.len() >= 3 && v.chars().all(|c| c == 'x' || c == 'X'))
+        || v.starts_with("${")
+        || v.starts_with("{{")
+    {
+        return false;
+    }
+    let lower = v.to_ascii_lowercase();
+    if NOT_SECRET_VALUES.contains(&lower.as_str()) {
+        return false;
+    }
+    if strength == Strength::Weak
+        && (v.chars().count() <= 3
+            || (v.len() < 8 && v.bytes().all(|b| b.is_ascii_digit()))
+            || NOT_SECRET_WEAK_VALUES.contains(&lower.as_str()))
+    {
+        return false;
+    }
+    true
+}
+
+/// Luhn check digit over ASCII digits.
+fn luhn(digits: &[u8]) -> bool {
+    let mut sum = 0u32;
+    for (i, d) in digits.iter().rev().enumerate() {
+        let mut n = u32::from(d - b'0');
+        if i % 2 == 1 {
+            n *= 2;
+            if n > 9 {
+                n -= 9;
+            }
+        }
+        sum += n;
+    }
+    sum.is_multiple_of(10)
+}
+
+/// A card number: a known issuer prefix, 13 to 19 digits, valid Luhn digit.
+fn is_card(s: &str) -> bool {
+    let d: Vec<u8> = s.bytes().filter(u8::is_ascii_digit).collect();
+    if !(13..=19).contains(&d.len()) {
+        return false;
+    }
+    let p2 = (d[0] - b'0') * 10 + (d[1] - b'0');
+    let p3 = u16::from(p2) * 10 + u16::from(d[2] - b'0');
+    let p4 = p3 * 10 + u16::from(d[3] - b'0');
+    let issuer = d[0] == b'4'
+        || (51..=55).contains(&p2)
+        || (22..=27).contains(&p2)
+        || ((p2 == 34 || p2 == 37) && d.len() == 15)
+        || p4 == 6011
+        || p2 == 65
+        || (644..=649).contains(&p3)
+        || p2 == 35
+        || (300..=305).contains(&p3)
+        || p2 == 36
+        || p2 == 38;
+    issuer && luhn(&d)
+}
+
+/// The match at `start..end` stands alone: not part of an address, a
+/// version, a date or a longer number.
+fn stands_alone(hay: &str, start: usize, end: usize) -> bool {
+    let before = hay[..start].chars().next_back();
+    if before.is_some_and(|c| c.is_alphanumeric() || "._:/-+\\".contains(c)) {
+        return false;
+    }
+    let mut after = hay[end..].chars();
+    match after.next() {
+        Some(c) if c.is_alphanumeric() || c == '_' => false,
+        Some('.' | '-' | ':' | '/') => !after.next().is_some_and(|c| c.is_ascii_alphanumeric()),
+        _ => true,
+    }
+}
+
+/// A phone number match: 8 to 15 digits, and an international number
+/// written without separators has at least 10.
+fn is_phone(m: &str) -> bool {
+    let digits = m.bytes().filter(u8::is_ascii_digit).count();
+    if !(8..=15).contains(&digits) {
+        return false;
+    }
+    if let Some(rest) = m.strip_prefix('+') {
+        let seps = rest.bytes().filter(|b| !b.is_ascii_digit()).count();
+        return if seps == 0 { digits >= 10 } else { seps >= 2 };
+    }
+    true
 }
 
 fn is_mask(ip: Ipv4Addr) -> bool {
@@ -452,6 +926,7 @@ fn parse_exclusion(s: &str) -> Option<Exclusion> {
 struct CompiledRule {
     re: Regex,
     replace: String,
+    kind: Kind,
 }
 
 struct Redactor<'a> {
@@ -467,6 +942,8 @@ struct Redactor<'a> {
     certificates: usize,
     /// Set for fake addresses.
     key: Option<FakeKey>,
+    /// Manual rule replacements held out of the built-in patterns.
+    held: Vec<String>,
 }
 
 /// The lookup key for an original value.
@@ -532,7 +1009,7 @@ impl<'a> Redactor<'a> {
                 regex::escape(r.find.trim())
             };
             let re = RegexBuilder::new(&pattern)
-                .case_insensitive(true)
+                .case_insensitive(!r.exact)
                 .size_limit(RULE_REGEX_SIZE)
                 .build()
                 .map_err(|e| RedactError::BadRegex(n, e.to_string()))?;
@@ -542,6 +1019,7 @@ impl<'a> Redactor<'a> {
             rules.push(CompiledRule {
                 re,
                 replace: r.replace.trim().to_string(),
+                kind: r.kind.unwrap_or(Kind::Custom),
             });
         }
         let exclusions = opts
@@ -562,6 +1040,7 @@ impl<'a> Redactor<'a> {
             private_keys: 0,
             certificates: 0,
             key: None,
+            held: Vec::new(),
         })
     }
 
@@ -594,7 +1073,7 @@ impl<'a> Redactor<'a> {
     }
 
     fn excluded(&self, kind: Kind, value: &str) -> bool {
-        if kind == Kind::Secret || kind == Kind::Custom {
+        if kind == Kind::Custom {
             return false;
         }
         let v = value.trim_end_matches('.').to_lowercase();
@@ -672,7 +1151,10 @@ impl<'a> Redactor<'a> {
         if v.is_empty() || v == "-" || TOKEN.is_match(v) {
             return None;
         }
-        if kind == Kind::User && BUILTIN_USERS.contains(&v.to_lowercase().as_str()) {
+        if kind == Kind::User
+            && (BUILTIN_USERS.contains(&v.to_lowercase().as_str())
+                || LOGIN_RESULTS.contains(&v.to_lowercase().as_str()))
+        {
             return None;
         }
         // A list ("a, b") is redacted item by item.
@@ -688,17 +1170,32 @@ impl<'a> Redactor<'a> {
             return String::new();
         }
         let mut out = s.to_string();
+        // Rule replacements are held as placeholders until the end, so the
+        // built-in patterns never rewrite them (a fake IP faked twice, a
+        // fixed replacement that looks like a hostname).
+        let hold = !s.contains([HOLD_OPEN, HOLD_CLOSE]);
+        self.held.clear();
 
         for i in 0..self.rules.len() {
             let re = self.rules[i].re.clone();
             let replace = self.rules[i].replace.clone();
+            let kind = self.rules[i].kind;
             out = re
                 .replace_all(&out, |c: &Captures| {
                     let m = &c[0];
-                    if replace.is_empty() {
-                        self.token_or(Kind::Custom, m)
+                    if HAS_TOKEN.is_match(m) {
+                        return m.to_string();
+                    }
+                    let r = if replace.is_empty() {
+                        self.token_or(kind, m)
                     } else {
                         self.fixed(m, &replace)
+                    };
+                    if hold {
+                        self.held.push(r);
+                        format!("{HOLD_OPEN}{}{HOLD_CLOSE}", self.held.len() - 1)
+                    } else {
+                        r
                     }
                 })
                 .into_owned();
@@ -712,37 +1209,73 @@ impl<'a> Redactor<'a> {
                     "[PRIVATE KEY REMOVED]".to_string()
                 })
                 .into_owned();
+            out = self.credentials_in_commands(&out);
             out = FORTI_ENC
                 .replace_all(&out, |c: &Captures| {
                     let v = c[2].trim_matches('"');
                     format!("{}{}", &c[1], self.token_or(Kind::Secret, v))
                 })
                 .into_owned();
-            out = SECRET_CONFIG
+            out = SECRET_XML
                 .replace_all(&out, |c: &Captures| {
-                    // Already replaced (a removed key block or a token).
-                    if c[4].trim_start_matches('"').starts_with('[') {
+                    let v = c[2].trim();
+                    if !c[1].eq_ignore_ascii_case(&c[3]) || v.is_empty() {
                         return c[0].to_string();
                     }
-                    format!(
-                        "{}{}{}{}",
-                        &c[1],
-                        &c[2],
-                        &c[3],
-                        self.token_or(Kind::Secret, &c[4])
-                    )
+                    let t = self.token_or(Kind::Secret, v);
+                    format!("<{}>{t}</{}>", &c[1], &c[3])
+                })
+                .into_owned();
+            out = SECRET_CONFIG
+                .replace_all(&out, |c: &Captures| {
+                    let quoted = c[4].starts_with('"');
+                    let v = c[4].trim_matches('"');
+                    // Already replaced (a removed key block or a token).
+                    if v.is_empty() || v.starts_with('[') || HAS_TOKEN.is_match(v) {
+                        return c[0].to_string();
+                    }
+                    let t = self.token_or(Kind::Secret, v);
+                    let t = if quoted { format!("\"{t}\"") } else { t };
+                    format!("{}{}{}{t}", &c[1], &c[2], &c[3])
                 })
                 .into_owned();
             out = SECRET_KV
                 .replace_all(&out, |c: &Captures| {
-                    let v = c[3].trim_matches(|ch| ch == '"' || ch == '\'');
-                    if v.is_empty() {
+                    let Some(strength) = secret_name(&c[2]) else {
+                        return c[0].to_string();
+                    };
+                    let raw = &c[4];
+                    let q = match raw.chars().next() {
+                        Some(ch @ ('"' | '\'')) if raw.len() >= 2 && raw.ends_with(ch) => {
+                            ch.to_string()
+                        }
+                        _ => String::new(),
+                    };
+                    let v = &raw[q.len()..raw.len() - q.len()];
+                    if !secret_value(v, strength) {
                         return c[0].to_string();
                     }
-                    format!("{}{}{}", &c[1], &c[2], self.token_or(Kind::Secret, v))
+                    let t = self.token_or(Kind::Secret, v);
+                    format!("{}{}{}{q}{t}{q}", &c[1], &c[2], &c[3])
+                })
+                .into_owned();
+            out = WEBHOOK_PATH
+                .replace_all(&out, |c: &Captures| {
+                    format!("{}{}", &c[1], self.token_or(Kind::Secret, &c[2]))
                 })
                 .into_owned();
             out = SECRET_STANDALONE
+                .replace_all(&out, |c: &Captures| match (c.get(1), c.get(2)) {
+                    // Keep the `Bearer ` scheme so the header still reads.
+                    (Some(scheme), Some(v)) => format!(
+                        "{}{}",
+                        scheme.as_str(),
+                        self.token_or(Kind::Secret, v.as_str())
+                    ),
+                    _ => self.token_or(Kind::Secret, &c[0]),
+                })
+                .into_owned();
+            out = SECRET_HASH
                 .replace_all(&out, |c: &Captures| self.token_or(Kind::Secret, &c[0]))
                 .into_owned();
         }
@@ -760,6 +1293,17 @@ impl<'a> Redactor<'a> {
         out = self.forti_context(&out);
 
         if self.opts.usernames {
+            out = CISCO_USER
+                .replace_all(&out, |c: &Captures| {
+                    let quoted = c[2].starts_with('"');
+                    let v = c[2].trim_matches('"');
+                    match self.whole(Kind::User, v) {
+                        Some(t) if quoted => format!("{}\"{t}\"{}", &c[1], &c[3]),
+                        Some(t) => format!("{}{t}{}", &c[1], &c[3]),
+                        None => c[0].to_string(),
+                    }
+                })
+                .into_owned();
             out = SET_USER
                 .replace_all(&out, |c: &Captures| {
                     let quoted = c[2].starts_with('"');
@@ -795,7 +1339,11 @@ impl<'a> Redactor<'a> {
         if self.opts.emails {
             out = EMAIL
                 .replace_all(&out, |c: &Captures| {
-                    if self.excluded(Kind::Host, &c[2]) || self.excluded(Kind::User, &c[0]) {
+                    // `root@192.0.2.1` is an account at an address, not an email.
+                    if c[2].parse::<Ipv4Addr>().is_ok()
+                        || self.excluded(Kind::Host, &c[2])
+                        || self.excluded(Kind::User, &c[0])
+                    {
                         return c[0].to_string();
                     }
                     self.emails += 1;
@@ -806,6 +1354,10 @@ impl<'a> Redactor<'a> {
                     format!("{user}@{host}")
                 })
                 .into_owned();
+        }
+
+        if self.opts.pii {
+            out = self.pii(&out);
         }
 
         if self.opts.ips {
@@ -881,7 +1433,146 @@ impl<'a> Redactor<'a> {
                 })
                 .into_owned();
         }
+        if !self.held.is_empty() {
+            let held = std::mem::take(&mut self.held);
+            out = HELD
+                .replace_all(&out, |c: &Captures| {
+                    c[1].parse::<usize>()
+                        .ok()
+                        .and_then(|i| held.get(i))
+                        .cloned()
+                        .unwrap_or_default()
+                })
+                .into_owned();
+        }
         out
+    }
+
+    /// Credentials in URLs and command lines: `scheme://user:pw@host`,
+    /// `curl -u user:pw`, `mysql -pPW`, `sshpass -p PW`, `docker login`,
+    /// `--password PW`.
+    fn credentials_in_commands(&mut self, s: &str) -> String {
+        let users = self.opts.usernames;
+        let mut out = URL_CREDS
+            .replace_all(s, |c: &Captures| {
+                let pw = &c[3];
+                if HAS_TOKEN.is_match(pw) {
+                    return c[0].to_string();
+                }
+                let pw = self.token_or(Kind::Secret, pw);
+                let user = match users {
+                    true => self.whole(Kind::User, &c[2]),
+                    false => None,
+                }
+                .unwrap_or_else(|| c[2].to_string());
+                format!("{}{user}:{pw}@", &c[1])
+            })
+            .into_owned();
+        out = CLI_USERPASS
+            .replace_all(&out, |c: &Captures| {
+                let (user, pw) = (&c[5], &c[6]);
+                let numeric = |v: &str| v.bytes().all(|b| b.is_ascii_digit());
+                // `-u 1000:1000` is a uid and gid.
+                if (numeric(user) && numeric(pw)) || HAS_TOKEN.is_match(pw) {
+                    return c[0].to_string();
+                }
+                let pw = self.token_or(Kind::Secret, pw);
+                let user = match users {
+                    true => self.whole(Kind::User, user),
+                    false => None,
+                }
+                .unwrap_or_else(|| user.to_string());
+                format!("{}{}{}{}{user}:{pw}", &c[1], &c[2], &c[3], &c[4])
+            })
+            .into_owned();
+        for re in [&*CLI_MYSQL_P, &*CLI_SPACED_P] {
+            out = re
+                .replace_all(&out, |c: &Captures| {
+                    let raw = &c[2];
+                    let quoted = raw.len() >= 2
+                        && (raw.starts_with('"') && raw.ends_with('"')
+                            || raw.starts_with('\'') && raw.ends_with('\''));
+                    let v = if quoted { &raw[1..raw.len() - 1] } else { raw };
+                    if !secret_value(v, Strength::Strong) {
+                        return c[0].to_string();
+                    }
+                    let t = self.token_or(Kind::Secret, v);
+                    match quoted {
+                        true => format!("{}{}{t}{}", &c[1], &raw[..1], &raw[..1]),
+                        false => format!("{}{t}", &c[1]),
+                    }
+                })
+                .into_owned();
+        }
+        out = CLI_LONG
+            .replace_all(&out, |c: &Captures| {
+                let Some(strength) = secret_name(&c[2]) else {
+                    return c[0].to_string();
+                };
+                let raw = &c[4];
+                let quoted = raw.len() >= 2 && (raw.starts_with('"') || raw.starts_with('\''));
+                let v = if quoted { &raw[1..raw.len() - 1] } else { raw };
+                if !secret_value(v, strength) {
+                    return c[0].to_string();
+                }
+                let t = self.token_or(Kind::Secret, v);
+                let t = if quoted {
+                    format!("{}{t}{}", &raw[..1], &raw[..1])
+                } else {
+                    t
+                };
+                format!("{}--{}{}{t}", &c[1], &c[2], &c[3])
+            })
+            .into_owned();
+        if users {
+            out = CLI_USER
+                .replace_all(&out, |c: &Captures| {
+                    let raw = &c[2];
+                    let v = raw.trim_matches(|ch| ch == '"' || ch == '\'');
+                    match self.whole(Kind::User, v) {
+                        Some(t) if v.len() != raw.len() => {
+                            format!("{}{}{t}{}", &c[1], &raw[..1], &raw[..1])
+                        }
+                        Some(t) => format!("{}{t}", &c[1]),
+                        None => c[0].to_string(),
+                    }
+                })
+                .into_owned();
+        }
+        out
+    }
+
+    /// Card numbers, SSNs and phone numbers.
+    fn pii(&mut self, s: &str) -> String {
+        let out = CARD
+            .replace_all(s, |c: &Captures| {
+                let m = c.get(0).map_or(0..0, |m| m.range());
+                if !stands_alone(s, m.start, m.end) || !is_card(&c[0]) {
+                    return c[0].to_string();
+                }
+                self.token_or(Kind::Pii, &c[0])
+            })
+            .into_owned();
+        let out2 = SSN
+            .replace_all(&out, |c: &Captures| {
+                let m = c.get(0).map_or(0..0, |m| m.range());
+                if !stands_alone(&out, m.start, m.end) {
+                    return c[0].to_string();
+                }
+                self.token_or(Kind::Pii, &c[0])
+            })
+            .into_owned();
+        PHONE
+            .replace_all(&out2, |c: &Captures| {
+                let m = c.get(0).map_or(0..0, |m| m.range());
+                let text = c[0].trim_end_matches([' ', '.', '-']);
+                let end = m.start + text.len();
+                if !is_phone(text) || !stands_alone(&out2, m.start, end) {
+                    return c[0].to_string();
+                }
+                format!("{}{}", self.token_or(Kind::Pii, text), &c[0][text.len()..])
+            })
+            .into_owned()
     }
 
     /// FortiOS config context: account names under `config system admin`
@@ -950,6 +1641,33 @@ impl<'a> Redactor<'a> {
                         } else {
                             format!("{}{t}", &c[1])
                         }
+                    }
+                    None => c[0].to_string(),
+                }
+            })
+            .into_owned();
+        let out = HOST_KV
+            .replace_all(&out, |c: &Captures| {
+                let raw = &c[3];
+                let quoted = raw.starts_with('"');
+                let v = raw.trim_matches('"');
+                let lower = v.to_ascii_lowercase();
+                // Addresses get IP tokens; ports and URLs are not names.
+                if v.parse::<std::net::IpAddr>().is_ok()
+                    || v.bytes().all(|b| b.is_ascii_digit())
+                    || v.contains([':', '/', '[', '$', '{'])
+                    || lower == "localhost"
+                    || NOT_SECRET_VALUES.contains(&lower.as_str())
+                {
+                    return c[0].to_string();
+                }
+                match self.whole(Kind::Host, v) {
+                    Some(t) => {
+                        if !v.contains('.') {
+                            learned.push((v.to_string(), t.clone()));
+                        }
+                        let t = if quoted { format!("\"{t}\"") } else { t };
+                        format!("{}{}{t}", &c[1], &c[2])
                     }
                     None => c[0].to_string(),
                 }
@@ -1140,6 +1858,17 @@ mod tests {
             &*SECRET_KV,
             &*SECRET_CONFIG,
             &*SECRET_STANDALONE,
+            &*URL_CREDS,
+            &*CLI_LONG,
+            &*CLI_MYSQL_P,
+            &*CLI_SPACED_P,
+            &*CLI_USER,
+            &*CLI_USERPASS,
+            &*WEBHOOK_PATH,
+            &*CARD,
+            &*SSN,
+            &*PHONE,
+            &*HOST_KV,
             &*EMAIL,
             &*V4_RUN,
             &*V6_RUN,
@@ -1234,7 +1963,7 @@ mod tests {
         );
         assert_eq!(
             one("password=hunter2, token: \"abc def\""),
-            "password=[SECRET-1], token: [SECRET-2]"
+            "password=[SECRET-1], token: \"[SECRET-2]\""
         );
         assert_eq!(one("the password policy"), "the password policy");
         let key =
@@ -1246,7 +1975,7 @@ mod tests {
         assert_eq!(one("AKIAABCDEFGHIJKLMNOP"), "[SECRET-1]");
         assert_eq!(
             one("Authorization: Bearer abcdefghijklmnop1234"),
-            "Authorization: [SECRET-1]"
+            "Authorization: Bearer [SECRET-1]"
         );
     }
 
@@ -1272,11 +2001,13 @@ mod tests {
                     find: "Acme Widgets".into(),
                     replace: "Customer".into(),
                     regex: false,
+                    ..Rule::default()
                 },
                 Rule {
                     find: r"TICKET-\d+".into(),
                     replace: String::new(),
                     regex: true,
+                    ..Rule::default()
                 },
             ],
             exclusions: vec!["example.net".into(), "192.0.2.0/24".into()],
@@ -1292,6 +2023,7 @@ mod tests {
                 find: "(".into(),
                 replace: String::new(),
                 regex: true,
+                ..Rule::default()
             }],
             ..all()
         };
@@ -1304,6 +2036,7 @@ mod tests {
                 find: "x*".into(),
                 replace: String::new(),
                 regex: true,
+                ..Rule::default()
             }],
             ..all()
         };
@@ -1660,5 +2393,970 @@ end
         // Report redaction keeps its old defaults.
         let d = RedactOptions::default();
         assert!(!d.macs && !d.serials && !d.certificates && !d.fake_addresses);
+    }
+
+    /// Every value in `secrets` must be gone from the output.
+    fn assert_gone(out: &str, secrets: &[&str]) {
+        for v in secrets {
+            assert!(!out.contains(v), "{v} left in:\n{out}");
+        }
+    }
+
+    #[test]
+    fn fortios_secrets_all_forms() {
+        let cfg = "\
+config system admin
+    edit \"netops\"
+        set password ENC SH2nlSm9QL9tapcHPXIqAXvX7vB=
+    next
+end
+config vpn ipsec phase1-interface
+    edit \"to-branch\"
+        set psksecret ENC wQ8Ff1Xb0aQ==
+    next
+end
+config system snmp user
+    edit \"snmpv3\"
+        set auth-pwd ENC abcdEFGH1234
+        set priv-pwd ENC zyxwVUTS9876
+    next
+end
+config user radius
+    edit \"rad1\"
+        set secret ENC qwertyQWERTY
+        set secondary-secret ENC asdfASDF
+    next
+end
+config user local
+    edit \"guest1\"
+        set passwd Pl41nT3xt
+    next
+end
+config system snmp community
+    edit 1
+        set community \"comm-ro\"
+    next
+end
+";
+        let r = redact_text(cfg, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "SH2nlSm9",
+                "wQ8Ff1",
+                "abcdEFGH",
+                "zyxwVUTS",
+                "qwertyQ",
+                "asdfASDF",
+                "Pl41nT3xt",
+                "comm-ro",
+                "netops",
+                "snmpv3",
+                "guest1",
+            ],
+        );
+        assert!(r.text.contains("set password ENC [SECRET-1]"));
+        assert!(r.text.contains("set community \"[SECRET-"));
+    }
+
+    #[test]
+    fn cisco_secrets_all_forms() {
+        let cfg = "\
+hostname CORE-SW1
+enable secret 9 $9$abcdefghijkl$mnopqrstuvwxyz0123456789ABCDEF
+enable password Cisco123
+username jdoe privilege 15 secret 5 $1$abcd$XYZxyz0123456789
+username ops privilege 15 algorithm-type scrypt secret Scrypt99
+username admin password 7 0822455D0A16
+line vty 0 4
+ password 7 094F471A1A0A
+ password Vty0nly
+snmp-server community S3cr3tRO RO
+snmp-server community Wr1teMe RW 10
+snmp-server user mon grp v3 auth sha AuthPw123 priv aes 128 PrivPw456
+key chain OSPF
+ key 1
+  key-string 7 121A0C041104
+crypto isakmp key Sup3rK3y address 198.51.100.7
+crypto keyring KR
+ pre-shared-key address 198.51.100.8 key Ke1ringK
+tunnel-group 198.51.100.9 ipsec-attributes
+ ikev1 pre-shared-key AsaPsk01
+ ikev2 remote-authentication pre-shared-key PskTwo
+tacacs-server key Tac4csK3y
+radius-server key Rad1usK3y
+tacacs-server host 10.1.1.20 key T4cKey2
+tacacs server TAC1
+ key 7 0507070D2D4D
+ ip ospf message-digest-key 1 md5 OspfMd5
+ntp authentication-key 1 md5 NtpK3y 7
+";
+        let r = redact_text(cfg, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "CORE-SW1",
+                "$9$",
+                "Cisco123",
+                "$1$",
+                "Scrypt99",
+                "0822455D",
+                "094F471A",
+                "Vty0nly",
+                "S3cr3tRO",
+                "Wr1teMe",
+                "AuthPw123",
+                "PrivPw456",
+                "121A0C04",
+                "Sup3rK3y",
+                "Ke1ringK",
+                "AsaPsk01",
+                "PskTwo",
+                "Tac4csK3y",
+                "Rad1usK3y",
+                "T4cKey2",
+                "0507070D",
+                "OspfMd5",
+                "NtpK3y",
+                "jdoe",
+            ],
+        );
+        // Structure is kept: key IDs, privilege levels, types, the RO flag.
+        for kept in [
+            " key 1\n",
+            "privilege 15 secret 5 [SECRET-",
+            "password 7 [SECRET-",
+            "] RO\n",
+            "username admin password",
+            "auth sha [SECRET-",
+            "priv aes 128 [SECRET-",
+            "address 198.51.100.",
+        ] {
+            assert!(r.text.contains(kept), "{kept} missing in:\n{}", r.text);
+        }
+    }
+
+    #[test]
+    fn panos_and_junos_secrets() {
+        let cfg = "\
+<entry name=\"admin\"><phash>$1$saltsalt$abcdefghijklmnopqrstuv</phash></entry>
+<pre-shared-key><key>-AQ==abcdEFGHijkl==</key></pre-shared-key>
+<password>xmlpass</password><secret>xmlsecret</secret>
+set network ike gateway gw1 authentication pre-shared-key key -AQ==PanKey==
+set shared server-profile radius r1 server s1 secret RadSecret1
+set mgt-config users opsuser phash $5$abc$defghijkl
+set deviceconfig system hostname PA-EDGE-1
+set system host-name junos-fw1
+set system root-authentication encrypted-password \"$6$juniper$abcdefghijk\"
+set system login user jdoe authentication encrypted-password \"$6$x$yz0123456\"
+set snmp community JunComm authorization read-only
+set security ike policy p1 pre-shared-key ascii-text \"$9$abcDEF123ghi\"
+authentication-key \"$9$hierKeyValue\";
+";
+        let r = redact_text(cfg, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "saltsalt",
+                "abcdEFGH",
+                "xmlpass",
+                "xmlsecret",
+                "PanKey",
+                "RadSecret1",
+                "defghijkl",
+                "PA-EDGE-1",
+                "junos-fw1",
+                "juniper",
+                "yz0123456",
+                "JunComm",
+                "abcDEF123",
+                "hierKeyValue",
+                "opsuser",
+                "jdoe",
+            ],
+        );
+        assert!(r.text.contains("pre-shared-key key [SECRET-"));
+        assert!(r.text.contains("ascii-text \"[SECRET-"));
+        assert!(r.text.contains("<phash>[SECRET-"));
+    }
+
+    #[test]
+    fn generic_secrets() {
+        let text = "\
+password=hunter2
+passwd: hunter3
+secret: hunter4
+api_key=AbCdEf123456
+\"password\": \"jsonpw\", \"token\": \"jsontok\"
+token: tok_abcdef123456
+Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEA1234
+-----END RSA PRIVATE KEY-----
+-----BEGIN CERTIFICATE-----
+MIIBszCCAVmgAwIBAgIU
+-----END CERTIFICATE-----
+";
+        let r = redact_text(text, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "hunter",
+                "AbCdEf",
+                "jsonpw",
+                "jsontok",
+                "tok_abc",
+                "abcdefghijklmnop",
+                "MIIEow",
+                "MIIBsz",
+            ],
+        );
+        assert!(r.text.contains("Bearer [SECRET-"));
+        assert_eq!(r.private_keys, 1);
+        assert_eq!(r.certificates, 1);
+        // Same value, same token.
+        let r = redact_text("password=x1y2 and secret: x1y2", &text_opts(), KEY, &[]).unwrap();
+        assert_eq!(r.text, "password=[SECRET-1] and secret: [SECRET-1]");
+    }
+
+    #[test]
+    fn ips_in_every_shape() {
+        let text = "\
+host 10.0.0.5/24 port 10.0.0.6:443 \"10.0.0.7\" (10.0.0.8), [10.0.0.9]; 10.0.0.10.
+route 10.20.0.0 255.255.0.0 10.20.30.254
+peer 192.0.2.10 198.51.100.7 203.0.113.10
+ipv6 2001:db8:10:20::5/64 fe80::1c2b:3cff:fe4d:5e6f%eth0 2600:1f18:aaaa:1::10 [2600:1f18:aaaa:1::11]:443
+";
+        let r = redact_text(text, &text_opts(), KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "10.0.0.5/",
+                "10.0.0.6:",
+                "\"10.0.0.7\"",
+                "(10.0.0.8)",
+                "[10.0.0.9]",
+                "10.0.0.10.",
+                "10.20.0.0",
+                "10.20.30.254",
+                "192.0.2.10",
+                "198.51.100.7",
+                "203.0.113.10",
+                "2001:db8:10:20::5",
+                "fe4d:5e6f",
+                "1f18:aaaa",
+            ],
+        );
+        // Shapes survive: prefix, port, quotes, brackets, zone, mask.
+        for kept in [
+            "/24 port",
+            ":443 \"",
+            "\" (",
+            "), [",
+            "]; ",
+            " 255.255.0.0 ",
+            "/64 ",
+            "%eth0",
+            "]:443",
+        ] {
+            assert!(r.text.contains(kept), "{kept} missing in:\n{}", r.text);
+        }
+        // Numbered tokens replace them too.
+        let opts = RedactOptions {
+            fake_addresses: false,
+            ..text_opts()
+        };
+        let r = redact_text("a 192.0.2.10 b 192.0.2.10/32", &opts, KEY, &[]).unwrap();
+        assert_eq!(r.text, "a [IP-1] b [IP-1]/32");
+    }
+
+    fn manual(find: &str, kind: Option<Kind>) -> Rule {
+        Rule {
+            find: find.into(),
+            kind,
+            exact: true,
+            ..Rule::default()
+        }
+    }
+
+    #[test]
+    fn manual_rules_by_kind() {
+        let opts = RedactOptions {
+            rules: vec![
+                manual("BranchOffice7", Some(Kind::Host)),
+                manual("s3cr3t-phrase", Some(Kind::Secret)),
+                manual("Project Falcon", None),
+                manual("10.9.9.9", Some(Kind::Ip)),
+            ],
+            ..text_opts()
+        };
+        let text = "set alias BranchOffice7 note s3cr3t-phrase for Project Falcon; \
+                    project falcon stays; gw 10.9.9.9 and 10.9.9.9; host BranchOffice7.";
+        let r = redact_text(text, &opts, KEY, &[]).unwrap();
+        assert_gone(
+            &r.text,
+            &[
+                "BranchOffice7",
+                "s3cr3t-phrase",
+                "Project Falcon",
+                "10.9.9.9",
+            ],
+        );
+        // Exact case only.
+        assert!(r.text.contains("project falcon stays"));
+        assert!(r.text.contains("[HOST-1]") && r.text.contains("[SECRET-1]"));
+        assert!(r.text.contains("[CUSTOM-1]"));
+        // The IP is faked once, not again by the IP pass, and consistently.
+        let ip = r.mapping.iter().find(|m| m.original == "10.9.9.9").unwrap();
+        assert_eq!(ip.kind, Kind::Ip);
+        assert_eq!(r.text.matches(ip.token.as_str()).count(), 2);
+        let back = crate::tools::obfuscator::core::restore(&r.text, &r.mapping, true);
+        assert_eq!(back.text, text);
+        // A manual secret shares its token with the same value found by pattern.
+        let r = redact_text("password=s3cr3t-phrase s3cr3t-phrase", &opts, KEY, &[]).unwrap();
+        assert_eq!(r.text, "password=[SECRET-1] [SECRET-1]");
+    }
+
+    #[test]
+    fn keep_list_covers_secrets_and_hosts() {
+        let opts = RedactOptions {
+            exclusions: vec!["public".into(), "ntp.example.com".into()],
+            ..text_opts()
+        };
+        let r = redact_text(
+            "snmp-server community public RO\nntp server ntp.example.com\npassword=other",
+            &opts,
+            KEY,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            r.text,
+            "snmp-server community public RO\nntp server ntp.example.com\npassword=[SECRET-1]"
+        );
+    }
+
+    /// Text options with PII on, as the Obfuscator runs them.
+    fn obf_opts() -> RedactOptions {
+        RedactOptions {
+            pii: true,
+            fake_addresses: false,
+            ..text_opts()
+        }
+    }
+
+    fn obf(s: &str) -> String {
+        redact_text(s, &obf_opts(), KEY, &[]).unwrap().text
+    }
+
+    /// Joins pieces at runtime so no literal in this file looks like a live
+    /// provider credential to a secret scanner.
+    fn cat(parts: &[&str]) -> String {
+        parts.concat()
+    }
+
+    #[test]
+    fn env_style_names() {
+        let lines = [
+            ("DB_PASSWORD=mIIXgrf9#IF$TQZ5", "mIIXgrf9"),
+            (
+                "AWS_SECRET_ACCESS_KEY=6zyBe4oKtr7lgdUDj+cRPQSrkekRAiz3C/Onf0jz",
+                "6zyBe4",
+            ),
+            ("GITLAB_TOKEN=abcDEF123ghiJKL456", "abcDEF"),
+            ("STRIPE_SECRET_KEY=whatever_value_1", "whatever_value_1"),
+            ("STRIPE_PUBLISHABLE_KEY=pubvalue12345", "pubvalue"),
+            ("GOOGLE_API_KEY=googlevalue123", "googlevalue"),
+            ("SENDGRID_API_KEY=sgvalue.part.two", "sgvalue"),
+            (
+                "TWILIO_AUTH_TOKEN=d2b1fe69b5cca1861aac914d8d2f7623",
+                "d2b1fe69",
+            ),
+            (
+                "AZURE_CLIENT_SECRET=paKi3I97ILgwE~vstw7YbsYgxwNyqsgtBWn3XxdJ",
+                "paKi3I97",
+            ),
+            ("JWT_SECRET=343494cb260b4f72bf3af0", "343494cb"),
+            ("export VAULT_TOKEN=vaultvalue123", "vaultvalue"),
+            ("session_id=7354a6d092e7e73c57834ed0c37d522f", "7354a6d0"),
+            ("SESSION_ID: 99887766554433", "99887766"),
+            ("bind_password: 'Bnd!pass99'", "Bnd!pass99"),
+            ("ANTHROPIC_API_KEY=abc-def-ghi-jkl-", "abc-def"),
+            ("dbPassword=camelValue1", "camelValue1"),
+            ("clientSecret: camelValue2", "camelValue2"),
+        ];
+        for (line, secret) in lines {
+            let out = obf(line);
+            assert!(!out.contains(secret), "{line} -> {out}");
+            assert!(out.contains("[SECRET-1]"), "{line} -> {out}");
+        }
+        // The trailing dash is part of the value, not left behind.
+        assert_eq!(
+            obf("ANTHROPIC_API_KEY=abc-def-ghi-jkl-"),
+            "ANTHROPIC_API_KEY=[SECRET-1]"
+        );
+        assert_eq!(
+            obf("bind_password: 'Bnd!pass99'"),
+            "bind_password: '[SECRET-1]'"
+        );
+        assert_eq!(
+            obf("export VAULT_TOKEN=vaultvalue123"),
+            "export VAULT_TOKEN=[SECRET-1]"
+        );
+    }
+
+    #[test]
+    fn bare_key_variants() {
+        assert_eq!(obf("key=ew0alcEkugk2xL0pETGOIdaW"), "key=[SECRET-1]");
+        assert_eq!(obf("KEY: IoRujKsJpw3Y0wLyjDBQSzdD"), "KEY: [SECRET-1]");
+        assert_eq!(
+            obf("Key = \"6z1b7PSXNf6rAtxhal9ZZgAV\""),
+            "Key = \"[SECRET-1]\""
+        );
+        assert_eq!(obf("pass=dJAB4hNzuA0t"), "pass=[SECRET-1]");
+        assert_eq!(obf("X-API-Key: abcdef123456"), "X-API-Key: [SECRET-1]");
+        assert_eq!(obf("--password=hunter22"), "--password=[SECRET-1]");
+    }
+
+    #[test]
+    fn secret_names_and_values() {
+        for name in [
+            "keyboard_layout",
+            "primary_key_column",
+            "password_policy",
+            "version",
+            "build",
+            "monkey",
+            "client_id",
+            "token_url",
+            "AWS_ACCESS_KEY_ID",
+            "password_min_length",
+            "bypass",
+            "no-password",
+            "password-stdin",
+        ] {
+            assert_eq!(secret_name(name), None, "{name}");
+        }
+        for name in [
+            "DB_PASSWORD",
+            "x-api-key",
+            "session_id",
+            "bind_password",
+            "apiKey",
+            "psk",
+        ] {
+            assert!(secret_name(name).is_some(), "{name}");
+        }
+        assert_eq!(secret_name("key"), Some(Strength::Weak));
+        assert_eq!(secret_name("api_key"), Some(Strength::Strong));
+        assert!(!secret_value("true", Strength::Strong));
+        assert!(!secret_value("12", Strength::Weak));
+        assert!(!secret_value("${DB_PASSWORD}", Strength::Strong));
+        assert!(secret_value("123456", Strength::Strong));
+        for control in [
+            "version=10.2.4",
+            "build=1234",
+            "keyboard_layout=us",
+            "monkey=true",
+            "primary_key_column=id",
+            "password_policy=min-length 12",
+            "The key takeaway is to rotate passwords every 90 days.",
+            "client_id=abc123def456",
+            "auth: success",
+            "pass_through=true",
+        ] {
+            assert_eq!(obf(control), control);
+        }
+    }
+
+    #[test]
+    fn credentials_in_urls() {
+        assert_eq!(
+            obf("postgres://dbadmin:IZXewF2hjrLgRh@db.example.com:5432/inventory"),
+            "postgres://[USER-1]:[SECRET-1]@[HOST-1]:5432/inventory"
+        );
+        let out = obf(
+            "MONGO_URI=mongodb+srv://svc_app:KX6UhlSmKAQVz0ViLM@cluster0.example.com/prod?retryWrites=true",
+        );
+        assert_gone(&out, &["svc_app", "KX6Uhl", "cluster0"]);
+        assert!(
+            out.starts_with(
+                "MONGO_URI=mongodb+srv://[USER-1]:[SECRET-1]@[HOST-1]/prod?retryWrites=true"
+            ),
+            "{out}"
+        );
+        assert_eq!(
+            obf("redis://:j3zZmIHkKlm3@192.0.2.12:6379/0"),
+            "redis://:[SECRET-1]@[IP-1]:6379/0"
+        );
+        assert_eq!(
+            obf("git clone https://oauth2:uTCVNtXuS9a3@git.example.com/team/repo.git"),
+            "git clone https://[USER-1]:[SECRET-1]@[HOST-1]/team/repo.git"
+        );
+        // Ports and plain URLs are not credentials.
+        assert_eq!(obf("http://192.0.2.1:8080/x"), "http://[IP-1]:8080/x");
+    }
+
+    #[test]
+    fn credentials_on_command_lines() {
+        assert_eq!(
+            obf("curl -u admin:m2DyExSxUa7I https://192.0.2.44/api/status"),
+            "curl -u admin:[SECRET-1] https://[IP-1]/api/status"
+        );
+        assert_eq!(
+            obf("mysql -h 192.0.2.15 -u dbuser -pvEKFICaEeTtloI prod_db"),
+            "mysql -h [IP-1] -u [USER-1] -p[SECRET-1] prod_db"
+        );
+        assert_eq!(obf("mysql -P 3306 -p prod"), "mysql -P 3306 -p prod");
+        assert_eq!(
+            obf("mysqldump --password=Dump99pw --user=bk db"),
+            "mysqldump --password=[SECRET-1] --user=[USER-1] db"
+        );
+        assert_eq!(
+            obf("sshpass -p 'hQ3llVY9qufx' ssh root@192.0.2.254"),
+            "sshpass -p '[SECRET-1]' ssh root@[IP-1]"
+        );
+        assert_eq!(
+            obf("docker login -u ci_bot -p B4PJVfg5WfQfm1 registry.example.com"),
+            "docker login -u [USER-1] -p [SECRET-1] [HOST-1]"
+        );
+        assert_eq!(
+            obf("vault login --token s3cr3tvalue"),
+            "vault login --token [SECRET-1]"
+        );
+        assert_eq!(obf("ssh -p 2222 host"), "ssh -p 2222 host");
+        assert_eq!(
+            obf("docker run -u 1000:1000 img"),
+            "docker run -u 1000:1000 img"
+        );
+        let out =
+            obf("curl -H \"Authorization: Basic YWRtaW46cGFzc3dvcmQ=\" https://api.example.com");
+        assert!(out.contains("Basic [SECRET-1]\""), "{out}");
+    }
+
+    #[test]
+    fn provider_token_formats() {
+        let tokens = [
+            cat(&["gl", "pat-", "aAHVs6yuAcvZvdrov4-x"]),
+            cat(&["sk", "_test_", "AhGyJvIRX7zl1V3Uy18Jw7lx"]),
+            cat(&["sk", "_live_", "AhGyJvIRX7zl1V3Uy18Jw7lx"]),
+            cat(&["pk", "_test_", "ZACoCXSEwr0kGUWM6TSy8Fcj"]),
+            cat(&["rk", "_live_", "ZACoCXSEwr0kGUWM6TSy8Fcj"]),
+            cat(&["AI", "za", "KWVu3N78CUKKd7VTMFbbqtcvgaA7TUe-xEb"]),
+            cat(&[
+                "SG",
+                ".J3Rgm5NHF_1HRfd2evFr0R",
+                ".rJcvfc-h671VvLxjrn0T46JG5KtOre0-D6IdOo-qJIn",
+            ]),
+            cat(&["hv", "s.", "Ia1o2v4aNdykgPWGCwVFYaDR"]),
+            cat(&["hv", "b.", "Ia1o2v4aNdykgPWGCwVFYaDR"]),
+            cat(&["gh", "p_", "abcdefghijklmnopqrstuvwxyz0123456789"]),
+            cat(&["xo", "xb-", "1234567890-abcdefghij"]),
+            cat(&["AK", "IA", "ABCDEFGHIJKLMNOP"]),
+            cat(&["sk", "-proj-", "abcdefghijklmnopqrstuvwx"]),
+            cat(&["sk", "-ant-api03-", "abcdefghijklmnopqrstuvwx-"]),
+        ];
+        for t in &tokens {
+            let out = obf(&format!("found {t} in the log"));
+            assert_eq!(out, "found [SECRET-1] in the log", "{t}");
+        }
+        let hook = cat(&[
+            "https://hooks.slack.com/services/",
+            "TUFD1FAGB/BFBK6C4DM6V/",
+            "m5WEvZE6w8QcytWMO8zf8sl2",
+        ]);
+        let out = obf(&format!("post to {hook}"));
+        assert_gone(&out, &["TUFD1FAGB", "m5WEvZE6"]);
+        assert!(out.contains("/services/[SECRET-1]"), "{out}");
+    }
+
+    #[test]
+    fn quoted_values_keep_quotes() {
+        let line = r#"{"client_id": "f3dcb09b-bceb-3f4a", "client_secret": "cs-123456789", "api_key": "ak987654321", "n": 5}"#;
+        let out = obf(line);
+        assert_eq!(
+            out,
+            r#"{"client_id": "f3dcb09b-bceb-3f4a", "client_secret": "[SECRET-1]", "api_key": "[SECRET-2]", "n": 5}"#
+        );
+        assert!(serde_json::from_str::<serde_json::Value>(&out).is_ok());
+        assert_eq!(obf("password = 'a b c'"), "password = '[SECRET-1]'");
+    }
+
+    #[test]
+    fn pii_cards_ssns_phones() {
+        assert_eq!(
+            obf("Card 4111 1111 1111 1111  exp 12/29"),
+            "Card [PII-1]  exp 12/29"
+        );
+        assert_eq!(obf("card 5555-5555-5555-4444"), "card [PII-1]");
+        assert_eq!(obf("amex 378282246310005."), "amex [PII-1].");
+        assert_eq!(obf("SSN 000-12-3456"), "SSN [PII-1]");
+        assert_eq!(obf("phone +1-555-010-0235"), "phone [PII-1]");
+        assert_eq!(obf("call (555) 010-0235 now"), "call [PII-1] now");
+        assert_eq!(obf("tel +44 20 7946 0958, ext 2"), "tel [PII-1], ext 2");
+        assert_eq!(obf("or 555-010-0235"), "or [PII-1]");
+        // Not PII: Luhn failures, dates, times, versions, ports, epoch
+        // milliseconds, MACs and addresses.
+        for keep in [
+            "4111 1111 1111 1112",
+            "2026-12-09T14:02:11Z",
+            "2026-12-09 14:02:11+0000",
+            "v10.2.4 build 1234",
+            "port 8443",
+            "ts 1765288931000",
+            "seq 12345678901234",
+            "@@ -1,5 +1,7 @@",
+            "+10000000 bytes",
+            "OID 1.3.6.1.2.1.1.5.0",
+        ] {
+            assert_eq!(obf(keep), keep);
+        }
+        assert_eq!(obf("mac 00:11:22:33:44:55"), "mac [MAC-1]");
+        // Off by default for report export.
+        assert!(!RedactOptions::default().pii);
+        let r = redact_text("SSN 000-12-3456", &text_opts(), KEY, &[]).unwrap();
+        assert_eq!(r.text, "SSN 000-12-3456");
+    }
+
+    #[test]
+    fn host_fields() {
+        assert_eq!(
+            obf("lease to host=LAPTOP-XM7GAU; LAPTOP-XM7GAU renewed"),
+            "lease to host=[HOST-1]; [HOST-1] renewed"
+        );
+        assert_eq!(obf("devname=\"FW-EDGE-2\""), "devname=\"[HOST-1]\"");
+        assert_eq!(obf("hostname: ws-0042"), "hostname: [HOST-1]");
+        assert_eq!(
+            obf("host: 192.0.2.21\nport: 8443"),
+            "host: [IP-1]\nport: 8443"
+        );
+        assert_eq!(obf("host=localhost"), "host=localhost");
+    }
+
+    #[test]
+    fn fortios_api_key_and_community_by_default() {
+        let cfg = "\
+config system api-user
+    edit \"automation\"
+        set api-key Fq8h3kd92kdLx0
+    next
+end
+config system snmp community
+    edit 1
+        set name \"c0mmTest77\"
+    next
+end
+";
+        // Default options, as a report export runs them.
+        let opts = RedactOptions::default();
+        let r = redact_text(cfg, &opts, KEY, &[]).unwrap();
+        assert_gone(&r.text, &["Fq8h3kd92kdLx0", "c0mmTest77"]);
+        assert!(r.text.contains("set api-key [SECRET-"), "{}", r.text);
+        assert!(r.text.contains("set name \"[SECRET-"), "{}", r.text);
+        assert_eq!(obf("set token Tk99abcd"), "set token [SECRET-1]");
+        assert_eq!(
+            obf("set client-secret Cs99abcd"),
+            "set client-secret [SECRET-1]"
+        );
+    }
+
+    /// A document shaped like a real test file, every value fake: no secret
+    /// survives anywhere, controls are byte-identical, the JSON still parses.
+    #[test]
+    fn end_to_end_document() {
+        let gl = cat(&["gl", "pat-", "aAHVs6yuAcvZvdrov4-x"]);
+        let gh = cat(&["gh", "p_", "Zx9yW8vU7tS6rQ5pO4nM3lK2jI1hG0fEdCbA"]);
+        let akia = cat(&["AK", "IA", "QWERTYUIOPASDFGH"]);
+        let xoxb = cat(&["xo", "xb-", "2345678901-0987654321-AbCdEfGhIjKl"]);
+        let hook = cat(&[
+            "https://hooks.slack.com/services/",
+            "TUFD1FAGB/BFBK6C4DM6V/",
+            "m5WEvZE6w8QcytWMO8zf8sl2",
+        ]);
+        let sk_stripe = cat(&["sk", "_test_", "AhGyJvIRX7zl1V3Uy18Jw7lx"]);
+        let pk_stripe = cat(&["pk", "_test_", "ZACoCXSEwr0kGUWM6TSy8Fcj"]);
+        let openai = cat(&["sk", "-proj-", "Gh7Jk8Lm9Nb0Vc1Xz2As3Df4"]);
+        let anthropic = cat(&["sk", "-ant-api03-", "Qw1Er2Ty3Ui4Op5As6Df7Gh8-"]);
+        let google = cat(&["AI", "za", "KWVu3N78CUKKd7VTMFbbqtcvgaA7TUe-xEb"]);
+        let sendgrid = cat(&[
+            "SG",
+            ".J3Rgm5NHF_1HRfd2evFr0R",
+            ".rJcvfc-h671VvLxjrn0T46JG5KtOre0-D6IdOo-qJIn",
+        ]);
+        let vault = cat(&["hv", "s.", "Ia1o2v4aNdykgPWGCwVFYaDR"]);
+        let jwt = cat(&[
+            "ey",
+            "JhbGciOiJIUzI1NiJ9.",
+            "ey",
+            "JzdWIiOiIxMjM0NTY3ODkwIn0.",
+            "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        ]);
+        let controls = "\
+version=10.2.4
+build=1234
+keyboard_layout=us
+monkey=true
+primary_key_column=id
+password_policy=min-length 12
+The key takeaway is to rotate passwords every 90 days.";
+        let json = r#"{"client_id": "f3dcb09b-bceb-3f4a-70b2-0426ad9600ae", "client_secret": "Jc8sKe9dLf0gMh1i", "api_key": "Ak2bLc3dMe4fNg5h", "endpoint": "https://203.0.113.31/api/v2"}"#;
+        let doc = format!(
+            "\
+########## .env style ##########
+APP_ENV=production
+API_KEY=Ap1Key2Value3Here
+SECRET_KEY=Se1Cr2Et3Key4Val
+DB_PASSWORD=mIIXgrf9#IF$TQZ5
+DATABASE_URL=postgres://dbadmin:IZXewF2hjrLgRh@10.183.142.40:5432/inventory
+MONGO_URI=mongodb+srv://svc_app:KX6UhlSmKAQVz0ViLM@cluster0.example.com/prod?retryWrites=true
+REDIS_URL=redis://:j3zZmIHkKlm3qxYsb1ZC5A80@192.168.123.12:6379/0
+AWS_ACCESS_KEY_ID={akia}
+AWS_SECRET_ACCESS_KEY=6zyBe4oKtr7lgdUDj+cRPQSrkekRAiz3C/Onf0jz
+GITHUB_TOKEN={gh}
+GITLAB_TOKEN={gl}
+SLACK_BOT_TOKEN={xoxb}
+SLACK_WEBHOOK={hook}
+STRIPE_SECRET_KEY={sk_stripe}
+STRIPE_PUBLISHABLE_KEY={pk_stripe}
+OPENAI_API_KEY={openai}
+ANTHROPIC_API_KEY={anthropic}
+GOOGLE_API_KEY={google}
+SENDGRID_API_KEY={sendgrid}
+TWILIO_AUTH_TOKEN=d2b1fe69b5cca1861aac914d8d2f7623
+AZURE_CLIENT_SECRET=paKi3I97ILgwE~vstw7YbsYgxwNyqsgtBWn3XxdJ
+JWT_SECRET=343494cb260b4f72bf3af0bede9e4ec69595a86411d53053cb82eea46aebabba
+
+########## YAML ##########
+services:
+  api:
+    host: 172.26.245.21
+    port: 8443
+    auth:
+      username: svc_api
+      password: Yp4ssW0rdY4ml
+      token: {jwt}
+  ldap:
+    url: ldaps://dc01.corp.example.com:636
+    bind_dn: \"CN=svc_ldap,OU=Service Accounts,DC=corp,DC=example,DC=local\"
+    bind_password: 'Bnd!Pw0rd#77'
+
+########## JSON ##########
+{json}
+
+########## FortiGate config ##########
+config system admin
+    edit \"admin\"
+        set password ENC SH2FakeHashValue0001
+    next
+end
+config vpn ipsec phase1-interface
+    edit \"HQ-to-Branch\"
+        set remote-gw 203.0.113.52
+        set psksecret ENC FakePskEncValue0002
+    next
+end
+config system snmp community
+    edit 1
+        set name \"c0mmUn1tyF4ke\"
+    next
+end
+config system api-user
+    edit \"automation\"
+        set api-key Fq8h3kd92kdLx0Wq
+    next
+end
+
+########## Cisco IOS ##########
+hostname CORE-RTR-01
+enable secret 9 $9$FakeSaltValue$FakeHashValueAbCdEf0123456789
+username netadmin privilege 15 password 7 0822455D0A16
+snmp-server community R0c0mmF4ke RO
+tacacs-server host 10.135.134.50 key T4c4csF4keK3y
+crypto isakmp key Is4kmpF4keK3y address 192.0.2.76
+
+########## Palo Alto / Juniper ##########
+set mgt-config users admin phash $1$fakesalt$FakePanHashValue0123
+set system root-authentication encrypted-password \"$6$fakesalt$FakeJunosHash0123\"
+set security ike policy IKE-POL pre-shared-key ascii-text \"$9$FakeJunosPsk0123\"
+
+########## Shell history / CLI ##########
+curl -H \"Authorization: Bearer {openai}\" https://api.example.com/v1/users
+curl -u admin:m2DyExSxUa7I https://10.0.0.244/api/status
+mysql -h 10.27.0.15 -u root -pvEKFICaEeTtloI prod_db
+sshpass -p 'hQ3llVY9qufx' ssh root@192.168.68.254
+export VAULT_TOKEN={vault}
+docker login -u ci_bot -p B4PJVfg5WfQfm1grfQvbZndTCchG47Un registry.example.com
+git clone https://oauth2:uTCVNtXuS9a3mSIPanWL@git.example.com/team/repo.git
+
+########## Logs ##########
+2026-12-09T14:02:15Z WARN  auth  user=msmith@example.com src=198.51.100.150 password=L0gP4ssF4ke login=failed
+2026-12-09T14:03:01Z DEBUG api   request headers: X-API-Key: XaPiK3yF4keValue
+2026-12-09T14:03:44Z INFO  dhcp  lease 192.168.192.105 to 56:84:80:ad:90:95 host=LAPTOP-XM7GAU
+2026-12-09T14:04:20Z ERROR db    connection failed: Server=10.183.142.41;Database=crm;User Id=sa;Password=C0nnStrF4ke;
+2026-12-09T14:05:33Z INFO  vpn   tunnel up peer=203.0.113.160 local=198.51.100.45 psk=VpnPskF4ke99
+
+########## Keyword variants ##########
+key=ew0alcEkugk2xL0pETGOIdaW
+KEY: IoRujKsJpw3Y0wLyjDBQSzdD
+Key = \"6z1b7PSXNf6rAtxhal9ZZgAV\"
+apikey=Ap1k3yV4riant
+api-key: ApiDashV4riant
+x-api-key=XApiV4riant
+access_token=AccTokV4riant
+refresh_token: RefTokV4riant
+passwd=PasswdV4riant
+pwd: PwdV4riant
+pass=dJAB4hNzuA0t
+Password:ColonV4riant
+secret=SecretV4riant
+private_key=PrivKeyV4riant
+auth_token=AuthTokV4riant
+session_id=7354a6d092e7e73c57834ed0c37d522f
+
+########## PII ##########
+Contact: Jane Doe <jane.doe@example.com>, phone +1-555-010-0235
+SSN (fake test): 000-12-3456
+Card (Visa test number): 4111 1111 1111 1111  exp 12/29  cvv 123
+Office: (555) 010-0199, London +44 20 7946 0958
+
+########## Private key block ##########
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAAFakeKeyBody
+-----END OPENSSH PRIVATE KEY-----
+
+########## Controls: should NOT be redacted ##########
+{controls}
+"
+        );
+        let opts = RedactOptions {
+            pii: true,
+            ..text_opts()
+        };
+        let r = redact_text(&doc, &opts, KEY, &[]).unwrap();
+        let out = &r.text;
+        let secrets = [
+            "Ap1Key2Value3Here",
+            "Se1Cr2Et3Key4Val",
+            "mIIXgrf9",
+            "IZXewF2hjrLgRh",
+            "dbadmin",
+            "KX6UhlSmKAQVz0ViLM",
+            "svc_app",
+            "j3zZmIHkKlm3qxYsb1ZC5A80",
+            &akia,
+            "6zyBe4oKtr7lgdUDj",
+            &gh,
+            &gl,
+            &xoxb,
+            "TUFD1FAGB",
+            "m5WEvZE6w8QcytWMO8zf8sl2",
+            &sk_stripe,
+            &pk_stripe,
+            &openai,
+            &anthropic,
+            &google,
+            &sendgrid,
+            "d2b1fe69b5cca",
+            "paKi3I97ILgwE",
+            "343494cb260b",
+            "172.26.245.21",
+            "Yp4ssW0rdY4ml",
+            &jwt,
+            "dc01.corp",
+            "Bnd!Pw0rd#77",
+            "Jc8sKe9dLf0gMh1i",
+            "Ak2bLc3dMe4fNg5h",
+            "203.0.113.31",
+            "SH2FakeHashValue0001",
+            "FakePskEncValue0002",
+            "c0mmUn1tyF4ke",
+            "Fq8h3kd92kdLx0Wq",
+            "CORE-RTR-01",
+            "FakeSaltValue",
+            "0822455D0A16",
+            "netadmin",
+            "R0c0mmF4ke",
+            "T4c4csF4keK3y",
+            "Is4kmpF4keK3y",
+            "FakePanHashValue",
+            "FakeJunosHash",
+            "FakeJunosPsk",
+            "m2DyExSxUa7I",
+            "vEKFICaEeTtloI",
+            "hQ3llVY9qufx",
+            &vault,
+            "ci_bot",
+            "B4PJVfg5WfQfm1grfQvbZndTCchG47Un",
+            "uTCVNtXuS9a3mSIPanWL",
+            "msmith",
+            "L0gP4ssF4ke",
+            "XaPiK3yF4keValue",
+            "LAPTOP-XM7GAU",
+            "C0nnStrF4ke",
+            "VpnPskF4ke99",
+            "ew0alcEkugk2xL0pETGOIdaW",
+            "IoRujKsJpw3Y0wLyjDBQSzdD",
+            "6z1b7PSXNf6rAtxhal9ZZgAV",
+            "Ap1k3yV4riant",
+            "ApiDashV4riant",
+            "XApiV4riant",
+            "AccTokV4riant",
+            "RefTokV4riant",
+            "PasswdV4riant",
+            "PwdV4riant",
+            "dJAB4hNzuA0t",
+            "ColonV4riant",
+            "SecretV4riant",
+            "PrivKeyV4riant",
+            "AuthTokV4riant",
+            "7354a6d092e7e73c57834ed0c37d522f",
+            "jane.doe",
+            "555-010-0235",
+            "000-12-3456",
+            "4111 1111 1111 1111",
+            "010-0199",
+            "7946 0958",
+            "FakeKeyBody",
+            "56:84:80:ad:90:95",
+            "10.183.142.4",
+            "192.168.123.12",
+            "10.135.134.50",
+            "10.0.0.244",
+            "10.27.0.15",
+            "192.168.68.254",
+            "198.51.100.150",
+        ];
+        assert_gone(out, &secrets);
+        // No fragment of a secret is left right after a token.
+        assert!(!out.contains("]-\n"), "{out}");
+        // Controls are byte-identical.
+        assert!(out.ends_with(&format!("{controls}\n")), "{out}");
+        for line in controls.lines() {
+            assert!(out.lines().any(|l| l == line), "{line} changed:\n{out}");
+        }
+        // The JSON line still parses, with its quotes and keys kept.
+        let json_out = out
+            .lines()
+            .find(|l| l.starts_with("{\"client_id\""))
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(json_out).unwrap();
+        assert!(v["client_secret"].as_str().unwrap().starts_with("[SECRET-"));
+        assert_eq!(v["client_id"], "f3dcb09b-bceb-3f4a-70b2-0426ad9600ae");
+        // Structure stays readable.
+        for kept in [
+            "APP_ENV=production",
+            "port: 8443",
+            "set password ENC [SECRET-",
+            "Server=",
+            ";Database=crm;User Id=[USER-",
+            ";Password=[SECRET-",
+            "login=failed",
+            "mysql -h ",
+            " -p[SECRET-",
+            "sshpass -p '[SECRET-",
+            "exp 12/29",
+        ] {
+            assert!(out.contains(kept), "{kept} missing:\n{out}");
+        }
     }
 }
