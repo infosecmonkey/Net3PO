@@ -5,7 +5,7 @@
   import type { Snippet } from "svelte";
   import { confirm } from "@tauri-apps/plugin-dialog";
   import GroupDialog from "./GroupDialog.svelte";
-  import { collapsed, deleteGroup, memberCounts, UNGROUPED, type Branch, type Group } from "$lib/groups.svelte";
+  import { collapsed, deleteGroup, groupColor, groups, memberCounts, UNGROUPED, type Branch, type Group } from "$lib/groups.svelte";
 
   interface Props {
     /** Tool name, for remembering collapsed groups. */
@@ -53,10 +53,10 @@
 <div class="glist">
   {#if error}<p class="gerror">{error}</p>{/if}
   {#each branches as b (b.id)}
-    <div class="group">
+    <div class="group" style:--gc={groupColor(b.id)}>
       <div class="group-head">
         <button class="twisty" onclick={() => (collapsed[key(b.id)] = !collapsed[key(b.id)])}>
-          <span class="chev">{collapsed[key(b.id)] ? "+" : "-"}</span>
+          <span class="chev" class:open={!collapsed[key(b.id)]}>▸</span>
           <span class="gname">{b.name}</span>
           <span class="count">{b.items.length}</span>
         </button>
@@ -64,18 +64,20 @@
           <div class="row-actions">
             {#if onadd}<button class="icon" title="Add to this group" onclick={() => onadd(b.id)}>+</button>{/if}
             {#if manage}
-              <button class="icon" title="Rename group" onclick={() => (renaming = { id: b.id, name: b.name })}>e</button>
+              <button class="icon" title="Edit group (name, color)" onclick={() => (renaming = groups.list.find((g) => g.id === b.id) ?? { id: b.id, name: b.name })}>e</button>
               <button class="icon" title="Delete group" onclick={() => remove(b)}>x</button>
             {/if}
           </div>
         {/if}
       </div>
       {#if !collapsed[key(b.id)]}
-        {#each b.items as item (item.id)}
-          {@render row(item)}
-        {:else}
-          <p class="ghint">{emptyText}</p>
-        {/each}
+        <div class="items">
+          {#each b.items as item (item.id)}
+            {@render row(item)}
+          {:else}
+            <p class="ghint">{emptyText}</p>
+          {/each}
+        </div>
       {/if}
     </div>
   {/each}
@@ -101,7 +103,14 @@
   .ghint {
     color: var(--muted);
     font-size: 0.75rem;
-    margin: 0.1rem 0 0.3rem 1.4rem;
+    margin: 0.1rem 0 0.3rem 0.5rem;
+  }
+
+  /* Members sit indented under their group, on a line in the group color. */
+  .items {
+    margin: 0 0 0.25rem 0.6rem;
+    padding-left: 0.35rem;
+    border-left: 2px solid color-mix(in srgb, var(--gc) 45%, transparent);
   }
 
   .group-head,
@@ -137,9 +146,19 @@
     text-align: left;
   }
 
+  .gname {
+    color: var(--gc);
+  }
+
   .chev {
     width: 0.8rem;
-    color: var(--muted);
+    color: var(--gc);
+    font-size: 0.7rem;
+    transition: transform 0.12s;
+  }
+
+  .chev.open {
+    transform: rotate(90deg);
   }
 
   .count {
@@ -175,7 +194,7 @@
     background: none;
     border: 1px solid transparent;
     border-radius: 6px;
-    padding: 0.3rem 0.5rem 0.3rem 1.4rem;
+    padding: 0.3rem 0.5rem;
     color: var(--fg);
     cursor: pointer;
     text-align: left;
