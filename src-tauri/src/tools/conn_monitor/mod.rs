@@ -3,4 +3,5 @@
 //! outage windows live in the UI, which bounds them.
 
 pub mod commands;
+pub mod log;
 pub mod probes;
