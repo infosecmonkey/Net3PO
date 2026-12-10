@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { toolGroups } from "$lib/tools/registry";
   import { filterGroups } from "$lib/tools/search";
   import Icon from "./icons/Icon.svelte";
@@ -68,7 +69,8 @@
   const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
   // Collapsed groups, remembered on this computer. Everything starts
-  // expanded; the group holding the open tool always stays open.
+  // expanded. Opening a tool expands its group, but any group can be
+  // collapsed afterwards, including the one holding the open tool.
   const COLLAPSED_KEY = "net3po.sidebar.collapsed";
   function loadCollapsed(): string[] {
     try {
@@ -88,12 +90,18 @@
     }
   }
 
-  function holdsSelected(category: string): boolean {
-    return groups.some((g) => g.category === category && g.tools.some((t) => t.id === selected));
-  }
+  // Expand the group of a newly opened tool (not on every collapse click).
+  $effect(() => {
+    const id = selected;
+    const cat = untrack(() => groups.find((g) => g.tools.some((t) => t.id === id))?.category);
+    if (cat && untrack(() => collapsed.includes(cat))) {
+      collapsed = untrack(() => collapsed.filter((c) => c !== cat));
+      persist();
+    }
+  });
 
   function isOpen(category: string): boolean {
-    return searching || !collapsed.includes(category) || holdsSelected(category);
+    return searching || !collapsed.includes(category);
   }
 
   function toggle(category: string) {
@@ -173,7 +181,7 @@
         class="group-label"
         aria-expanded={open}
         onclick={() => toggle(group.category)}
-        title={holdsSelected(group.category) ? "Holds the open tool" : open ? "Collapse" : "Expand"}
+        title={open ? "Collapse" : "Expand"}
       >
         <span class="chev" class:open>▸</span>
         <span>{group.category}</span>
