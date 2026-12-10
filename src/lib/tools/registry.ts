@@ -399,6 +399,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Ssh/Ssh.svelte"),
   },
   {
+    id: "serial-console",
+    icon: "usb",
+    name: "Serial Console",
+    category: "Remote",
+    enabled: true,
+    load: () => import("./SerialConsole/SerialConsole.svelte"),
+  },
+  {
     id: "sftp",
     icon: "folder-sync",
     name: "SFTP",
@@ -457,7 +465,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server"] },
-  { category: "Remote", tools: ["ssh", "sftp", "rdp", "vnc"] },
+  { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },
 ];

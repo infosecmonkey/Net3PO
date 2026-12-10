@@ -10,7 +10,8 @@ nothing anywhere unless you click a button that does a network job.
   (the vendor database is bundled; Settings can download a newer copy when you click), Obfuscator, Config Diff, Script Decoder, Encoder Workbench, IOC
   Extractor, PCAP Inspector, Windows Event Log, JWT / SAML Inspector, Certificate Converter, Debug Flow Parser, Session List Parser,
   FortiGate Sniffer to PCAP, the Fortinet Command Builder and Network Snapshot (which reads
-  local configuration with the OS's own commands).
+  local configuration with the OS's own commands). Serial Console talks only to the serial port
+  you open, never the network.
 - **Network tools send traffic only to the target you enter, only when you click:** Dig, DNS
   Analyzer, NTP Checker, Port Scanner, Visual Traceroute, HTTP Troubleshooter, Traffic Generator, Socket Tools,
   Connectivity Monitor, Throughput Tester (client mode), Wake-on-LAN, SNMP Walk and Sweep, Switch Port Mapper, TLS Inspector, LDAPS Tester,
@@ -40,6 +41,7 @@ nothing anywhere unless you click a button that does a network job.
 | Downloaded MAC vendor database (only if you downloaded one) | App data folder, `mac-vendor/` |
 | Tool history and settings (for example recent targets) | App data folder |
 | Unsaved note draft, sidebar layout, redaction settings | App's local web storage |
+| Serial Console line settings per port (baud, framing, Enter mode, echo) | App data folder (`serial_settings`) |
 | LDAPS Tester form (never passwords) | App data folder (`ldaps_settings`) |
 | Obfuscator categories, rules and exclusions (never its mapping, which stays in memory) | App data folder (`obfuscator_settings`) |
 
