@@ -7,7 +7,7 @@
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
   import type { Report } from "$lib/report/types";
-  import { ldaps, loadForm, saveForm, type Level } from "./state.svelte";
+  import { clearAll, ldaps, loadForm, saveForm, type Level } from "./state.svelte";
 
   type Event =
     | { type: "line"; level: Level; text: string }
@@ -321,6 +321,7 @@
       <span class="muted small">Testing...</span>
     {:else}
       <button class="run" onclick={run} title="Ctrl or Cmd + Enter">Run test</button>
+      <button class="second" onclick={() => { clearAll(); error = ""; showPassword = false; }} title="Clear the form, certificates, passwords and log">Clear all</button>
     {/if}
     <span class="spacer"></span>
     {#if ldaps.log.length && !ldaps.running}

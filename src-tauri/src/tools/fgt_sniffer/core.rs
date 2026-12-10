@@ -523,10 +523,10 @@ mod tests {
         // `diagnose sniffer packet any '...' 6` prints a "linux cooked capture"
         // descriptor line between the header and the hex. It must be skipped,
         // not treated as the end of the packet.
-        let input = "interfaces=[any]\nfilters=[host 10.1.108.2]\n\
-4.257341 Office-Wired out 10.1.105.1.4443 -> 10.1.108.2.50668: psh 4064655509 ack 3731294975\n\
-linux cooked capture, packet type: 0x4, link layer address type: 0x1, protocol type: 0x800, link layer address: e0:23:ff:5d:a3:64\n\
-0x0000   0000 0000 0000 e023 ff5d a364 0800 4502   .......#.].d..E.\n\
+        let input = "interfaces=[any]\nfilters=[host 198.51.100.20]\n\
+4.257341 lan out 192.0.2.1.4443 -> 198.51.100.20.50668: psh 4064655509 ack 3731294975\n\
+linux cooked capture, packet type: 0x4, link layer address type: 0x1, protocol type: 0x800, link layer address: 02:00:00:00:00:01\n\
+0x0000   0000 0000 0000 0200 0000 0001 0800 4502   ..............E.\n\
 0x0010   03d3 cf84 0000 4006                        ......@.\n";
         let out = parse(input, &Options::default());
         assert_eq!(
@@ -535,12 +535,12 @@ linux cooked capture, packet type: 0x4, link layer address type: 0x1, protocol t
             "descriptor line should not drop the packet"
         );
         let p = &out.packets[0];
-        assert_eq!(p.interface.as_deref(), Some("Office-Wired"));
+        assert_eq!(p.interface.as_deref(), Some("lan"));
         assert_eq!(p.direction.as_deref(), Some("out"));
         // 16 bytes on the first line + 8 on the second, Ethernet frame intact.
         assert_eq!(p.bytes.len(), 24);
         assert_eq!(&p.bytes[0..6], &[0, 0, 0, 0, 0, 0]);
-        assert_eq!(&p.bytes[6..12], &[0xe0, 0x23, 0xff, 0x5d, 0xa3, 0x64]);
+        assert_eq!(&p.bytes[6..12], &[0x02, 0x00, 0x00, 0x00, 0x00, 0x01]);
         assert_eq!(&p.bytes[12..14], &[0x08, 0x00]);
         assert_eq!(&p.bytes[14..16], &[0x45, 0x02]);
     }
