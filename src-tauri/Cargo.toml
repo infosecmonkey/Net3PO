@@ -87,6 +87,8 @@ pcap-parser = "0.17.0"
 libloading = "0.8"
 etherparse = "0.21.0"
 russh-sftp = "3"
+# Wipe passphrases after SSH key generation; already in the tree via russh.
+zeroize = "1"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

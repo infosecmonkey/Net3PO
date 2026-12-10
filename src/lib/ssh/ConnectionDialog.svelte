@@ -4,10 +4,13 @@
   import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
+  import { homeDir, join } from "@tauri-apps/api/path";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
   import GroupDialog from "$lib/components/GroupDialog.svelte";
   import { sortedGroups } from "$lib/groups.svelte";
   import { upsertConnection } from "./connections.svelte";
+  import KeyGenDialog from "./KeyGenDialog.svelte";
+  import { keyLabel, listKeys, type KeyList } from "./keys";
   import type { SshConnection } from "./sessions.svelte";
 
   interface Props {
@@ -29,6 +32,34 @@
 
   const NEW_GROUP = "__new__";
 
+  // Private keys found in ~/.ssh, so the hidden folder never has to be
+  // browsed to. Loaded when key auth is first shown.
+  let keyList = $state<KeyList | null>(null);
+  let keyGen = $state(false);
+
+  async function refreshKeys() {
+    try {
+      keyList = await listKeys();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  $effect(() => {
+    if (conn.auth === "key" && untrack(() => keyList) === null) void refreshKeys();
+  });
+
+  /** The typed path with a leading ~ expanded, to match listed keys. */
+  function expanded(p: string): string {
+    const t = p.trim();
+    if (!keyList || !/^~[\\/]/.test(t)) return t;
+    const home = keyList.dir.replace(/[\\/]\.ssh$/, "");
+    const sep = keyList.dir.includes("\\") ? "\\" : "/";
+    return home + sep + t.slice(2).replace(/[\\/]/g, sep);
+  }
+
+  const selectedKey = $derived(keyList?.keys.find((k) => k.path === expanded(conn.keyPath)) ?? null);
+
   $effect(() => {
     if (untrack(() => mode) === "edit") {
       invoke<boolean>("ssh_secret_has", { id: untrack(() => conn.id) })
@@ -47,9 +78,28 @@
     }
   }
 
+  function pickKey(e: Event) {
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    if (v) conn.keyPath = v;
+  }
+
   async function browseKey() {
-    const path = await open({ multiple: false });
+    // Start in ~/.ssh: macOS hides dot folders in the open panel.
+    let defaultPath: string | undefined;
+    try {
+      defaultPath = keyList?.dir ?? (await join(await homeDir(), ".ssh"));
+    } catch {
+      defaultPath = undefined;
+    }
+    const path = await open({ multiple: false, defaultPath });
     if (typeof path === "string") conn.keyPath = path;
+  }
+
+  async function keyGenerated(path?: string) {
+    keyGen = false;
+    if (!path) return;
+    conn.keyPath = path;
+    await refreshKeys();
   }
 
   async function forgetSecret() {
@@ -112,10 +162,31 @@
       {#if conn.auth === "key"}
         <label class="wide">
           Key file
+          {#if keyList && keyList.keys.length > 0}
+            <select value={selectedKey?.path ?? ""} onchange={pickKey}>
+              <option value="">{conn.keyPath.trim() && !selectedKey ? "Other file (below)" : "Choose a key in .ssh..."}</option>
+              {#each keyList.keys as k (k.path)}
+                <option value={k.path} disabled={!k.supported} title={k.note ?? k.fingerprint ?? ""}>{keyLabel(k)}</option>
+              {/each}
+            </select>
+          {/if}
           <span class="inline">
             <input class="mono" bind:value={conn.keyPath} placeholder="~/.ssh/id_ed25519" spellcheck="false" />
-            <button class="small" onclick={browseKey}>Browse</button>
+            <button class="small" onclick={browseKey}>Browse...</button>
+            <button class="small" onclick={() => (keyGen = true)} disabled={!keyList}>Generate...</button>
           </span>
+          {#if selectedKey}
+            <span class="keyinfo mono">
+              {selectedKey.fingerprint ?? ""}{selectedKey.comment ? `  ${selectedKey.comment}` : ""}{selectedKey.encrypted
+                ? "  (passphrase)"
+                : ""}
+            </span>
+          {:else if keyList && keyList.keys.length === 0}
+            <span class="keyinfo">No private keys in <span class="mono">{keyList.dir}</span>. Generate one or browse to a key file.</span>
+          {/if}
+          {#if keyList?.os === "macos"}
+            <span class="keyinfo">Browse opens in .ssh. For other hidden folders press Cmd+Shift+. in the file panel.</span>
+          {/if}
         </label>
       {/if}
       <label class="wide">
@@ -139,6 +210,10 @@
     </div>
   </div>
 </div>
+
+{#if keyGen && keyList}
+  <KeyGenDialog dir={keyList.dir} user={keyList.user} taken={keyList.keys.map((k) => k.name)} onclose={keyGenerated} />
+{/if}
 
 {#if newGroup}
   <GroupDialog
@@ -224,6 +299,12 @@
   .inline {
     display: flex;
     gap: 0.3rem;
+  }
+
+  .keyinfo {
+    font-size: 0.72rem;
+    color: var(--muted);
+    word-break: break-all;
   }
 
   .row {
