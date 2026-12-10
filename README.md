@@ -17,7 +17,7 @@ app from the help button.
 | Troubleshooting | Dig, DNS Benchmark (UDP, TCP, DoT, DoH), NTP Checker, Ping Sweep (host discovery like `nmap -sn`, plus broadcast ping), Port Scanner (TCP connect), Visual Traceroute with Path MTU, HTTP Troubleshooter, Traffic Generator (TCP, UDP, DNS, HTTP, ICMP and EICAR test traffic, plus session replay from a PCAP), Socket Tools, Connectivity Monitor (with failure log to file), Throughput Tester (iperf3 compatible), Network Snapshot, Wake-on-LAN |
 | Discovery and SNMP | LLDP / CDP Neighbors, SNMP Walk (v1, v2c, v3), SNMP Sweep, Switch Port Mapper, DHCP Monitor (rogue server detection) |
 | Servers | Syslog Server, TFTP Server |
-| Remote | SSH (OS keychain secrets, host key pinning, tabs), SFTP, and RDP and VNC launchers for the installed clients, all sharing one set of connection groups |
+| Remote | SSH (OS keychain secrets, host key pinning, tabs), Serial Console (USB serial adapters, chipset detection, session logs), SFTP, and RDP and VNC launchers for the installed clients, all sharing one set of connection groups |
 | Utilities | Subnet Calculator (IPv4/IPv6, splitting), Timestamp Converter, Hash Calculator, MTU Calculator, Regex Builder, Grep Builder, Packet Filter Builder, MAC Vendor Lookup, Obfuscator (remove IPs, names, accounts, secrets, MACs and serials before pasting into an AI assistant or a ticket, then restore the reply) |
 | Fortinet | Fortinet Command Builder, FortiGate Sniffer to PCAP, Debug Flow Parser, Session List Parser (`diagnose sys session list` with decoded flags and offload reasons) |
 
