@@ -30,6 +30,9 @@ use tools::event_log::commands::{
 use tools::fgt_session::commands::session_parse;
 use tools::fgt_sniffer::commands::{fgt_parse, fgt_read_file, fgt_save};
 use tools::filter_builder::commands::filter_build;
+use tools::format_validator::commands::{
+    fv_convert, fv_detect, fv_format, fv_minify, fv_read_file, fv_save_file, fv_validate,
+};
 use tools::fortinet_builder::commands::{
     fortinet_bpf_add, fortinet_bpf_preset, fortinet_build, fortinet_offload_snippet,
     fortinet_save_text,
@@ -56,11 +59,19 @@ use tools::pcap_inspector::commands::{
     PcapRegistry, pcap_cancel, pcap_close, pcap_extract, pcap_extract_save, pcap_open,
     pcap_open_external, pcap_packet, pcap_query, pcap_sanitize,
 };
+use tools::ping_sweep::commands::{
+    PingSweepRegistry, ping_broadcast, ping_sweep, ping_sweep_cancel, ping_sweep_count,
+    ping_sweep_info,
+};
 use tools::port_mapper::commands::{PortMapRegistry, port_map, port_map_cancel, port_map_save};
 use tools::port_scanner::commands::{ScanRegistry, port_scan, port_scan_cancel};
 use tools::regex_builder::commands::{regex_recipes, regex_replace, regex_test};
 use tools::remote_launch::commands::{remote_clients, remote_launch, vnc_check};
 use tools::script_decoder::commands::{script_decode, script_read_file};
+use tools::serial_console::commands::{
+    SerialRegistry, serial_break, serial_close, serial_list_ports, serial_log_start,
+    serial_log_stop, serial_open, serial_set_lines, serial_write,
+};
 use tools::sftp::commands::{
     SftpRegistry, sftp_cancel, sftp_close, sftp_connect, sftp_download, sftp_list, sftp_mkdir,
     sftp_remove, sftp_rename, sftp_save_activity, sftp_upload,
@@ -106,6 +117,7 @@ pub fn run() {
             Ok(())
         })
         .manage(ScanRegistry::default())
+        .manage(PingSweepRegistry::default())
         .manage(BenchRegistry::default())
         .manage(LdapsRegistry::default())
         .manage(TrafficRegistry::default())
@@ -128,6 +140,7 @@ pub fn run() {
         .manage(StoreLock::default())
         .manage(SshRegistry::default())
         .manage(SftpRegistry::default())
+        .manage(SerialRegistry::default())
         .manage(ProjectsLock::default())
         .invoke_handler(tauri::generate_handler![
             cidr_aggregate,
@@ -161,6 +174,13 @@ pub fn run() {
             fgt_read_file,
             diff_compare,
             diff_read_file,
+            fv_validate,
+            fv_detect,
+            fv_format,
+            fv_minify,
+            fv_convert,
+            fv_read_file,
+            fv_save_file,
             diff_save,
             report_export,
             report_redact_preview,
@@ -172,6 +192,14 @@ pub fn run() {
             ssh_secret_has,
             ssh_secret_delete,
             ssh_forget_host,
+            serial_list_ports,
+            serial_open,
+            serial_write,
+            serial_break,
+            serial_set_lines,
+            serial_close,
+            serial_log_start,
+            serial_log_stop,
             ssh_keys_list,
             ssh_key_generate,
             sftp_connect,
@@ -206,6 +234,11 @@ pub fn run() {
             dns_analyze,
             port_scan,
             port_scan_cancel,
+            ping_sweep,
+            ping_sweep_cancel,
+            ping_sweep_count,
+            ping_sweep_info,
+            ping_broadcast,
             cert_read_file,
             cert_inspect,
             cert_export,

@@ -99,6 +99,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./ConfigDiff/ConfigDiff.svelte"),
   },
   {
+    id: "format-validator",
+    icon: "file-check",
+    name: "Format Validator",
+    category: "Analysis",
+    enabled: true,
+    load: () => import("./FormatValidator/FormatValidator.svelte"),
+  },
+  {
     id: "event-log",
     icon: "logs",
     name: "Windows Event Log",
@@ -235,6 +243,14 @@ const TOOLS: ToolDef[] = [
     category: "Analysis",
     enabled: true,
     load: () => import("./EmailAnalyzer/EmailAnalyzer.svelte"),
+  },
+  {
+    id: "ping-sweep",
+    icon: "radio",
+    name: "Ping Sweep",
+    category: "Troubleshooting",
+    enabled: true,
+    load: () => import("./PingSweep/PingSweep.svelte"),
   },
   {
     id: "port-scanner",
@@ -427,6 +443,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Ssh/Ssh.svelte"),
   },
   {
+    id: "serial-console",
+    icon: "usb",
+    name: "Serial Console",
+    category: "Remote",
+    enabled: true,
+    load: () => import("./SerialConsole/SerialConsole.svelte"),
+  },
+  {
     id: "sftp",
     icon: "folder-sync",
     name: "SFTP",
@@ -481,11 +505,11 @@ const TOOLS: ToolDef[] = [
  */
 const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects"] },
-  { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "script-decoder", "encoder-workbench"] },
-  { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
+  { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
+  { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server"] },
-  { category: "Remote", tools: ["ssh", "sftp", "rdp", "vnc"] },
+  { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },
   { category: "Cisco", tools: ["cisco-ios-builder", "cisco-ftd-builder"] },

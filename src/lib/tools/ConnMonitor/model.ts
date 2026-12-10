@@ -3,6 +3,9 @@
 
 export type Kind = "tcp" | "http" | "icmp";
 
+/** What the log file records. */
+export type LogMode = "failures" | "all";
+
 export interface TargetDef {
   id: number;
   kind: Kind;
@@ -21,7 +24,8 @@ export interface Sample {
 }
 
 export type MonitorEvent =
-  | { type: "started"; icmpMethod: string }
+  | { type: "started"; icmpMethod: string; logPath: string | null }
+  | { type: "logError"; message: string }
   | { type: "sample"; sample: Sample }
   | { type: "overrun"; target: number; ms: number }
   | { type: "stopped" };

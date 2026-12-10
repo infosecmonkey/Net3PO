@@ -87,6 +87,13 @@ pcap-parser = "0.17.0"
 libloading = "0.8"
 etherparse = "0.21.0"
 russh-sftp = "3"
+# Format validator: YAML 1.2 event parser with spans (small, pure Rust) and
+# TOML (already in the tree via tauri-utils).
+saphyr-parser = "0.4"
+toml = { version = "1", features = ["preserve_order"] }
+# Serial console: port enumeration and I/O. No libudev, so no native build
+# deps on Linux (enumeration falls back to sysfs).
+serialport = { version = "4.10", default-features = false }
 # Wipe passphrases after SSH key generation; already in the tree via russh.
 zeroize = "1"
 

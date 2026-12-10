@@ -135,6 +135,49 @@ pub async fn take() -> Snapshot {
     s
 }
 
+/// Read only the IPv4/IPv6 neighbor (ARP / ND) cache, for tools that want
+/// MAC addresses of hosts on the local segment.
+pub async fn neighbors() -> Result<Vec<super::model::Neighbor>, String> {
+    #[cfg(target_os = "macos")]
+    {
+        run("/usr/sbin/arp", &["-an"])
+            .await
+            .map(|t| parse::macos_arp(&t))
+    }
+    #[cfg(target_os = "linux")]
+    {
+        run("ip", &["-j", "neigh", "show"])
+            .await
+            .and_then(|t| parse::linux_neighbors(&t))
+    }
+    #[cfg(windows)]
+    {
+        use base64::Engine as _;
+        let utf16: Vec<u8> = parse::WINDOWS_NEIGHBOR_SCRIPT
+            .encode_utf16()
+            .flat_map(|u| u.to_le_bytes())
+            .collect();
+        let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
+        run(
+            "powershell.exe",
+            &[
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-EncodedCommand",
+                &encoded,
+            ],
+        )
+        .await
+        .and_then(|t| parse::windows_neighbors(&t))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    {
+        Err("reading the neighbor table is not supported on this OS".into())
+    }
+}
+
 #[cfg(target_os = "macos")]
 async fn collect_os(s: &mut Snapshot) {
     s.os = "macOS".into();

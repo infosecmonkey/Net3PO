@@ -98,17 +98,18 @@ impl FakeKey {
     }
 }
 
-/// IPv4 ranges kept as they are: protocol constants and documentation space.
+/// IPv4 ranges kept as they are: protocol constants.
 fn keep_v4(ip: Ipv4Addr) -> bool {
+    let [a, ..] = ip.octets();
+    a == 0 || a == 127 || a >= 224
+}
+
+/// RFC 5737 documentation networks. Sample configs use them, so they are
+/// replaced too, but only the host octet changes: the fake is still a
+/// documentation address and never lands on a real one.
+fn is_doc_v4(ip: Ipv4Addr) -> bool {
     let [a, b, c, _] = ip.octets();
-    a == 0
-        || a == 127
-        || a >= 224
-        || (a, b, c) == (192, 0, 2)
-        || (a, b, c) == (198, 51, 100)
-        || (a, b, c) == (203, 0, 113)
-        || (a, b) == (198, 18)
-        || (a, b) == (198, 19)
+    matches!((a, b, c), (192, 0, 2) | (198, 51, 100) | (203, 0, 113))
 }
 
 /// First octets a public address may map to. Octets that also hold a private
@@ -128,6 +129,10 @@ pub fn fake_v4(key: &FakeKey, ip: Ipv4Addr) -> Ipv4Addr {
         return ip;
     }
     let [a, b, c, d] = ip.octets().map(u32::from);
+    if is_doc_v4(ip) {
+        let nd = key.perm(&[b'4', b'D', a as u8, b as u8, c as u8], d, 8, mid);
+        return Ipv4Addr::new(a as u8, b as u8, c as u8, nd as u8);
+    }
     let p = |ctx: &[u8], x: u32, allowed: &dyn Fn(u32) -> bool| -> u32 {
         let mut full = vec![b'4'];
         full.extend_from_slice(ctx);
@@ -164,17 +169,18 @@ pub fn fake_v6(key: &FakeKey, ip: Ipv6Addr) -> Ipv6Addr {
         return fake_v4(key, v4).to_ipv6_mapped();
     }
     let s = ip.segments();
-    let keep = ip.is_unspecified()
-        || ip.is_loopback()
-        || s[0] >> 8 == 0xff
-        || (s[0], s[1]) == (0x2001, 0x0db8);
+    let keep = ip.is_unspecified() || ip.is_loopback() || s[0] >> 8 == 0xff;
     if keep {
         return ip;
     }
     // Groups 0 and 1 keep their meaning (`::`, `::1` style addresses).
     let group = |x: u32| x > 1;
     let mut out = s;
-    let start = if s[0] & 0xffc0 == 0xfe80 {
+    let start = if (s[0], s[1]) == (0x2001, 0x0db8) {
+        // Documentation prefix (RFC 3849): keep the /32, so the fake is
+        // still a documentation address.
+        2
+    } else if s[0] & 0xffc0 == 0xfe80 {
         // Link-local: only the interface ID identifies anything.
         4
     } else if s[0] & 0xfe00 == 0xfc00 {
@@ -301,15 +307,15 @@ mod tests {
     #[test]
     fn v4_constants_and_documentation_kept() {
         let k = key(3);
-        for s in [
-            "127.0.0.1",
-            "224.0.0.5",
-            "255.255.255.255",
-            "0.0.0.255",
-            "192.0.2.7",
-            "203.0.113.9",
-        ] {
+        for s in ["127.0.0.1", "224.0.0.5", "255.255.255.255", "0.0.0.255"] {
             assert_eq!(f4(&k, s), v4(s), "{s}");
+        }
+        // Documentation addresses change their host octet only.
+        for s in ["192.0.2.7", "198.51.100.20", "203.0.113.9"] {
+            let f = f4(&k, s);
+            assert_ne!(f, v4(s), "{s}");
+            assert_eq!(f.octets()[..3], v4(s).octets()[..3], "{s}");
+            assert!((1..=254).contains(&f.octets()[3]));
         }
     }
 
@@ -368,9 +374,12 @@ mod tests {
         assert_eq!(ll.segments()[..4], [0xfe80, 0, 0, 0]);
         assert_ne!(ll, "fe80::1c2b:3cff:fe4d:5e6f".parse::<Ipv6Addr>().unwrap());
         assert_eq!(f("fd12:3456:789a::1").segments()[0] >> 8, 0xfd);
-        for s in ["ff02::1", "2001:db8::1", "::1"] {
+        for s in ["ff02::1", "::1"] {
             assert_eq!(f(s), s.parse::<Ipv6Addr>().unwrap());
         }
+        let doc = f("2001:db8:10:20::5");
+        assert_eq!(doc.segments()[..2], [0x2001, 0x0db8]);
+        assert_ne!(doc, "2001:db8:10:20::5".parse::<Ipv6Addr>().unwrap());
         assert_eq!(
             f("::ffff:10.1.2.3").to_ipv4_mapped().unwrap().octets()[0],
             10

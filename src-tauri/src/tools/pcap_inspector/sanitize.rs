@@ -723,8 +723,10 @@ mod tests {
         // Same original, same fake, across packets.
         let src = |d: &[u8]| d[26..30].to_vec();
         assert_eq!(src(&pk[0].1), src(&pk[1].1));
-        // Documentation range 192.0.2.7 is kept.
-        assert_eq!(&pk[0].1[30..34], &[192, 0, 2, 7]);
+        // Documentation address 192.0.2.7 stays in 192.0.2.0/24; only the
+        // host octet changes.
+        assert_eq!(&pk[0].1[30..33], &[192, 0, 2]);
+        assert_ne!(pk[0].1[33], 7);
         // MACs keep their vendor prefix.
         assert_eq!(&pk[0].1[0..3], &[0x66, 0x77, 0x88]);
         assert_ne!(&pk[0].1[0..6], &[0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb]);
