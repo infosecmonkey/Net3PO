@@ -24,7 +24,7 @@ Windows and Linux.
 
 **Servers:** [Syslog Server](tools/syslog-server.md) · [TFTP Server](tools/tftp-server.md)
 
-**Remote:** [SSH](tools/ssh.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
+**Remote:** [SSH](tools/ssh.md) · [Serial Console](tools/serial-console.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
 
 **App:** [Settings](tools/settings.md)
 
