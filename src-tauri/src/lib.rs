@@ -78,8 +78,8 @@ use tools::socket_tools::commands::{
     SocketRegistry, sock_listen, sock_send, sock_stop, sock_timing,
 };
 use tools::ssh::commands::{
-    SshRegistry, ssh_close, ssh_connect, ssh_forget_host, ssh_resize, ssh_secret_delete,
-    ssh_secret_has, ssh_secret_set, ssh_write,
+    SshRegistry, ssh_close, ssh_connect, ssh_forget_host, ssh_key_generate, ssh_keys_list,
+    ssh_resize, ssh_secret_delete, ssh_secret_has, ssh_secret_set, ssh_write,
 };
 use tools::subnet_calculator::commands::{
     cidr_aggregate, cidr_compare, subnet_calculate, subnet_split,
@@ -176,6 +176,8 @@ pub fn run() {
             ssh_secret_has,
             ssh_secret_delete,
             ssh_forget_host,
+            ssh_keys_list,
+            ssh_key_generate,
             sftp_connect,
             sftp_close,
             sftp_list,
