@@ -58,6 +58,9 @@ export const KEYWORDS: Record<string, string> = {
   "forti-sniffer": "fortinet fortigate sniffer diagnose pcap convert",
   "debug-flow": "fortinet fortigate debug flow diagnose policy trace",
   "session-list": "fortinet fortigate session list diagnose sys session",
+  "cisco-ios-builder": "cisco ios ios-xe iosxe xe catalyst cat9k c9k isr asr c8000 router switch command cli builder epc monitor capture packet-trace hsrp vrrp crypto",
+  "cisco-ftd-builder": "cisco ftd firepower asa lina snort fmc fdm secure firewall threat defense packet-tracer capture trace failover command cli builder",
+  "panos-builder": "palo alto paloalto pan pan-os panos pa ngfw firewall packet-diag dataplane capture ike ha advanced routing command cli builder",
   settings: "settings preferences options clients update",
 };
 

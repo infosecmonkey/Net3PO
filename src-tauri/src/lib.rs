@@ -101,6 +101,7 @@ use tools::traceroute::commands::{TraceRegistry, trace_method, trace_run, trace_
 use tools::traffic_gen::commands::{
     TrafficRegistry, traffic_generate, traffic_load_pcap, traffic_replay, traffic_stop,
 };
+use tools::vendor_builder::commands::{cisco_ftd_build, cisco_ios_build, panos_build};
 use tools::wake_on_lan::commands::{WolRegistry, wol_check, wol_interfaces, wol_send, wol_stop};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -336,7 +337,10 @@ pub fn run() {
             fortinet_bpf_add,
             fortinet_bpf_preset,
             fortinet_offload_snippet,
-            fortinet_save_text
+            fortinet_save_text,
+            cisco_ios_build,
+            cisco_ftd_build,
+            panos_build
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

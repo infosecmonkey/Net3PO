@@ -465,10 +465,12 @@ export interface BuildError {
   message: string;
 }
 
+/** A command kept with Save for later (Fortinet and the other vendor builders). */
 export interface SavedCommand {
   id: string;
   title: string;
-  category: FortinetCategory;
+  /** Builder tab it came from, e.g. a FortinetCategory or a vendor area id. */
+  category: string;
   command: string;
   notes: string;
   /** ISO 8601. */
