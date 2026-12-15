@@ -41,6 +41,8 @@ export const KEYWORDS: Record<string, string> = {
   "syslog-server": "syslog server logs 514 collector udp tcp",
   "tftp-server": "tftp server 69 firmware upload download",
   "ftp-server": "ftp server 21 2121 file transfer upload download pasv passive active firmware backup",
+  "sip-tester":
+    "sip voip voice phone pbx trunk sbc options ping register registrar digest 401 407 naptr srv 5060 5061 alg nat rport via sdp reflector tls sips",
   "sftp-server": "sftp scp server ssh 22 2222 file transfer upload download backup config firmware copy",
   "call-analyzer":
     "sip voip voice call calls ladder flow sdp rtp rtcp jitter loss mos codec g711 g729 opus dtmf invite bye ack 488 one-way audio nat alg pcap wireshark",

@@ -90,6 +90,10 @@ use tools::sftp_server::commands::{
     sftpd_start, sftpd_stop,
 };
 use tools::shell_explain::commands::shell_explain;
+use tools::sip_tester::commands::{
+    SipRegistry, sip_alg_check, sip_dns_chain, sip_local_addrs, sip_ping, sip_reflector_start,
+    sip_register, sip_resolve, sip_stop,
+};
 use tools::snmp_sweep::commands::{SweepRegistry, snmp_sweep, snmp_sweep_cancel};
 use tools::snmp_walk::commands::{
     MibState, SnmpRegistry, snmp_load_mib, snmp_mib_info, snmp_walk, snmp_walk_cancel,
@@ -154,6 +158,7 @@ pub fn run() {
         .manage(SftpdRegistry::default())
         .manage(FtpRegistry::default())
         .manage(HttpRegistry::default())
+        .manage(SipRegistry::default())
         .manage(SnmpRegistry::default())
         .manage(MibState::default())
         .manage(SweepRegistry::default())
@@ -298,6 +303,14 @@ pub fn run() {
             http_server_start,
             http_server_stop,
             http_server_save_log,
+            sip_dns_chain,
+            sip_resolve,
+            sip_local_addrs,
+            sip_ping,
+            sip_register,
+            sip_alg_check,
+            sip_reflector_start,
+            sip_stop,
             snmp_walk,
             snmp_walk_cancel,
             snmp_load_mib,
