@@ -6,6 +6,38 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
   import type { MacDbInfo } from "$lib/tools/types";
+  import { clearAllResults, results, setKeepResults } from "$lib/results.svelte";
+
+  // Keep results between sessions.
+  let keepBusy = $state(false);
+  let keepMsg = $state("");
+
+  async function toggleKeep(on: boolean) {
+    if (!on) {
+      const ok = await ask("Turn off Keep results between sessions? The saved results are deleted now.", {
+        title: "Results",
+        kind: "warning",
+      });
+      if (!ok) return;
+    }
+    keepBusy = true;
+    keepMsg = "";
+    await setKeepResults(on);
+    keepMsg = on ? "On. Results are saved as you work." : "Off. Saved results deleted.";
+    keepBusy = false;
+  }
+
+  async function clearResultsNow() {
+    const ok = await ask("Clear the inputs and results of every tool listed, and delete the saved results?", {
+      title: "Clear all results",
+      kind: "warning",
+    });
+    if (!ok) return;
+    keepBusy = true;
+    const skipped = await clearAllResults();
+    keepMsg = skipped.length ? `Cleared. Still running, not cleared: ${skipped.join(", ")}.` : "Cleared.";
+    keepBusy = false;
+  }
 
   // MAC vendor database.
   let macDb = $state<MacDbInfo | null>(null);
@@ -250,6 +282,39 @@
         </details>
       </div>
     {/each}
+  </section>
+
+  <section>
+    <div class="head">
+      <h2>Results</h2>
+    </div>
+    <div class="card">
+      <label class="toggle">
+        <input
+          type="checkbox"
+          checked={settings.value.keepResults}
+          disabled={keepBusy || !settings.loaded}
+          onchange={(e) => {
+            const on = e.currentTarget.checked;
+            e.currentTarget.checked = settings.value.keepResults;
+            void toggleKeep(on);
+          }}
+        />
+        <strong>Keep results between sessions</strong>
+      </label>
+      <p class="hint">
+        Off: tool results are gone when you quit. On: inputs and results of Ping Sweep, Port Scanner, Connectivity
+        Monitor, Traffic Generator, Dig, DNS Analyzer, Regex Builder, Grep Builder, Format Validator, LDAPS Tester and
+        Obfuscator are saved in the app data folder as you work and restored at the next launch. Long lists are capped.
+        Passwords, communities and keys are never saved; the Obfuscator saves its mapping without secret values and not
+        the pasted text. When on, quitting asks whether to clear the saved results.
+      </p>
+      <div class="row-btns">
+        <button class="small" onclick={clearResultsNow} disabled={keepBusy}>Clear all results now</button>
+      </div>
+      {#if keepMsg}<p class="ok-text">{keepMsg}</p>{/if}
+      {#if results.error}<p class="warn-text">{results.error}</p>{/if}
+    </div>
   </section>
 
   <section>
@@ -522,6 +587,14 @@
     color: #15803d;
     font-size: 0.8rem;
     margin: 0.5rem 0 0;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.86rem;
+    cursor: pointer;
   }
 
   button.primary-ish {

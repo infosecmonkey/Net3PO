@@ -7,7 +7,7 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { open, save } from "@tauri-apps/plugin-dialog";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
-  import { fv } from "./state.svelte";
+  import { clearText, fv } from "./state.svelte";
   import { buildFormatReport } from "./report";
   import {
     CONVERT,
@@ -257,10 +257,7 @@
   }
 
   function clearAll() {
-    fv.text = "";
-    fv.fileName = "";
-    fv.undo = null;
-    fv.output = null;
+    clearText();
     activeLine = null;
     notice = "";
     error = "";

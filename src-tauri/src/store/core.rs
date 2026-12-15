@@ -32,6 +32,7 @@ pub const COLLECTIONS: &[&str] = &[
     "dns_resolvers",
     "ldaps_settings",
     "serial_settings",
+    "tool_results",
 ];
 
 /// Largest collection file accepted, on load and on save.

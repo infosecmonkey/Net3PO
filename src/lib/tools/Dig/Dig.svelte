@@ -3,6 +3,8 @@
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import type { DigResponse, DnsRecord } from "$lib/tools/types";
   import { buildDigReport, type DigRun } from "./report";
+  import { onDestroy } from "svelte";
+  import { registerResults, unlessBlank } from "$lib/results.svelte";
 
   /** Queries kept for the export. */
   const MAX_RUNS = 30;
@@ -53,6 +55,48 @@
           ["Additional", result.additional],
         ]
       : [],
+  );
+
+  // Kept between sessions when the setting is on.
+  function clearDig() {
+    name = "";
+    server = "";
+    rtype = "A";
+    result = null;
+    error = "";
+    runs = [];
+  }
+  onDestroy(
+    registerResults({
+      id: "dig",
+      label: "Dig",
+      busy: () => loading,
+      clear: clearDig,
+      snapshot: () =>
+        unlessBlank(
+          {
+            name,
+            server,
+            rtype,
+            result: $state.snapshot(result),
+            runs: runs.map((r) => ({ at: r.at.toISOString(), type: r.type, response: $state.snapshot(r.response) })),
+          },
+          { name: "", server: "", rtype: "A", result: null, runs: [] },
+        ),
+      restore: (d: Record<string, unknown>) => {
+        if (typeof d.name === "string") name = d.name;
+        if (typeof d.server === "string") server = d.server;
+        if (typeof d.rtype === "string" && TYPES.includes(d.rtype)) rtype = d.rtype;
+        if (d.result && typeof d.result === "object") result = d.result as DigResponse;
+        if (Array.isArray(d.runs)) {
+          runs = (d.runs as { at: string; type: string; response: DigResponse }[])
+            .filter((r) => r && typeof r.type === "string" && r.response && typeof r.response === "object")
+            .map((r) => ({ at: new Date(r.at), type: r.type, response: r.response }))
+            .filter((r) => !Number.isNaN(r.at.getTime()))
+            .slice(-MAX_RUNS);
+        }
+      },
+    }),
   );
 </script>
 

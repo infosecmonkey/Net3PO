@@ -1,6 +1,7 @@
-// App settings, saved in the app data folder (collection "settings"). For
-// now: which RDP and VNC clients the Remote tools open. The RDP and VNC
-// tools show in the sidebar only when a client is available.
+// App settings, saved in the app data folder (collection "settings"): which
+// RDP and VNC clients the Remote tools open (those tools show in the sidebar
+// only when a client is available), and whether tool results are kept
+// between sessions.
 
 import { invoke } from "@tauri-apps/api/core";
 import { loadCollection, saveCollection } from "$lib/store";
@@ -20,6 +21,8 @@ export interface ClientSetting {
 
 export interface Settings {
   remote: Record<Protocol, ClientSetting>;
+  /** Save tool results and restore them at the next launch. Off by default. */
+  keepResults: boolean;
 }
 
 export interface DetectedClient {
@@ -50,6 +53,7 @@ function defaults(): Settings {
       rdp: { mode: "auto", id: "", path: "", args: "{file}" },
       vnc: { mode: "auto", id: "", path: "", args: "{host}::{port}" },
     },
+    keepResults: false,
   };
 }
 
@@ -63,6 +67,7 @@ export const settings = $state<{ value: Settings; detected: Detected | null; loa
 function merge(saved: unknown): Settings {
   const d = defaults();
   if (!saved || typeof saved !== "object") return d;
+  d.keepResults = (saved as { keepResults?: unknown }).keepResults === true;
   const remote = (saved as { remote?: Partial<Record<Protocol, Partial<ClientSetting>>> }).remote ?? {};
   for (const p of ["rdp", "vnc"] as const) {
     const s = remote[p];

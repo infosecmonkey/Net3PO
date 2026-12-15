@@ -50,7 +50,7 @@ Highlight any text in the input or in the output, then:
 - Click **Never obfuscate** to keep a value the built-in patterns replaced but should not have. Select the whole value, for example the full community name.
 - Or right-click the selection and pick a type or **Never obfuscate**, or press Ctrl or Cmd + Shift + O to use the current type.
 
-The selections are listed under the input with a remove button each, and the output updates right away. They are kept in memory for this session only, are never written to disk, and are cleared by **New session** or by quitting the app.
+The selections are listed under the input with a remove button each, and the output updates right away. They are kept in memory for this session only and are cleared by **New session**, **Clear all** or by quitting the app. They are written to disk only with **Keep results between sessions** on (see below), and selections marked as a password or secret never are.
 
 ## Reading the results
 
@@ -83,7 +83,9 @@ Subnets that do not end on an octet boundary (a /20, a /27) keep their host part
 
 ### Sessions
 
-A session holds a random key, the mapping from original values to replacements, the pasted text and your manual selections. Every paste in the same session reuses it, so a config pasted now and a log pasted later use the same fakes and tokens. The header shows how many values the session has mapped. **New session** discards the mapping and the key, after asking.
+A session holds a random key, the mapping from original values to replacements, the pasted text and your manual selections. Every paste in the same session reuses it, so a config pasted now and a log pasted later use the same fakes and tokens. The header shows how many values the session has mapped. **New session** discards the mapping and the key, after asking, and keeps the pasted text. **Clear all** discards everything: the pasted text, the output, the reply, the restored text, the selections, the mapping and the key, so earlier output can no longer be restored (it asks first when values are mapped). The category checkboxes, rules and exclusions stay.
+
+With **Keep results between sessions** on in [Settings](settings.md#results), the session is saved so a reply can still be restored after a restart: the key, the mapping, the selections and the reply text. Secrets are not saved: a password or token keeps its `[SECRET-n]` entry so numbering continues, but its original value is dropped, so after a restart Restore leaves that token as it is. The pasted text, the output and the restored text are never saved.
 
 ### Restore
 
@@ -99,7 +101,7 @@ Restore finds this session's tokens and fake addresses in the reply, wherever an
 
 ## Online activity and privacy
 
-Nothing leaves this computer. The session mapping, the key, the pasted text and your manual selections are kept in memory only. They survive switching tools, are cleared when you quit the app or start a new session, and are never written to disk. Only the checkbox settings, rules and exclusions are saved, in the app data folder.
+Nothing leaves this computer. The session mapping, the key, the pasted text and your manual selections are kept in memory. They survive switching tools and are cleared when you quit the app, start a new session or click **Clear all**. The checkbox settings, rules and exclusions are saved, in the app data folder. The mapping (without secret values), the key, non-secret selections and the reply are saved only when **Keep results between sessions** is on; the pasted text never is.
 
 ## Export and projects
 
@@ -117,7 +119,7 @@ Works the same on macOS, Windows and Linux.
 
 **"rule n is not a valid regular expression".** Fix or remove that `re:` line in Rules.
 
-**Restore changed nothing.** The reply was obfuscated in an earlier session, or the app was restarted since. Restore only works with the current session.
+**Restore changed nothing.** The reply was obfuscated in an earlier session, or the app was restarted since without **Keep results between sessions** on. Restore only works with the current session.
 
 **A name or password was not replaced.** Highlight it and click **Obfuscate selection**, or add a saved rule such as `Acme Widgets => Customer`.
 

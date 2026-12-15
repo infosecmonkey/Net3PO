@@ -7,7 +7,7 @@
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
   import { buildGenReport, buildReplayReport, bytes, clock, kindLabel } from "./report";
-  import { gen, KINDS, MAX_EVENTS, rep, type FlowResult, type FlowSummary, type GenEvent, type Kind } from "./state.svelte";
+  import { clearAll, gen, KINDS, MAX_EVENTS, rep, type FlowResult, type FlowSummary, type GenEvent, type Kind } from "./state.svelte";
 
   type GenMsg =
     | ({ type: "event" } & Omit<GenEvent, "at">)
@@ -279,6 +279,7 @@
       {:else}
         <button class="run" onclick={start} disabled={!gen.kinds.length}>Start</button>
       {/if}
+      <button class="second" onclick={clearAll} disabled={gen.running || rep.running || rep.loading} title="Clear both forms, the log and the loaded capture">Clear all</button>
       {#if gen.startedAt}
         <span class="muted small">
           {gen.running ? "Running" : gen.cancelled ? "Stopped" : "Finished"}, {elapsed} s{gen.running && gen.duration > 0 ? ` of ${gen.duration}` : ""}, {totals[0] + totals[1]} events
@@ -331,6 +332,8 @@
       {#if rep.path}
         <span class="muted small mono" title={rep.path}>{rep.path.split(/[\\/]/).pop()}: {rep.format}, {rep.packets} packets, {rep.flows.length} replayable flows</span>
       {/if}
+      <span class="spacer"></span>
+      <button class="second" onclick={clearAll} disabled={gen.running || rep.running || rep.loading} title="Clear both forms, the log and the loaded capture">Clear all</button>
     </div>
     {#each rep.warnings as w (w)}<div class="warnbox">{w}</div>{/each}
     <p class="hint">

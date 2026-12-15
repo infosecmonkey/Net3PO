@@ -105,6 +105,8 @@ None. Nothing is sent anywhere, and patterns and sample text are not saved. See 
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the patterns, options, paths and sample text (up to 256 KB) are saved and come back at the next launch.
+
 This tool has no Export menu and no "Add to project". Copy the command with **Copy**. You can keep notes about the work in the project notes panel docked beside every tool; see [Projects and notes](../projects-and-notes.md).
 
 ## Platform notes
