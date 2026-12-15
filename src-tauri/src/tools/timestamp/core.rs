@@ -22,6 +22,9 @@ pub struct Formats {
     /// In the chosen zone, with offset and abbreviation.
     pub zoned: String,
     pub zone: String,
+    /// In this computer's zone, when asked for with [`with_local`].
+    pub local: Option<String>,
+    pub local_zone: Option<String>,
     pub unix_seconds: String,
     pub unix_millis: String,
     pub filetime: String,
@@ -39,6 +42,9 @@ pub struct Reading {
     pub notes: Vec<String>,
     /// Falls between 1990 and 2100, so it is the likely intent.
     pub plausible: bool,
+    /// The instant itself, for adding the local-zone format afterwards.
+    #[serde(skip)]
+    instant: Timestamp,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
@@ -61,14 +67,18 @@ fn from_ns(ns: i128) -> Option<Timestamp> {
     Timestamp::from_nanosecond(ns).ok()
 }
 
+const ZONED_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.f %Z (UTC%:z)";
+
 fn formats(ts: Timestamp, tz: &TimeZone, zone_name: &str) -> Formats {
     let z = ts.to_zoned(tz.clone());
     let utc = ts.to_zoned(TimeZone::UTC);
     let ticks = ts.as_nanosecond() / 100 + FILETIME_EPOCH_DIFF;
     Formats {
         iso_utc: utc.strftime("%Y-%m-%dT%H:%M:%S%.fZ").to_string(),
-        zoned: z.strftime("%Y-%m-%d %H:%M:%S%.f %Z (UTC%:z)").to_string(),
+        zoned: z.strftime(ZONED_FORMAT).to_string(),
         zone: zone_name.to_string(),
+        local: None,
+        local_zone: None,
         unix_seconds: ts.as_second().to_string(),
         unix_millis: ts.as_millisecond().to_string(),
         filetime: if ticks >= 0 {
@@ -92,6 +102,7 @@ fn reading(label: &str, ts: Timestamp, tz: &TimeZone, zone: &str, notes: Vec<Str
         formats: formats(ts, tz, zone),
         plausible: plausible(ts),
         notes,
+        instant: ts,
     }
 }
 
@@ -423,6 +434,23 @@ pub fn now(zone: &str, now: Timestamp) -> Conversion {
     }
 }
 
+/// Add each reading in `local_zone` (this computer's IANA zone) alongside
+/// UTC and the chosen zone. An unknown zone leaves the conversion unchanged.
+pub fn with_local(mut c: Conversion, local_zone: &str) -> Conversion {
+    if local_zone.len() > 64 {
+        return c;
+    }
+    let Ok(tz) = TimeZone::get(local_zone) else {
+        return c;
+    };
+    for r in &mut c.readings {
+        let z = r.instant.to_zoned(tz.clone());
+        r.formats.local = Some(z.strftime(ZONED_FORMAT).to_string());
+        r.formats.local_zone = Some(local_zone.to_string());
+    }
+    c
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -562,7 +590,22 @@ mod tests {
             "1794657600"
         );
     }
+
+    #[test]
+    fn local_zone_added_beside_chosen_zone() {
+        let c = with_local(conv("1794614400", "Asia/Tokyo"), "America/New_York");
+        let f = &c.readings[0].formats;
+        assert_eq!(f.zoned, "2026-11-14 09:00:00 JST (UTC+09:00)");
+        assert_eq!(f.local.as_deref(), Some("2026-11-13 19:00:00 EST (UTC-05:00)"));
+        assert_eq!(f.local_zone.as_deref(), Some("America/New_York"));
+        // Unknown or oversized local zone: left out, no error.
+        let c = with_local(conv("1794614400", "UTC"), "Not/AZone");
+        assert!(c.error.is_none() && c.readings[0].formats.local.is_none());
+        let c = with_local(conv("1794614400", "UTC"), &"x".repeat(100));
+        assert!(c.readings[0].formats.local.is_none());
+    }
 }
+
 #[cfg(test)]
 mod fuzz {
     use super::*;

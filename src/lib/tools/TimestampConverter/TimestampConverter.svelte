@@ -1,10 +1,11 @@
 <script lang="ts">
   // Timestamp converter: paste any common timestamp, see every reading of it
-  // in UTC and a chosen zone. Inferred units, years and zones are stated.
+  // in UTC, a chosen zone and this computer's zone. Inferred units, years and
+  // zones are stated. The chosen zone is remembered in localStorage.
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { buildTimestampReport } from "./report";
-  import { FORMAT_ROWS, type TsConversion } from "./types";
+  import { groupZones, visibleRows, type TsConversion } from "./types";
 
   const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const zones: string[] = (() => {
@@ -15,9 +16,20 @@
       return ["UTC", localZone];
     }
   })();
+  const zoneGroups = groupZones(zones.filter((z) => z !== "UTC" && z !== localZone));
+
+  const ZONE_KEY = "net3po.timestamp.zone";
+  function savedZone(): string {
+    try {
+      const z = localStorage.getItem(ZONE_KEY);
+      return z && zones.includes(z) ? z : localZone;
+    } catch {
+      return localZone;
+    }
+  }
 
   let input = $state("");
-  let zone = $state(localZone);
+  let zone = $state(savedZone());
   let result = $state<TsConversion | null>(null);
   let copied = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -27,7 +39,18 @@
       result = null;
       return;
     }
-    result = await invoke<TsConversion>("ts_convert", { input, zone });
+    result = await invoke<TsConversion>("ts_convert", { input, zone, local: localZone });
+  }
+
+  function setZone(z: string) {
+    zone = z;
+    try {
+      if (z === localZone) localStorage.removeItem(ZONE_KEY);
+      else localStorage.setItem(ZONE_KEY, z);
+    } catch {
+      // Storage can be unavailable; the choice just is not remembered.
+    }
+    void convert();
   }
 
   function changed() {
@@ -36,7 +59,7 @@
   }
 
   async function now() {
-    result = await invoke<TsConversion>("ts_now", { zone });
+    result = await invoke<TsConversion>("ts_now", { zone, local: localZone });
     input = result.readings[0]?.formats.unixSeconds ?? "";
   }
 
@@ -66,11 +89,20 @@
   </div>
   <div class="row">
     <label class="zone">Show in
-      <input class="mono" list="tz-list" bind:value={zone} onchange={convert} spellcheck="false" aria-label="Time zone" />
-      <datalist id="tz-list">{#each zones as z (z)}<option value={z}></option>{/each}</datalist>
+      <select class="mono" value={zone} onchange={(e) => setZone(e.currentTarget.value)} aria-label="Time zone">
+        <optgroup label="Common">
+          <option value={localZone}>{localZone} (this computer)</option>
+          {#if localZone !== "UTC"}<option value="UTC">UTC</option>{/if}
+        </optgroup>
+        {#each zoneGroups as g (g.region)}
+          <optgroup label={g.region}>
+            {#each g.zones as z (z)}<option value={z}>{z}</option>{/each}
+          </optgroup>
+        {/each}
+      </select>
     </label>
-    <button class="link" onclick={() => { zone = localZone; void convert(); }}>This computer ({localZone})</button>
-    <button class="link" onclick={() => { zone = "UTC"; void convert(); }}>UTC</button>
+    <button class="link" onclick={() => setZone(localZone)}>This computer ({localZone})</button>
+    <button class="link" onclick={() => setZone("UTC")}>UTC</button>
     <span class="spacer"></span>
     {#if result?.readings.length}
       <ExportMenu build={() => (result ? buildTimestampReport(input, zone, result) : null)} name="timestamp" />
@@ -88,11 +120,11 @@
         {#each r.notes as n (n)}<div class="note">{n}</div>{/each}
         <table>
           <tbody>
-            {#each FORMAT_ROWS as f (f.key)}
+            {#each visibleRows(r.formats) as f (f.key)}
               <tr>
                 <th>{f.label}</th>
-                <td class="mono">{r.formats[f.key]}</td>
-                <td><button class="mini" onclick={() => copy(`${i}${f.key}`, r.formats[f.key])}>{copied === `${i}${f.key}` ? "Copied" : "Copy"}</button></td>
+                <td class="mono">{f.value}</td>
+                <td><button class="mini" onclick={() => copy(`${i}${f.key}`, f.value)}>{copied === `${i}${f.key}` ? "Copied" : "Copy"}</button></td>
               </tr>
             {/each}
           </tbody>
@@ -139,7 +171,8 @@
     flex-wrap: wrap;
   }
 
-  input {
+  input,
+  select {
     box-sizing: border-box;
     background: var(--input-bg);
     border: 1px solid var(--border);
@@ -149,7 +182,8 @@
     font-size: 0.9rem;
   }
 
-  input:focus {
+  input:focus,
+  select:focus {
     outline: none;
     border-color: var(--accent);
   }
@@ -171,8 +205,8 @@
     color: var(--muted);
   }
 
-  .zone input {
-    width: 16rem;
+  .zone select {
+    max-width: 20rem;
     font-size: 0.82rem;
     padding: 0.35rem 0.5rem;
   }
