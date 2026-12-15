@@ -303,6 +303,30 @@ export type TftpEvent =
   | { type: "rejected"; id: number; file: string; client: string; direction: string; message: string }
   | { type: "stopped" };
 
+// SFTP server.
+
+export type SftpdEvent =
+  | { type: "started"; listeners: string[]; root: string; mode: string; fingerprint: string }
+  | { type: "connected"; session: number; client: string; listener: string }
+  | { type: "refused"; client: string; message: string }
+  | { type: "auth"; session: number; user: string; method: string; ok: boolean; message: string }
+  | { type: "transferStart"; id: number; session: number; protocol: string; direction: string; file: string }
+  | { type: "transferProgress"; id: number; bytes: number }
+  | { type: "transferEnd"; id: number; bytes: number; ok: boolean; millis: number; message: string }
+  | { type: "action"; session: number; ok: boolean; message: string }
+  | { type: "disconnected"; session: number; reason: string }
+  | { type: "stopped" };
+
+export interface SftpdHostKey {
+  fingerprint: string;
+  path: string;
+}
+
+export interface SftpdLocalAddr {
+  name: string;
+  ip: string;
+}
+
 // SNMP walk.
 
 export type SnmpWalkEvent =

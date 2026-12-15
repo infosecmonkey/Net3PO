@@ -40,6 +40,7 @@ export const KEYWORDS: Record<string, string> = {
   "dhcp-monitor": "dhcp rogue server offer discover monitor",
   "syslog-server": "syslog server logs 514 collector udp tcp",
   "tftp-server": "tftp server 69 firmware upload download",
+  "sftp-server": "sftp scp server ssh 22 2222 file transfer upload download backup config firmware copy",
   ssh: "ssh remote terminal shell console putty cli",
   "serial-console": "serial console com tty usb uart rs232 rollover cisco console baud 9600 115200 8n1 putty screen minicom ftdi prolific cp210x ch340",
   sftp: "sftp remote scp file transfer upload download ssh",

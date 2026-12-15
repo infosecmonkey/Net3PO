@@ -76,6 +76,10 @@ use tools::sftp::commands::{
     SftpRegistry, sftp_cancel, sftp_close, sftp_connect, sftp_download, sftp_list, sftp_mkdir,
     sftp_remove, sftp_rename, sftp_save_activity, sftp_upload,
 };
+use tools::sftp_server::commands::{
+    SftpdRegistry, sftpd_host_key, sftpd_local_addrs, sftpd_regenerate_key, sftpd_save_log,
+    sftpd_start, sftpd_stop,
+};
 use tools::shell_explain::commands::shell_explain;
 use tools::snmp_sweep::commands::{SweepRegistry, snmp_sweep, snmp_sweep_cancel};
 use tools::snmp_walk::commands::{
@@ -129,6 +133,7 @@ pub fn run() {
         .manage(SocketRegistry::default())
         .manage(SyslogRegistry::default())
         .manage(TftpRegistry::default())
+        .manage(SftpdRegistry::default())
         .manage(SnmpRegistry::default())
         .manage(MibState::default())
         .manage(SweepRegistry::default())
@@ -251,6 +256,12 @@ pub fn run() {
             syslog_send,
             tftp_start,
             tftp_stop,
+            sftpd_start,
+            sftpd_stop,
+            sftpd_host_key,
+            sftpd_regenerate_key,
+            sftpd_local_addrs,
+            sftpd_save_log,
             snmp_walk,
             snmp_walk_cancel,
             snmp_load_mib,

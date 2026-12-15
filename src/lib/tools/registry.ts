@@ -277,6 +277,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./TftpServer/TftpServer.svelte"),
   },
   {
+    id: "sftp-server",
+    icon: "folder-lock",
+    name: "SFTP Server",
+    category: "Servers",
+    enabled: true,
+    load: () => import("./SftpServer/SftpServer.svelte"),
+  },
+  {
     id: "wake-on-lan",
     icon: "power",
     name: "Wake-on-LAN",
@@ -508,7 +516,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
   { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
-  { category: "Servers", tools: ["syslog-server", "tftp-server"] },
+  { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },

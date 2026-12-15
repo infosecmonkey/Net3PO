@@ -39,6 +39,7 @@ pub mod remote_launch;
 pub mod script_decoder;
 pub mod serial_console;
 pub mod sftp;
+pub mod sftp_server;
 pub mod shell_explain;
 pub mod snmp_sweep;
 pub mod snmp_walk;

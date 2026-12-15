@@ -69,7 +69,7 @@ On Ubuntu 22.04 and later, AppImages need FUSE 2: `sudo apt install libfuse2`
 ## Privileges
 
 Net3PO never needs to run as administrator or root. A few tools need extra rights for one
-specific job, such as binding a port below 1024 (Syslog 514, TFTP 69, DHCP 67/68 on Linux)
+specific job, such as binding a port below 1024 (Syslog 514, TFTP 69, SFTP 22, DHCP 67/68 on Linux)
 or sending ICMP. Those tools detect the problem and tell you what is needed for that tool
 only. See each tool's **Platform notes**.
 

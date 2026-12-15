@@ -20,7 +20,7 @@ nothing anywhere unless you click a button that does a network job.
   in broadcast mode, then reads the local ARP table and looks up PTR names through your system
   resolver. DNS Benchmark queries only the resolvers you tick, only when you click **Run**. RDP and VNC send nothing themselves: they open your installed
   client, which connects to the host you pick.
-- **Listeners accept traffic only while running:** Syslog Server, TFTP Server, DHCP Monitor and
+- **Listeners accept traffic only while running:** Syslog Server, TFTP Server, SFTP Server, DHCP Monitor and
   the Throughput Tester in server mode
   listen on a port from **Start** until **Stop**.
 - **Optional online lookups** are separate buttons and say what they contact. For example the
