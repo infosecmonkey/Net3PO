@@ -113,6 +113,9 @@ pub struct Filters {
     pub explanation: String,
     /// Input problems; when set, no filter is produced.
     pub errors: Vec<String>,
+    /// True when no condition is filled in yet: nothing to render, nothing
+    /// wrong either.
+    pub pending: bool,
 }
 
 const PROTOS: &[&str] = &[
@@ -443,6 +446,18 @@ fn render(t: &TermKind) -> Result<Rendered, String> {
     })
 }
 
+/// True when a term's required input is still empty, as in a fresh row. Such
+/// terms are skipped rather than reported as errors.
+fn is_blank(t: &TermKind) -> bool {
+    match t {
+        TermKind::Host { addr, .. } | TermKind::Mac { addr, .. } => addr.trim().is_empty(),
+        TermKind::Net { cidr, .. } => cidr.trim().is_empty(),
+        TermKind::Port { ports, .. } => ports.trim().is_empty(),
+        TermKind::DisplayOnly { expr, .. } => expr.trim().is_empty(),
+        TermKind::Proto { .. } | TermKind::TcpFlags { .. } | TermKind::Vlan { .. } => false,
+    }
+}
+
 /// True when the whole string is one parenthesized expression.
 fn wrapped(s: &str) -> bool {
     if !s.starts_with('(') || !s.ends_with(')') {
@@ -478,11 +493,6 @@ pub fn build(groups: &[Group], interface: &str) -> Filters {
             .push(format!("at most {MAX_GROUPS} groups of {MAX_TERMS} terms"));
         return f;
     }
-    let groups: Vec<&Group> = groups.iter().filter(|g| !g.terms.is_empty()).collect();
-    if groups.is_empty() {
-        f.errors.push("add at least one condition".into());
-        return f;
-    }
     let iface = interface.trim();
     if iface.is_empty()
         || iface.len() > 32
@@ -495,14 +505,35 @@ pub fn build(groups: &[Group], interface: &str) -> Filters {
         return f;
     }
 
+    // Skip blank terms (and groups left empty by that), keeping the original
+    // positions for error messages.
+    let groups: Vec<(usize, Vec<(usize, &Term)>)> = groups
+        .iter()
+        .enumerate()
+        .map(|(gi, g)| {
+            let terms = g
+                .terms
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| !is_blank(&t.kind))
+                .collect::<Vec<_>>();
+            (gi, terms)
+        })
+        .filter(|(_, terms)| !terms.is_empty())
+        .collect();
+    if groups.is_empty() {
+        f.pending = true;
+        return f;
+    }
+
     let mut bpf_groups = Vec::new();
     let mut ws_groups = Vec::new();
     let mut en_groups = Vec::new();
     let mut bpf_impossible: Vec<String> = Vec::new();
     let mut bpf_notes: Vec<String> = Vec::new();
-    for (gi, g) in groups.iter().enumerate() {
+    for (gi, terms) in &groups {
         let (mut b, mut w, mut e) = (Vec::new(), Vec::new(), Vec::new());
-        for (ti, t) in g.terms.iter().enumerate() {
+        for &(ti, t) in terms {
             match render(&t.kind) {
                 Ok(r) => {
                     match r.bpf {
@@ -806,7 +837,8 @@ mod tests {
             let f = build(&[g(vec![t(bad)])], "any");
             assert!(!f.errors.is_empty() && f.bpf.text.is_empty());
         }
-        assert!(!build(&[], "any").errors.is_empty());
+        let empty = build(&[], "any");
+        assert!(empty.errors.is_empty() && empty.pending);
         assert!(
             !build(
                 &[g(vec![t(TermKind::Proto { name: "tcp".into() })])],
@@ -815,5 +847,66 @@ mod tests {
             .errors
             .is_empty()
         );
+    }
+
+    #[test]
+    fn blank_starting_condition_is_pending_not_an_error() {
+        // The panel opens with one empty Host row.
+        let fresh = build(
+            &[g(vec![t(TermKind::Host {
+                addr: "  ".into(),
+                dir: Dir::Any,
+            })])],
+            "any",
+        );
+        assert!(fresh.errors.is_empty(), "{:?}", fresh.errors);
+        assert!(fresh.pending && fresh.bpf.text.is_empty() && fresh.explanation.is_empty());
+
+        // A blank row beside a filled one is skipped.
+        let f = build(
+            &[
+                g(vec![
+                    t(TermKind::Port {
+                        ports: "53".into(),
+                        dir: Dir::Any,
+                        l4: L4::Any,
+                    }),
+                    t(TermKind::Net {
+                        cidr: String::new(),
+                        dir: Dir::Any,
+                    }),
+                ]),
+                g(vec![t(TermKind::Mac {
+                    addr: String::new(),
+                    dir: Dir::Any,
+                })]),
+            ],
+            "any",
+        );
+        assert!(f.errors.is_empty() && !f.pending);
+        assert_eq!(f.bpf.text, "port 53");
+
+        // Typed but invalid input still reports, with its real position.
+        let bad = build(
+            &[
+                g(vec![t(TermKind::Host {
+                    addr: String::new(),
+                    dir: Dir::Any,
+                })]),
+                g(vec![
+                    t(TermKind::Proto { name: "tcp".into() }),
+                    t(TermKind::Host {
+                        addr: "192.0.2".into(),
+                        dir: Dir::Any,
+                    }),
+                ]),
+            ],
+            "any",
+        );
+        assert_eq!(
+            bad.errors,
+            vec!["group 2, condition 2: 192.0.2 is not an IP address"]
+        );
+        assert!(!bad.pending);
     }
 }

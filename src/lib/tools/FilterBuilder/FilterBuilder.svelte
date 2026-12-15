@@ -175,6 +175,8 @@
   {#if result}
     {#if result.errors.length}
       <div class="error">{#each result.errors as e (e)}<div>{e}</div>{/each}</div>
+    {:else if result.pending}
+      <p class="hint">Fill in a condition, or start from a scenario, to build the filters.</p>
     {:else}
       <div class="bar">
         <div class="explain">{result.explanation}</div>
@@ -335,6 +337,12 @@
     font-size: 0.8rem;
     padding: 0.5rem 0;
     cursor: pointer;
+  }
+
+  .hint {
+    margin: 0.9rem 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
   }
 
   .error {

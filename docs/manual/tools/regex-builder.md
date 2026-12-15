@@ -85,7 +85,7 @@ None. Matching runs locally. Pattern and sample text are not saved; they are los
 
 ## Export and projects
 
-This tool has no Export menu and no "Add to project". Copy the pattern from the Pattern field, or send it to [Grep Builder](grep-builder.md). You can still keep notes about this work in the project notes panel docked beside every tool; see [Projects and notes](../projects-and-notes.md).
+**Export** appears on the match count line once the pattern compiles. Formats: HTML, PDF, Markdown, Plain text and **Redacted...** (see [Export and redaction](../export-and-redaction.md)), plus **Add to project**. The report has the expression with its engine, flags, match count and group count; a matches table with one column per capture group (unset groups show `-`, and only the first 1000 matches are listed); the replacement and its output when **Replacement preview** is on; and the sample text, cut at 20,000 characters. See [Projects and notes](../projects-and-notes.md).
 
 ## Platform notes
 
