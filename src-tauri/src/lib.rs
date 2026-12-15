@@ -10,6 +10,9 @@ use projects::commands::{
 };
 use report::commands::{report_export, report_redact_preview};
 use store::commands::{StoreLock, store_load, store_save};
+use tools::call_analyzer::commands::{
+    CallRegistry, call_cancel, call_close, call_detail, call_message, call_open, call_save_audio,
+};
 use tools::cert_convert::commands::{cert_export, cert_inspect, cert_read_file};
 use tools::config_diff::commands::{diff_compare, diff_read_file, diff_save};
 use tools::conn_monitor::commands::{MonitorRegistry, mon_save, mon_start, mon_stop};
@@ -140,6 +143,7 @@ pub fn run() {
         .manage(LdapsRegistry::default())
         .manage(TrafficRegistry::default())
         .manage(PcapRegistry::default())
+        .manage(CallRegistry::default())
         .manage(HashRegistry::default())
         .manage(MonitorRegistry::default())
         .manage(IperfRegistry::default())
@@ -185,6 +189,12 @@ pub fn run() {
             pcap_sanitize,
             pcap_extract,
             pcap_extract_save,
+            call_open,
+            call_cancel,
+            call_close,
+            call_detail,
+            call_message,
+            call_save_audio,
             mac_db_info,
             mac_db_check,
             mac_db_download,

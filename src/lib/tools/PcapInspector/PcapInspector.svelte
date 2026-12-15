@@ -6,6 +6,7 @@
   import { open, save } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
+  import { openInCallAnalyzer } from "$lib/nav.svelte";
   import { session as obfuscatorSession } from "$lib/tools/Obfuscator/session.svelte";
   import {
     buildPcapReport,
@@ -28,6 +29,8 @@
 
   let id = Math.floor(Math.random() * 0x7fffffff);
   let loaded = $state<OpenResult | null>(null);
+  /** Path of the open file, for the Call Analyzer link. */
+  let loadedPath = $state("");
   let loading = $state(false);
   let progress = $state({ bytes: 0, total: 0 });
   let error = $state("");
@@ -89,6 +92,7 @@
     ch.onmessage = (e) => (progress = { bytes: e.bytes, total: e.total });
     try {
       loaded = await invoke<OpenResult>("pcap_open", { id, path, onEvent: ch });
+      loadedPath = path;
       offset = 0;
       tab = "packets";
       await query();
@@ -395,6 +399,9 @@
       <div class:warnv={s.truncated > 0}><span class="v">{s.truncated}</span><span class="k">truncated</span></div>
       <div class:warnv={s.malformed > 0}><span class="v">{s.malformed}</span><span class="k">malformed or undecoded</span></div>
     </div>
+    {#if s.protocols.some((p) => p.name === "SIP") && (loaded.format === "PCAP" || loaded.format === "PCAPNG")}
+      <div class="small">SIP found. <button class="link" onclick={() => openInCallAnalyzer(loadedPath)}>Open in Call Analyzer</button> for calls, ladder, SDP and RTP quality.</div>
+    {/if}
     <div class="muted small">{loaded.name} · {loaded.format} · {s.linkTypes.join(", ")}{s.firstNs ? ` · starts ${new Date(s.firstNs / 1e6).toISOString().replace("T", " ").slice(0, 19)} UTC` : ""}</div>
     {#each loaded.warnings as w (w)}<div class="warn">{w}</div>{/each}
     {#if loaded.cancelled}<div class="warn">Reading was stopped; figures cover only the part read.</div>{/if}

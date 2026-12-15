@@ -39,7 +39,7 @@
 
 ## Reading the results
 
-**Summary cards.** Packets, bytes on the wire, duration, TCP SYN count, TCP resets, encrypted payloads, truncated packets and malformed or undecoded packets. The last two turn amber when non-zero. Below them: file name, format, link types (for example "Ethernet (1)") and the start time in UTC. Warnings follow, such as a file that ends mid-packet, damaged data, an unknown link type, or that only the first packets are listed.
+**Summary cards.** Packets, bytes on the wire, duration, TCP SYN count, TCP resets, encrypted payloads, truncated packets and malformed or undecoded packets. The last two turn amber when non-zero. Below them: file name, format, link types (for example "Ethernet (1)") and the start time in UTC. When the capture contains SIP, an **Open in Call Analyzer** link opens the same file in the [Call Analyzer](call-analyzer.md) for calls, ladder, SDP and RTP quality. Warnings follow, such as a file that ends mid-packet, damaged data, an unknown link type, or that only the first packets are listed.
 
 **Packets tab.** A match count with the current range, then a table: number, time (UTC), source, destination (with ports, IPv6 as `[addr]:port`), protocol, length and info. An **enc** tag marks encrypted payloads; a **cut** tag marks packets captured shorter than their original length (hover for the byte counts). Malformed packets are highlighted. Clicking a row opens the detail view: the link type, any decode problem, fields grouped by layer (Ethernet, VLAN, IPv4/IPv6, TCP/UDP/ICMP and so on) and a hex dump.
 
