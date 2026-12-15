@@ -37,6 +37,7 @@ use tools::fortinet_builder::commands::{
     fortinet_bpf_add, fortinet_bpf_preset, fortinet_build, fortinet_offload_snippet,
     fortinet_save_text,
 };
+use tools::ftp_server::commands::{FtpRegistry, ftp_local_addresses, ftp_start, ftp_stop};
 use tools::grep_builder::commands::{grep_build, grep_preview};
 use tools::hashes::commands::{HashRegistry, hash_compare, hash_file, hash_stop, hash_text};
 use tools::http_client::commands::http_send;
@@ -129,6 +130,7 @@ pub fn run() {
         .manage(SocketRegistry::default())
         .manage(SyslogRegistry::default())
         .manage(TftpRegistry::default())
+        .manage(FtpRegistry::default())
         .manage(SnmpRegistry::default())
         .manage(MibState::default())
         .manage(SweepRegistry::default())
@@ -251,6 +253,9 @@ pub fn run() {
             syslog_send,
             tftp_start,
             tftp_stop,
+            ftp_start,
+            ftp_stop,
+            ftp_local_addresses,
             snmp_walk,
             snmp_walk_cancel,
             snmp_load_mib,

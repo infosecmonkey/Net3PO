@@ -17,6 +17,7 @@ pub mod fgt_sniffer;
 pub mod filter_builder;
 pub mod format_validator;
 pub mod fortinet_builder;
+pub mod ftp_server;
 pub mod grep_builder;
 pub mod hashes;
 pub mod http_client;
