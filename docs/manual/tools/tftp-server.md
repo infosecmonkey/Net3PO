@@ -96,6 +96,7 @@ There is no export or "Add to project" for this tool. Uploaded files are saved d
 ## Related tools
 
 - [Syslog Server](syslog-server.md)
+- [SFTP Server](sftp-server.md) (authenticated and encrypted, for devices that support SCP or SFTP)
 - [Hash Calculator](hash-calculator.md)
 - [DHCP Monitor](dhcp-monitor.md) (shows the next-server a DHCP server hands out)
 - [SSH](ssh.md)

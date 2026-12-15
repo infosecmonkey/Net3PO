@@ -25,14 +25,14 @@ with `uname -m` and download the `arm64` `.deb` instead.
 ## Permissions and ports
 
 **"Permission denied" or "address in use" when starting a server.** Ports below 1024 (syslog
-514, TFTP 69) need extra rights on macOS and Linux. Pick a port above 1024 (for example 5514 or
-6969) and point the device at it, or grant the right for that port only as the tool explains.
+514, TFTP 69, SSH 22, FTP 21) need extra rights on macOS and Linux. Pick a port above 1024 (for example
+5514, 6969, 2222 or 2121) and point the device at it, or grant the right for that port only as the tool explains.
 "Address in use" means another program already listens there; stop it or pick another port.
 
 **A tool says it needs privileges.** Net3PO never needs to run as administrator. The message
 names the one thing that tool needs on your OS. Other tools keep working.
 
-**The OS firewall asks to allow Net3PO.** Allow it only if you want the listeners (Syslog, TFTP,
+**The OS firewall asks to allow Net3PO.** Allow it only if you want the listeners (Syslog, TFTP, SFTP, FTP,
 DHCP Monitor, Socket Tools listen mode) to receive traffic from other hosts.
 
 ## Results
