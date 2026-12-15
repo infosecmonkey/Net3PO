@@ -117,6 +117,8 @@ Host names are resolved through the system resolver for each probe. Nothing is s
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the targets, interval, timeout and up to 6,000 samples in all (newest per target; a `user:password@` in an HTTP target is dropped) are saved and come back at the next launch.
+
 - **Export samples (CSV)** saves every kept sample, oldest first, with columns `timestamp_utc, target, probe, result, status, ms, detail`. Timestamps are ISO 8601 UTC. The file is limited to 50 MB.
 - **Export** offers HTML, PDF, Markdown and Plain text, **Redacted...**, and **Add to project**. See [Export and redaction](../export-and-redaction.md) and [Projects and notes](../projects-and-notes.md). The report has a **Summary** table (Target, Probe, Samples, Success, Min / avg / max, Outages), a paragraph stating the interval and what each probe measures (including that a failed ICMP probe does not establish that a service is down), and one **Outages** table per target that had any. Individual samples are not in the report; use the CSV for those.
 

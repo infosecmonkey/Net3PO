@@ -1,4 +1,5 @@
 mod projects;
+mod quit;
 mod report;
 mod store;
 mod tools;
@@ -37,9 +38,14 @@ use tools::fortinet_builder::commands::{
     fortinet_bpf_add, fortinet_bpf_preset, fortinet_build, fortinet_offload_snippet,
     fortinet_save_text,
 };
+use tools::ftp_server::commands::{FtpRegistry, ftp_local_addresses, ftp_start, ftp_stop};
 use tools::grep_builder::commands::{grep_build, grep_preview};
 use tools::hashes::commands::{HashRegistry, hash_compare, hash_file, hash_stop, hash_text};
 use tools::http_client::commands::http_send;
+use tools::http_server::commands::{
+    HttpRegistry, http_server_cert, http_server_check_cert, http_server_host_info,
+    http_server_regenerate_cert, http_server_save_log, http_server_start, http_server_stop,
+};
 use tools::ioc::commands::{ioc_extract, ioc_transform};
 use tools::iperf::commands::{IperfRegistry, iperf_client, iperf_detect, iperf_server, iperf_stop};
 use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_scan};
@@ -118,8 +124,16 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 tools::mac_vendor::set_data_dir(dir);
             }
+            #[cfg(target_os = "macos")]
+            quit::install_menu(app.handle())?;
             Ok(())
         })
+        .on_menu_event(|app, event| {
+            if event.id() == quit::QUIT_MENU_ID {
+                quit::request_quit(app);
+            }
+        })
+        .manage(quit::QuitGuard::default())
         .manage(ScanRegistry::default())
         .manage(PingSweepRegistry::default())
         .manage(BenchRegistry::default())
@@ -134,6 +148,8 @@ pub fn run() {
         .manage(SyslogRegistry::default())
         .manage(TftpRegistry::default())
         .manage(SftpdRegistry::default())
+        .manage(FtpRegistry::default())
+        .manage(HttpRegistry::default())
         .manage(SnmpRegistry::default())
         .manage(MibState::default())
         .manage(SweepRegistry::default())
@@ -262,6 +278,16 @@ pub fn run() {
             sftpd_regenerate_key,
             sftpd_local_addrs,
             sftpd_save_log,
+            ftp_start,
+            ftp_stop,
+            ftp_local_addresses,
+            http_server_host_info,
+            http_server_cert,
+            http_server_regenerate_cert,
+            http_server_check_cert,
+            http_server_start,
+            http_server_stop,
+            http_server_save_log,
             snmp_walk,
             snmp_walk_cancel,
             snmp_load_mib,
@@ -344,6 +370,8 @@ pub fn run() {
             trace_stop,
             store_load,
             store_save,
+            quit::quit_guard_set,
+            quit::app_quit,
             fortinet_build,
             fortinet_bpf_add,
             fortinet_bpf_preset,
@@ -353,6 +381,7 @@ pub fn run() {
             cisco_ftd_build,
             panos_build
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| quit::on_run_event(app, &event));
 }

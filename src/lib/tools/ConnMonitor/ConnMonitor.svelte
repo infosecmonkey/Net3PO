@@ -7,6 +7,8 @@
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
   import { buildMonitorReport } from "./report";
+  import { onDestroy } from "svelte";
+  import { registerResults, unlessBlank } from "$lib/results.svelte";
   import {
     clock,
     duration,
@@ -168,6 +170,87 @@
   }
 
   const fmt = (n: number | null) => (n === null ? "-" : `${n.toFixed(1)} ms`);
+
+  // Kept between sessions when the setting is on: targets, options and up to
+  // SAVED_SAMPLES samples in all (newest per target). A user:password in an
+  // HTTP target is not saved.
+  const SAVED_SAMPLES = 6000;
+  const noCreds = (t: TargetDef): TargetDef => ({ ...t, address: t.address.replace(/^(\w+:\/\/)[^/@\s]*@/, "$1") });
+  const KINDS: Kind[] = ["tcp", "http", "icmp"];
+  function validTargets(v: unknown): TargetDef[] {
+    if (!Array.isArray(v)) return [];
+    return (v as TargetDef[])
+      .filter((t) => t && typeof t.id === "number" && KINDS.includes(t.kind) && typeof t.address === "string")
+      .slice(0, MAX_TARGETS)
+      .map((t) => ({ id: t.id, kind: t.kind, address: t.address, port: typeof t.port === "number" ? t.port : null }));
+  }
+  function clearMonitor() {
+    nextTarget = 1;
+    targets = [{ id: nextTarget++, kind: "tcp", address: "", port: null }];
+    intervalS = 5;
+    timeoutMs = 2000;
+    startedTargets = [];
+    clear();
+    icmpMethod = "";
+    error = "";
+    message = "";
+    logOn = false;
+    logPath = "";
+    logMode = "failures";
+    logError = "";
+    loggingTo = "";
+  }
+  onDestroy(
+    registerResults({
+      id: "conn-monitor",
+      label: "Connectivity Monitor",
+      busy: () => running,
+      clear: clearMonitor,
+      snapshot: () => {
+        const per = Math.floor(SAVED_SAMPLES / Math.max(1, history.size));
+        return unlessBlank(
+          {
+            targets: $state.snapshot(targets).map(noCreds),
+            intervalS,
+            timeoutMs,
+            startedTargets: $state.snapshot(startedTargets).map(noCreds),
+            history: [...history].map(([id, list]) => [id, $state.snapshot(list.slice(-per))]),
+            dropped,
+            overruns,
+            icmpMethod,
+          },
+          {
+            targets: [{ id: 1, kind: "tcp", address: "", port: null }],
+            intervalS: 5,
+            timeoutMs: 2000,
+            startedTargets: [],
+            history: [],
+            dropped: 0,
+            overruns: 0,
+            icmpMethod: "",
+          },
+        );
+      },
+      restore: (d: Record<string, unknown>) => {
+        const ts = validTargets(d.targets);
+        if (ts.length) targets = ts;
+        startedTargets = validTargets(d.startedTargets);
+        nextTarget = Math.max(0, ...targets.map((t) => t.id), ...startedTargets.map((t) => t.id)) + 1;
+        if (typeof d.intervalS === "number") intervalS = d.intervalS;
+        if (typeof d.timeoutMs === "number") timeoutMs = d.timeoutMs;
+        if (typeof d.dropped === "number") dropped = d.dropped;
+        if (typeof d.overruns === "number") overruns = d.overruns;
+        if (typeof d.icmpMethod === "string") icmpMethod = d.icmpMethod;
+        if (Array.isArray(d.history)) {
+          const m = new Map<number, Sample[]>();
+          for (const e of d.history as [number, Sample[]][]) {
+            if (Array.isArray(e) && typeof e[0] === "number" && Array.isArray(e[1])) m.set(e[0], e[1].slice(-MAX_SAMPLES));
+          }
+          history = m;
+        }
+      },
+    }),
+  );
 </script>
 
 <div class="panel">

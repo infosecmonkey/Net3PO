@@ -52,8 +52,9 @@ Packet-diag options need a source or destination, so the dataplane never logs ev
 | File name prefix | Prepended to the stage files, for example `case1-` gives `case1-rx.pcap`. | |
 | Stages | receive (`rx.pcap`), firewall (`fw.pcap`), transmit (`tx.pcap`), drop (`drop.pcap`). | rx, tx, drop |
 | View the first stage on box | `view-pcap filter-pcap <file>`. | On |
-| TFTP export to, SCP export to | One export line per stage file. SCP takes `user@host:/path` and prompts for the password. | |
-| tcpdump on the management interface | `tcpdump [filter "host <ip>"]`; Ctrl+C stops it; `view-pcap mgmt-pcap mgmt.pcap` is in the stop block. Management plane only. | Off |
+| TFTP export to, SCP export to | One export line per stage file, run in operational mode after the capture stops: `tftp export filter-pcap from <file> to <server>` and `scp export filter-pcap from <file> to <user>@<host>:<path>`. SCP prompts for the remote password. | |
+| SCP remote port | Shown once SCP export is set. Adds `remote-port <port>` to each `scp export` line, for an SSH server not on 22. | Empty (22) |
+| tcpdump on the management interface | `tcpdump [filter "host <ip>"]`; Ctrl+C stops it; `view-pcap mgmt-pcap mgmt.pcap` is in the stop block, followed by `tftp export mgmt-pcap` or `scp export mgmt-pcap` lines when an export target is set. Management plane only. | Off |
 
 ### Ping / Traceroute
 

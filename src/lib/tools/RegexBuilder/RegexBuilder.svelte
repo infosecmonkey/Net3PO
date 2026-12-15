@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { openInGrep } from "$lib/nav.svelte";
   import type { RegexEngine, RegexFlags, RegexRecipe, RegexResult } from "$lib/tools/types";
   import { PALETTE, type PaletteToken } from "./palette";
+  import { buildRegexReport } from "./report";
   import { SAMPLES } from "./samples";
+  import { boundedText, registerResults, unlessBlank } from "$lib/results.svelte";
 
   let pattern = $state("");
   let text = $state("");
@@ -184,6 +187,18 @@
     }
   }
 
+  function exportReport() {
+    if (!result) return null;
+    return buildRegexReport({
+      pattern,
+      engine,
+      flags: $state.snapshot(flags),
+      text,
+      result: $state.snapshot(result),
+      replacement: replaceOn ? { with: replacement, output: replaced } : null,
+    });
+  }
+
   function groupHeader(i: number): string {
     const name = result?.groupNames[i] ?? null;
     return name ? `${i + 1} ${name}` : `${i + 1}`;
@@ -198,6 +213,46 @@
       highlightEl.scrollLeft = ta.scrollLeft;
     }
   }
+
+  // Kept between sessions when the setting is on: the pattern, options and
+  // sample text (up to 256 KB). Matches are recomputed.
+  const BLANK_FLAGS: RegexFlags = { caseInsensitive: false, multiline: false, dotAll: false, ignoreWhitespace: false };
+  onDestroy(
+    registerResults({
+      id: "regex-builder",
+      label: "Regex Builder",
+      clear: () => {
+        pattern = "";
+        text = "";
+        engine = "standard";
+        flags = { ...BLANK_FLAGS };
+        replaceOn = false;
+        replacement = "";
+        lastRecipe = null;
+      },
+      snapshot: () =>
+        unlessBlank(
+          { pattern, text: boundedText(text), engine, flags: $state.snapshot(flags), replaceOn, replacement },
+          { pattern: "", text: "", engine: "standard", flags: BLANK_FLAGS, replaceOn: false, replacement: "" },
+        ),
+      restore: (d: Record<string, unknown>) => {
+        if (typeof d.pattern === "string") pattern = d.pattern;
+        if (typeof d.text === "string") text = d.text;
+        if (d.engine === "standard" || d.engine === "pcre") engine = d.engine;
+        if (d.flags && typeof d.flags === "object") {
+          const f = d.flags as Record<string, unknown>;
+          flags = {
+            caseInsensitive: f.caseInsensitive === true,
+            multiline: f.multiline === true,
+            dotAll: f.dotAll === true,
+            ignoreWhitespace: f.ignoreWhitespace === true,
+          };
+        }
+        if (typeof d.replaceOn === "boolean") replaceOn = d.replaceOn;
+        if (typeof d.replacement === "string") replacement = d.replacement;
+      },
+    }),
+  );
 </script>
 
 <div class="panel">
@@ -310,10 +365,13 @@
     <div class="error mono">{error}</div>
   {:else if result}
     <div class="status">
-      {result.total === 0 ? "No matches" : `${result.total.toLocaleString()} match${result.total === 1 ? "" : "es"}`}
-      {#if result.truncated}
-        <span class="muted">(showing first {result.matches.length.toLocaleString()})</span>
-      {/if}
+      <span>
+        {result.total === 0 ? "No matches" : `${result.total.toLocaleString()} match${result.total === 1 ? "" : "es"}`}
+        {#if result.truncated}
+          <span class="muted">(showing first {result.matches.length.toLocaleString()})</span>
+        {/if}
+      </span>
+      <ExportMenu build={exportReport} name="regex" />
     </div>
   {/if}
 
@@ -503,6 +561,10 @@
   }
 
   .status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
     font-size: 0.85rem;
     margin-bottom: 0.9rem;
   }

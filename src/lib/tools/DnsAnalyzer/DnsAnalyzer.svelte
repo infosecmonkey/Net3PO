@@ -4,7 +4,8 @@
   import type { DnsAnalysis, Severity } from "$lib/tools/types";
   import { buildDnsReport } from "./report";
   import { takePendingDns } from "$lib/nav.svelte";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { registerResults, unlessBlank } from "$lib/results.svelte";
 
   let domain = $state("");
   let server = $state("");
@@ -57,6 +58,33 @@
     warn: "WARN",
     fail: "FAIL",
   };
+
+  // Kept between sessions when the setting is on.
+  onDestroy(
+    registerResults({
+      id: "dns-analyzer",
+      label: "DNS Analyzer",
+      busy: () => loading,
+      clear: () => {
+        domain = "";
+        server = "";
+        selectorsStr = "";
+        report = null;
+        error = "";
+      },
+      snapshot: () =>
+        unlessBlank(
+          { domain, server, selectorsStr, report: $state.snapshot(report) },
+          { domain: "", server: "", selectorsStr: "", report: null },
+        ),
+      restore: (d: Record<string, unknown>) => {
+        if (typeof d.domain === "string") domain = d.domain;
+        if (typeof d.server === "string") server = d.server;
+        if (typeof d.selectorsStr === "string") selectorsStr = d.selectorsStr;
+        if (d.report && typeof d.report === "object") report = d.report as DnsAnalysis;
+      },
+    }),
+  );
 </script>
 
 <div class="panel">

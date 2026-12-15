@@ -74,6 +74,8 @@ The last 30 queries of the session are held in memory for the export. They are n
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the name, server, record type, last answer and the last 30 queries are saved and come back at the next launch.
+
 The **Export** menu offers HTML, PDF, Markdown and Plain text, a **Redacted...** option, and **Add to project** (see [Export and redaction](../export-and-redaction.md) and [Projects and notes](../projects-and-notes.md)).
 
 The report title lists the queried names, and the subtitle lists the types run. Each query is one section, oldest first, with the question as the title, then the response code, server, protocol, query time and local time. The body shows the flags and one table with Section, Name, TTL, Type and Data for every Answer, Authority and Additional record, or "No records" with the response code. Only the last 30 queries are kept. Failed queries (timeouts, errors) are not included.

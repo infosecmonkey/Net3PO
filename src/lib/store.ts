@@ -22,7 +22,8 @@ export type Collection =
   | "vnc_hosts"
   | "dns_resolvers"
   | "ldaps_settings"
-  | "serial_settings";
+  | "serial_settings"
+  | "tool_results";
 
 export interface Loaded<T> {
   items: T[];

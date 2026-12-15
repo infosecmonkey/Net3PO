@@ -36,6 +36,7 @@
 | Subnet (CIDR) or broadcast address | Broadcast mode: a CIDR (the broadcast address is computed, for example `192.0.2.0/24` gives `192.0.2.255`) or the broadcast address itself. | /16 to /30, or an IPv4 address. |
 | Listen (ms) | Broadcast mode: how long to collect replies. | 3000. 500 to 10000. |
 | Sweep / Send / Cancel | Start, or stop at any time. Results so far are kept. | |
+| Clear all | Puts every field back to its default and removes the results and summary. Disabled while a sweep runs. | |
 
 ## Reading the results
 
@@ -82,7 +83,7 @@ Only ARP shows hosts that block every probe, and only on your own segment. Hosts
 
 ## Online activity and privacy
 
-When you click **Sweep**, each address gets an ICMP echo request (64 bytes) and a TCP connection attempt to each listed port, repeated up to the retry count until one answers. Then the tool reads the local ARP / neighbor table with the OS's own command (`arp -an` on macOS, `ip neigh` on Linux, `Get-NetNeighbor` on Windows) and sends PTR queries for up hosts to your system resolver. In broadcast mode, one ICMP echo goes to the broadcast address. Nothing is sent before you click, and nothing is saved unless you export.
+When you click **Sweep**, each address gets an ICMP echo request (64 bytes) and a TCP connection attempt to each listed port, repeated up to the retry count until one answers. Then the tool reads the local ARP / neighbor table with the OS's own command (`arp -an` on macOS, `ip neigh` on Linux, `Get-NetNeighbor` on Windows) and sends PTR queries for up hosts to your system resolver. In broadcast mode, one ICMP echo goes to the broadcast address. Nothing is sent before you click, and nothing is saved unless you export, or turn on **Keep results between sessions** in [Settings](settings.md#results): then the form, the summary and up to 4,096 rows are saved and come back at the next launch.
 
 ## Export and projects
 

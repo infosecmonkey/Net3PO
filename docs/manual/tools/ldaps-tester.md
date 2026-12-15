@@ -73,6 +73,8 @@ Each numbered step starts with a bold heading. **OK** lines are green, **WARN** 
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the last log (newest 500 lines) and its result are saved and come back at the next launch.
+
 **Export** offers HTML, PDF, Markdown, Plain text, **Redacted...** and **Add to project**. The report holds the target, mode, bind identity, start time and result, and the full log. **Copy log** copies the same log as plain text. See [Export and redaction](../export-and-redaction.md).
 
 ## Platform notes

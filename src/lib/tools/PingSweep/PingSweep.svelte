@@ -7,7 +7,7 @@
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
   import { buildPingSweepReport } from "./report";
-  import { compareIp, sweep, type HostResult, type SweepEvent, type SweepInfo } from "./state.svelte";
+  import { clearAll, compareIp, sweep, type HostResult, type SweepEvent, type SweepInfo } from "./state.svelte";
 
   /** Rows drawn in the table; the export always has them all. */
   const MAX_ROWS = 2000;
@@ -238,6 +238,7 @@
       {:else}
         <button class="run" onclick={start}>Sweep</button>
       {/if}
+      <button class="second" onclick={clearAll} disabled={sweep.running} title="Clear the form and the results">Clear all</button>
     </div>
     <p class="hint">
       A host is up if it answers ICMP echo, accepts a TCP connection, or refuses one (a RST proves it is
@@ -256,6 +257,7 @@
       {:else}
         <button class="run" onclick={start}>Send</button>
       {/if}
+      <button class="second" onclick={clearAll} disabled={sweep.running} title="Clear the form and the results">Clear all</button>
     </div>
     <p class="hint">
       Sends one ICMP echo to the subnet broadcast address and lists every host that replies. Many hosts
