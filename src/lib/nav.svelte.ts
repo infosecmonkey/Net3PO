@@ -42,3 +42,19 @@ export function takePendingGrep(): { pattern: string; mode: GrepMode } | null {
   pendingGrep = null;
   return p;
 }
+
+/** A capture path waiting for the Call Analyzer to open. */
+let pendingCapture: string | null = null;
+
+/** Open the Call Analyzer on a capture file (from the PCAP Inspector). */
+export function openInCallAnalyzer(path: string) {
+  pendingCapture = path;
+  openTool("call-analyzer");
+}
+
+/** Take the pending capture path, if any, clearing it. */
+export function takePendingCapture(): string | null {
+  const p = pendingCapture;
+  pendingCapture = null;
+  return p;
+}

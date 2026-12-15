@@ -293,6 +293,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./HttpServer/HttpServer.svelte"),
   },
   {
+    id: "call-analyzer",
+    icon: "phone-call",
+    name: "Call Analyzer",
+    category: "Voice",
+    enabled: true,
+    load: () => import("./CallAnalyzer/CallAnalyzer.svelte"),
+  },
+  {
     id: "sip-tester",
     icon: "phone",
     name: "SIP Tester",
@@ -533,7 +541,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
-  { category: "Voice", tools: ["sip-tester"] },
+  { category: "Voice", tools: ["call-analyzer", "sip-tester"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },

@@ -39,7 +39,7 @@
 
 ## Reading the results
 
-**Summary cards.** Packets, bytes on the wire, duration, TCP SYN count, TCP resets, encrypted payloads, truncated packets and malformed or undecoded packets. The last two turn amber when non-zero. Below them: file name, format, link types (for example "Ethernet (1)") and the start time in UTC. Warnings follow, such as a file that ends mid-packet, damaged data, an unknown link type, or that only the first packets are listed.
+**Summary cards.** Packets, bytes on the wire, duration, TCP SYN count, TCP resets, encrypted payloads, truncated packets and malformed or undecoded packets. The last two turn amber when non-zero. Below them: file name, format, link types (for example "Ethernet (1)") and the start time in UTC. When the capture contains SIP, an **Open in Call Analyzer** link opens the same file in the [Call Analyzer](call-analyzer.md) for calls, ladder, SDP and RTP quality. Warnings follow, such as a file that ends mid-packet, damaged data, an unknown link type, or that only the first packets are listed.
 
 **Packets tab.** A match count with the current range, then a table: number, time (UTC), source, destination (with ports, IPv6 as `[addr]:port`), protocol, length and info. An **enc** tag marks encrypted payloads; a **cut** tag marks packets captured shorter than their original length (hover for the byte counts). Malformed packets are highlighted. Clicking a row opens the detail view: the link type, any decode problem, fields grouped by layer (Ethernet, VLAN, IPv4/IPv6, TCP/UDP/ICMP and so on) and a hex dump.
 
@@ -63,8 +63,10 @@ Example: a capture of a failing web request shows Top talkers `192.0.2.10` and `
 | Replace IP addresses | IPv4 and IPv6 source and destination addresses, ARP addresses, addresses quoted inside ICMP errors, and neighbor discovery targets. Uses the Obfuscator's fake addresses: private stays private, public stays public, hosts in the same /8, /16 or /24 stay together. Loopback and multicast addresses are kept; documentation addresses change only their host part. IP, TCP, UDP and ICMPv6 checksums are corrected. | On |
 | Replace MAC addresses | Ethernet and Linux cooked capture addresses, ARP, and neighbor discovery link-layer options. The vendor prefix (OUI) is kept; broadcast and multicast MACs are kept. | On |
 | Match the Obfuscator session | Uses the Obfuscator's session key, so addresses get the same fakes as text you obfuscate there. If no session exists yet, this starts one. | Off |
+| Keep SIP, scrub it | Keeps SIP messages (port 5060, or any UDP/TCP payload that starts with a SIP request or status line) even when payloads are removed, and rewrites them. See [Keeping SIP for carrier escalation](#keeping-sip-for-carrier-escalation). | Off |
+| Keep RTP audio | Only with Keep SIP. Keeps the audio of RTP streams set up in an SDP found in the capture. Audio may contain sensitive speech, card numbers or PINs. | Off |
 
-Click **Save clean copy...** and choose a file name. The result lists packets written, payloads removed, addresses and MACs replaced, and any packets left out. **Replaced addresses** lists original and fake values; it is shown in the app only and is not written anywhere.
+Click **Save clean copy...** and choose a file name. The result lists packets written, payloads removed, addresses and MACs replaced, and any packets left out. **Replaced values** lists original and fake addresses, MACs, numbers and SIP names; it is shown in the app only and is not written anywhere.
 
 So that nothing passes through unexamined:
 
@@ -76,6 +78,30 @@ Limits:
 - Without **Remove payloads**, names and addresses inside application data (DNS, DHCP, HTTP, TLS server names) are not changed.
 - Only the outer headers of tunnels (GRE, IPsec, VXLAN) are changed; with **Remove payloads** the inner packets are removed.
 - Checksums that were already wrong in the original (common with checksum offload on the capturing host) stay wrong.
+
+### Keeping SIP for carrier escalation
+
+With **Keep SIP, scrub it**, each SIP message is kept but rewritten:
+
+- **Addresses.** Every IPv4 and IPv6 address in the start line, headers (Via, Contact, Route, Record-Route, From, To, Call-ID and others) and SDP body (`c=`, `o=`, `a=rtcp`) gets the same fake as in the packet headers, so the call flow still lines up. Needs **Replace IP addresses**.
+- **Numbers and users.** User parts in Request-URI, From, To, Contact, P-Asserted-Identity, P-Preferred-Identity, Remote-Party-ID, Diversion, History-Info, Refer-To and other URIs, plus display names. Phone numbers get keyed fake digits with the same length, separators and leading `+` (`+15555550100` becomes something like `+32143356058`); the same number gets the same fake everywhere in the file. Names become `user1`, `user2`. `anonymous`, `unknown`, `restricted` and similar are kept.
+- **Hosts.** Domain names in SIP URIs, Via, Call-ID, digest realm and SDP become `host1.example`, `host2.example`.
+- **Credentials.** In Authorization, Proxy-Authorization, WWW-Authenticate, Proxy-Authenticate and Authentication-Info the `response`, `nonce`, `cnonce`, `nextnonce` and `rspauth` values are blanked (parameter names stay) and the user name is replaced, so the digest cannot be cracked offline. Basic and bearer credentials are dropped. SDES keys (`a=crypto` inline keys), `a=ice-pwd` and `k=` lines are blanked too.
+- **Bodies.** SDP is kept and scrubbed. Other bodies (ISUP, XML, multipart) are removed and Content-Length set to 0.
+- **Lengths.** Over UDP the message may change length: Content-Length, the UDP and IP lengths and the checksums are recomputed. Over TCP a length change would break the sequence numbers of every later segment, so the rewrite is fitted to the original length by adding or removing the optional spaces after header colons (`Via:SIP/2.0/TCP` and `Via:    SIP/2.0/TCP` are both valid). If that is not enough, or a segment does not hold whole SIP messages, its payload is removed and counted.
+- **Anything that cannot be parsed** as whole SIP (fragments, cut-off packets, binary data on port 5060) has its payload removed, even with **Remove payloads** off.
+
+RTP keeps its header (sequence number, timestamp, SSRC, marker) so loss, jitter and one-way audio checks still work; the audio after it is zeroed and the packet keeps its length. Streams are found from the SDP in the capture, plus RTP-shaped packets between even ports above 1023. With **Keep RTP audio**, streams set up in SDP keep their audio; RTP-shaped packets that no SDP announced are still zeroed. RTCP is handled like any other UDP payload.
+
+Recipe for a carrier or TAC ticket:
+
+1. Open the capture and click **Clean copy...**.
+2. Leave **Remove payloads**, **Replace IP addresses** and **Replace MAC addresses** on. Turn on **Keep SIP, scrub it**. Leave **Keep RTP audio** off unless the ticket is about audio quality and the carrier needs to hear it.
+3. Save, then check the SIP line in the result: messages kept, numbers replaced, credentials blanked, and any payloads removed.
+4. Open **Replaced values** and note the fake numbers and addresses for the calls in question, so you can quote them in the ticket (for example "the INVITE from `+32143356058` at 14:02:11 UTC gets a 403").
+5. Open the copy in Wireshark (Telephony > VoIP Calls) to confirm the call flow still reads before sending it.
+
+Limits: numbers in headers that carry no URI (custom `X-` headers, Subject) are not changed; SIP over TLS (5061) is encrypted and handled like any other payload; compressed bodies are removed.
 
 ## Extract files and calls
 

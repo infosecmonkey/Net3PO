@@ -179,7 +179,19 @@ export interface SanitizeOptions {
   addresses: boolean;
   macs: boolean;
   key: string;
+  sip: boolean;
+  rtpAudio: boolean;
 }
+
+export type MapKind = "ip" | "mac" | "phone" | "sip-user" | "sip-host";
+
+export const MAP_KIND: Record<MapKind, string> = {
+  ip: "IP",
+  mac: "MAC",
+  phone: "Number",
+  "sip-user": "SIP user",
+  "sip-host": "SIP host",
+};
 
 export interface SanitizeReport {
   packets: number;
@@ -190,7 +202,16 @@ export interface SanitizeReport {
   otherCut: number;
   addresses: number;
   macs: number;
-  mapping: { kind: "ip" | "mac"; original: string; fake: string }[];
+  sipMessages: number;
+  sipUnparsed: number;
+  sipTcpLength: number;
+  sipBodiesRemoved: number;
+  numbers: number;
+  sipNames: number;
+  authBlanked: number;
+  rtpZeroed: number;
+  rtpKept: number;
+  mapping: { kind: MapKind; original: string; fake: string }[];
   key: string;
   format: string;
   warnings: string[];
