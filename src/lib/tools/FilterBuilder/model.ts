@@ -41,6 +41,8 @@ export interface Filters {
   fortigate: Output;
   explanation: string;
   errors: string[];
+  /** No condition filled in yet. */
+  pending: boolean;
 }
 
 let next = 1;

@@ -105,9 +105,9 @@ None. Nothing is sent anywhere, and patterns and sample text are not saved. See 
 
 ## Export and projects
 
-With **Keep results between sessions** on in [Settings](settings.md#results), the patterns, options, paths and sample text (up to 256 KB) are saved and come back at the next launch.
+**Export** sits next to **Copy** and is enabled once a pattern is entered. Formats: HTML, PDF, Markdown, Plain text and **Redacted...** (see [Export and redaction](../export-and-redaction.md)), plus **Add to project**. The report has the command, mode, target, number of pipeline stages, files or paths, and any warnings; the patterns with their role (Match or Exclude) and how they combine; each enabled option with what it does; and, when there is sample text, how many sample lines the preview kept. The sample itself is not included. See [Projects and notes](../projects-and-notes.md).
 
-This tool has no Export menu and no "Add to project". Copy the command with **Copy**. You can keep notes about the work in the project notes panel docked beside every tool; see [Projects and notes](../projects-and-notes.md).
+With **Keep results between sessions** on in [Settings](settings.md#results), the patterns, options, paths and sample text (up to 256 KB) are saved and come back at the next launch.
 
 ## Platform notes
 

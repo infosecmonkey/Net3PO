@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { openInGrep } from "$lib/nav.svelte";
   import type { RegexEngine, RegexFlags, RegexRecipe, RegexResult } from "$lib/tools/types";
   import { PALETTE, type PaletteToken } from "./palette";
+  import { buildRegexReport } from "./report";
   import { SAMPLES } from "./samples";
   import { boundedText, registerResults, unlessBlank } from "$lib/results.svelte";
 
@@ -185,6 +187,18 @@
     }
   }
 
+  function exportReport() {
+    if (!result) return null;
+    return buildRegexReport({
+      pattern,
+      engine,
+      flags: $state.snapshot(flags),
+      text,
+      result: $state.snapshot(result),
+      replacement: replaceOn ? { with: replacement, output: replaced } : null,
+    });
+  }
+
   function groupHeader(i: number): string {
     const name = result?.groupNames[i] ?? null;
     return name ? `${i + 1} ${name}` : `${i + 1}`;
@@ -351,10 +365,13 @@
     <div class="error mono">{error}</div>
   {:else if result}
     <div class="status">
-      {result.total === 0 ? "No matches" : `${result.total.toLocaleString()} match${result.total === 1 ? "" : "es"}`}
-      {#if result.truncated}
-        <span class="muted">(showing first {result.matches.length.toLocaleString()})</span>
-      {/if}
+      <span>
+        {result.total === 0 ? "No matches" : `${result.total.toLocaleString()} match${result.total === 1 ? "" : "es"}`}
+        {#if result.truncated}
+          <span class="muted">(showing first {result.matches.length.toLocaleString()})</span>
+        {/if}
+      </span>
+      <ExportMenu build={exportReport} name="regex" />
     </div>
   {/if}
 
@@ -544,6 +561,10 @@
   }
 
   .status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
     font-size: 0.85rem;
     margin-bottom: 0.9rem;
   }
