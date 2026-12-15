@@ -90,6 +90,8 @@ Clicking **Analyze** sends DNS queries for the domain, its `_dmarc` and `_domain
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the domain, resolver, DKIM selectors and the last report are saved and come back at the next launch.
+
 The **Export** menu offers HTML, PDF, Markdown and Plain text, a **Redacted...** option, and **Add to project**. See [Export and redaction](../export-and-redaction.md) and [Projects and notes](../projects-and-notes.md).
 
 The report is titled "DNS audit: <domain>". It starts with a Summary (domain, resolver, counts of fail, warn, pass and info sections, and one line per section), then one section per check with all findings and the raw records.

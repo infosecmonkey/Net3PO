@@ -94,6 +94,8 @@ Nothing leaves this computer. Parsing runs locally in the app. The editor text i
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the text (up to 512 KB), file name and options are saved and come back at the next launch.
+
 **Export** builds a report with the source name, format, result, summary facts, every listed issue with its position, and the outline. It does not include the file content. Available as HTML, PDF, Markdown or text, or added to a project.
 
 ## Platform notes

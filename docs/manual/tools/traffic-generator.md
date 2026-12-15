@@ -64,6 +64,8 @@ Only send traffic to equipment you own or are authorized to test.
 | Timeout (s) | Connect, send and reply wait. | 5. 1 to 30. |
 | Wait for the server where the capture had a reply | Before sending the next client chunk, read the server's answer (up to the size captured, or until the timeout). Off: send the client side without waiting. | On |
 
+**Clear all** (on both tabs) puts both forms back to their defaults and removes the log, the totals, the loaded capture's flow list and the replay results. It is disabled while a run or replay is active; stop it first.
+
 ## Reading the results
 
 **Generate.** A table counts OK and Failed per type, and the log lists the newest 300 events: time, type, target, result and time taken.
@@ -86,7 +88,7 @@ Only send traffic to equipment you own or are authorized to test.
 
 ## Online activity and privacy
 
-**Start** sends only the selected traffic types to the target, the DNS server and the URLs you configured (or the built-in lists), until the duration ends or you click **Stop**. EICAR contacts secure.eicar.org. **Replay** sends only the selected flows' client payloads to their captured servers or the IP you entered. Nothing is sent without a click, and nothing is stored: settings, logs and the loaded capture stay in memory until you quit or open another capture.
+**Start** sends only the selected traffic types to the target, the DNS server and the URLs you configured (or the built-in lists), until the duration ends or you click **Stop**. EICAR contacts secure.eicar.org. **Replay** sends only the selected flows' client payloads to their captured servers or the IP you entered. Nothing is sent without a click, and nothing is stored: settings, logs and the loaded capture stay in memory until you quit, open another capture or click **Clear all**. With **Keep results between sessions** on in [Settings](settings.md#results), both forms, the totals and the newest 1,000 log events are saved and come back at the next launch; a loaded capture is not, so open it again to replay.
 
 ## Export and projects
 

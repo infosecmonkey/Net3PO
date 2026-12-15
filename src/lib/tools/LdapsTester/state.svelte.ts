@@ -2,6 +2,7 @@
 // switching tools. The form (without passwords) is saved locally.
 
 import { loadCollection, saveCollection } from "$lib/store";
+import { newest, registerResults, restoreFields } from "$lib/results.svelte";
 
 export type Level = "step" | "ok" | "warn" | "info" | "detail" | "fail";
 export type CertFormat = "" | "pem" | "der" | "pkcs12";
@@ -106,3 +107,27 @@ export function clearAll() {
   ldaps.startedAt = "";
   saveForm();
 }
+
+// With "Keep results between sessions" on, the last log (newest 500 lines)
+// and its result are saved too. The form has its own collection; passwords
+// are never saved.
+const MAX_SAVED_LOG = 500;
+
+registerResults({
+  id: "ldaps-tester",
+  label: "LDAPS Tester",
+  busy: () => ldaps.running,
+  clear: clearAll,
+  snapshot: () => {
+    if (!ldaps.log.length && !ldaps.result) return null;
+    return {
+      log: $state.snapshot(newest(ldaps.log, MAX_SAVED_LOG)),
+      result: $state.snapshot(ldaps.result),
+      startedAt: ldaps.startedAt,
+    };
+  },
+  restore: (d: Record<string, unknown>) => {
+    restoreFields(ldaps, d, ["log", "startedAt"]);
+    if (d.result && typeof d.result === "object") ldaps.result = d.result as typeof ldaps.result;
+  },
+});

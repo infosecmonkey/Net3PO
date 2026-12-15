@@ -1,4 +1,5 @@
 mod projects;
+mod quit;
 mod report;
 mod store;
 mod tools;
@@ -115,8 +116,16 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 tools::mac_vendor::set_data_dir(dir);
             }
+            #[cfg(target_os = "macos")]
+            quit::install_menu(app.handle())?;
             Ok(())
         })
+        .on_menu_event(|app, event| {
+            if event.id() == quit::QUIT_MENU_ID {
+                quit::request_quit(app);
+            }
+        })
+        .manage(quit::QuitGuard::default())
         .manage(ScanRegistry::default())
         .manage(PingSweepRegistry::default())
         .manage(BenchRegistry::default())
@@ -338,6 +347,8 @@ pub fn run() {
             trace_stop,
             store_load,
             store_save,
+            quit::quit_guard_set,
+            quit::app_quit,
             fortinet_build,
             fortinet_bpf_add,
             fortinet_bpf_preset,
@@ -347,6 +358,7 @@ pub fn run() {
             cisco_ftd_build,
             panos_build
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| quit::on_run_event(app, &event));
 }

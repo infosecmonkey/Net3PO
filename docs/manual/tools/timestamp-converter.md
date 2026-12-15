@@ -1,6 +1,6 @@
 # Timestamp Converter
 
-> Paste a timestamp from a log, AD attribute or packet and see it in UTC, a chosen time zone and every other common format.
+> Paste a timestamp from a log, AD attribute or packet and see it in UTC, a chosen time zone, this computer's zone and every other common format.
 
 **Sidebar group:** Utilities · **Works offline:** yes · **Needs admin rights:** no
 
@@ -15,7 +15,7 @@
 
 1. Open **Timestamp Converter**.
 2. Paste a timestamp into the input box. Results update as you type.
-3. Pick a zone in **Show in** (start typing an IANA name such as `Europe/Madrid`), or click **This computer** or **UTC**.
+3. Pick a zone in **Show in** (zones are grouped by region; with the list open, type the start of a name such as `Europe/Madrid` to jump to it), or click **This computer** or **UTC**. The choice is remembered.
 4. Read the main card, headed "Read as ...". Check any notes under the heading.
 5. Click **Copy** next to the format you need.
 6. Click **Now** at any time to load the current time.
@@ -26,7 +26,7 @@
 |---|---|---|
 | Timestamp | The value to convert. Leading and trailing spaces are ignored. | Empty. Up to 200 characters. See accepted formats below. |
 | Now | Fills the box with the current Unix seconds and shows the current time in every format. | |
-| Show in | IANA time zone used for the **Selected zone** row, and for reading inputs that carry no zone. | This computer's zone. The list offers every zone the system knows, plus UTC. |
+| Show in | IANA time zone used for the **Selected zone** row, and for reading inputs that carry no zone. Remembered between sessions. | This computer's zone. The list offers every zone the system knows, grouped by region, with this computer's zone and UTC at the top. |
 | This computer (zone) | Resets **Show in** to the local zone. | |
 | UTC | Sets **Show in** to UTC. | |
 
@@ -47,7 +47,8 @@ Each likely reading is a card headed **Read as** followed by how the input was i
 | Row | Content |
 |---|---|
 | UTC (ISO 8601) | `2026-11-14T15:00:00Z`, with fractional seconds only if present |
-| Selected zone | Local time in the chosen zone with abbreviation and offset |
+| Selected zone (name) | Local time in the chosen zone with abbreviation and offset |
+| This computer (name) | The same in this computer's zone. Hidden when **Show in** is already this computer's zone. |
 | Unix seconds | Whole seconds since 1970-01-01 UTC |
 | Unix milliseconds | Milliseconds since 1970 |
 | Windows FILETIME / AD | 100 ns ticks since 1601, or "before 1601" |
@@ -102,7 +103,7 @@ None. Conversion and time zone data are local. Nothing is saved unless you expor
 
 ## Export and projects
 
-**Export** appears once there is a reading. Formats: HTML, PDF, Markdown, Plain text and **Redacted...** (see [Export and redaction](../export-and-redaction.md)), plus **Add to project**. The report lists the input, the zone, and every reading (likely and unlikely, the latter marked "outside 1990 to 2100") with all format rows and notes. See [Projects and notes](../projects-and-notes.md).
+**Export** appears once there is a reading. Formats: HTML, PDF, Markdown, Plain text and **Redacted...** (see [Export and redaction](../export-and-redaction.md)), plus **Add to project**. The report lists the input, the zones, and every reading (likely and unlikely, the latter marked "outside 1990 to 2100") with all format rows and notes. See [Projects and notes](../projects-and-notes.md).
 
 ## Platform notes
 
