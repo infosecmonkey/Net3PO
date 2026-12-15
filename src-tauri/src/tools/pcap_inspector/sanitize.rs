@@ -5,18 +5,27 @@
 //! are cut to their link header, and link types that cannot be parsed are
 //! dropped, so nothing passes through unexamined. Output is PCAPNG with
 //! nanosecond timestamps.
+//!
+//! With `sip`, SIP payloads are kept and scrubbed (see `sanitize_sip`) and
+//! RTP keeps its header with the audio zeroed unless `rtp_audio` is set.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use serde::{Deserialize, Serialize};
 
 use super::packets;
+use super::sanitize_sip::{self, Fakes, ScrubError, Scrubbed};
 use crate::report::fake::{self, FakeKey};
 
 /// Most address pairs returned for the preview.
 const MAX_MAPPING: usize = 2000;
+/// Most numbers, names and hosts remembered for consistent SIP fakes; past
+/// this, fakes are still keyed and consistent but not listed.
+const MAX_SIP_NAMES: usize = 50_000;
+/// Most media endpoints learned from SDP.
+const MAX_MEDIA: usize = 4096;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -27,6 +36,10 @@ pub struct Options {
     pub macs: bool,
     /// Hex session key (from the Obfuscator, to match its fakes); empty for new.
     pub key: String,
+    /// Keep SIP payloads, scrubbed, even when payloads are removed.
+    pub sip: bool,
+    /// With `sip`: keep RTP audio of streams announced in SDP.
+    pub rtp_audio: bool,
 }
 
 impl Default for Options {
@@ -36,6 +49,8 @@ impl Default for Options {
             addresses: true,
             macs: true,
             key: String::new(),
+            sip: false,
+            rtp_audio: false,
         }
     }
 }
@@ -62,6 +77,22 @@ pub struct Report {
     pub other_cut: u64,
     pub addresses: usize,
     pub macs: usize,
+    /// SIP messages kept and scrubbed.
+    pub sip_messages: u64,
+    /// SIP payloads stripped because they were not whole, parseable SIP.
+    pub sip_unparsed: u64,
+    /// TCP SIP payloads stripped because the rewrite could not keep their length.
+    pub sip_tcp_length: u64,
+    /// SIP bodies other than SDP removed.
+    pub sip_bodies_removed: u64,
+    /// Distinct phone numbers replaced.
+    pub numbers: usize,
+    /// Distinct SIP user, display and host names replaced.
+    pub sip_names: usize,
+    /// Auth headers, SDES keys, ICE passwords and SDP keys blanked.
+    pub auth_blanked: u64,
+    pub rtp_zeroed: u64,
+    pub rtp_kept: u64,
     pub mapping: Vec<MapEntry>,
     pub key: String,
     pub format: String,
@@ -92,6 +123,28 @@ fn csum_adjust(csum: u16, old: &[u8], new: &[u8]) -> u16 {
     }
     s += sum16(new);
     !fold(s)
+}
+
+fn sum_words(data: &[u8], invert: bool) -> u64 {
+    data.chunks(2)
+        .map(|c| {
+            let w = u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)]);
+            u64::from(if invert { !w } else { w })
+        })
+        .sum()
+}
+
+fn fold64(mut s: u64) -> u16 {
+    while s > 0xffff {
+        s = (s & 0xffff) + (s >> 16);
+    }
+    s as u16
+}
+
+/// RFC 1624 for any length: `old` bytes replaced by `new`, starting at an
+/// even offset of the checksummed data.
+fn csum_replace(csum: u16, old: &[u8], new: &[u8]) -> u16 {
+    !fold64(u64::from(!csum) + sum_words(old, true) + sum_words(new, false))
 }
 
 fn ipv4_header_checksum(b: &mut [u8], off: usize, ihl: usize) {
@@ -125,9 +178,61 @@ fn fix_l4(b: &mut [u8], at: usize, changes: &[(Vec<u8>, Vec<u8>)], zero_means_no
 struct Cleaner {
     opts: Options,
     key: FakeKey,
+    /// Key material for SIP number and name fakes.
+    secret: Vec<u8>,
     seen_ip: HashSet<Vec<u8>>,
     seen_mac: HashSet<[u8; 6]>,
+    numbers: HashMap<String, String>,
+    used_numbers: HashSet<String>,
+    users: HashMap<String, String>,
+    hosts: HashMap<String, String>,
+    /// Media endpoints from SDP (original addresses).
+    media: HashSet<(IpAddr, u16)>,
+    /// Bytes the current packet grew (or shrank) by.
+    delta: i64,
     report: Report,
+}
+
+/// Where a transport header sits, for the SIP and RTP rewrites.
+struct Net {
+    ip: usize,
+    v6: bool,
+    l4: usize,
+    ip_end: usize,
+    /// The whole datagram was captured and is not a fragment.
+    complete: bool,
+    /// Original (not rewritten) addresses.
+    src: IpAddr,
+    dst: IpAddr,
+}
+
+/// Recompute the UDP checksum over the whole datagram.
+fn udp_checksum(b: &mut [u8], n: &Net, end: usize) {
+    let l4 = n.l4;
+    b[l4 + 6] = 0;
+    b[l4 + 7] = 0;
+    let mut s = if n.v6 {
+        sum_words(&b[n.ip + 8..n.ip + 40], false)
+    } else {
+        sum_words(&b[n.ip + 12..n.ip + 20], false)
+    };
+    s += 17 + (end - l4) as u64;
+    s += sum_words(&b[l4..end], false);
+    let mut c = !fold64(s);
+    if c == 0 {
+        c = 0xffff;
+    }
+    b[l4 + 6..l4 + 8].copy_from_slice(&c.to_be_bytes());
+}
+
+fn ip_at(b: &[u8], at: usize, v6: bool) -> IpAddr {
+    if v6 {
+        let mut o = [0u8; 16];
+        o.copy_from_slice(&b[at..at + 16]);
+        IpAddr::V6(Ipv6Addr::from(o))
+    } else {
+        IpAddr::V4(Ipv4Addr::new(b[at], b[at + 1], b[at + 2], b[at + 3]))
+    }
 }
 
 fn u16_at(b: &[u8], at: usize) -> Option<u16> {
@@ -178,16 +283,37 @@ impl Cleaner {
         }
         let old: [u8; 4] = b[at..at + 4].try_into().ok()?;
         let ip = Ipv4Addr::from(old);
-        let fake = fake::fake_v4(&self.key, ip);
+        let fake = self.fake4(ip);
         if fake == ip {
             return None;
         }
         b[at..at + 4].copy_from_slice(&fake.octets());
-        if self.seen_ip.insert(old.to_vec()) {
+        Some((old.to_vec(), fake.octets().to_vec()))
+    }
+
+    /// The fake for an address, recorded the first time it is seen.
+    fn fake4(&mut self, ip: Ipv4Addr) -> Ipv4Addr {
+        if !self.opts.addresses {
+            return ip;
+        }
+        let fake = fake::fake_v4(&self.key, ip);
+        if fake != ip && self.seen_ip.insert(ip.octets().to_vec()) {
             self.report.addresses += 1;
             self.record("ip", ip.to_string(), fake.to_string());
         }
-        Some((old.to_vec(), fake.octets().to_vec()))
+        fake
+    }
+
+    fn fake6(&mut self, ip: Ipv6Addr) -> Ipv6Addr {
+        if !self.opts.addresses {
+            return ip;
+        }
+        let fake = fake::fake_v6(&self.key, ip);
+        if fake != ip && self.seen_ip.insert(ip.octets().to_vec()) {
+            self.report.addresses += 1;
+            self.record("ip", ip.to_string(), fake.to_string());
+        }
+        fake
     }
 
     fn v6(&mut self, b: &mut [u8], at: usize) -> Option<(Vec<u8>, Vec<u8>)> {
@@ -196,21 +322,18 @@ impl Cleaner {
         }
         let old: [u8; 16] = b[at..at + 16].try_into().ok()?;
         let ip = Ipv6Addr::from(old);
-        let fake = fake::fake_v6(&self.key, ip);
+        let fake = self.fake6(ip);
         if fake == ip {
             return None;
         }
         b[at..at + 16].copy_from_slice(&fake.octets());
-        if self.seen_ip.insert(old.to_vec()) {
-            self.report.addresses += 1;
-            self.record("ip", ip.to_string(), fake.to_string());
-        }
         Some((old.to_vec(), fake.octets().to_vec()))
     }
 
     /// Clean one packet. None drops it.
     fn packet(&mut self, link: i32, data: &[u8]) -> Option<Vec<u8>> {
         let mut b = data.to_vec();
+        self.delta = 0;
         let (ethertype, l3) = match link {
             1 => {
                 self.mac(&mut b, 0);
@@ -300,7 +423,7 @@ impl Cleaner {
 
     /// Returns how many bytes to keep. `inner`: an IP header quoted inside an
     /// ICMP error; rewritten, never cut.
-    fn ipv4(&mut self, b: &mut [u8], off: usize, inner: bool) -> usize {
+    fn ipv4(&mut self, b: &mut Vec<u8>, off: usize, inner: bool) -> usize {
         if off + 20 > b.len() {
             return off;
         }
@@ -309,7 +432,9 @@ impl Cleaner {
             return off;
         }
         let proto = b[off + 9];
-        let frag = u16_at(b, off + 6).unwrap_or(0) & 0x1fff;
+        let flags = u16_at(b, off + 6).unwrap_or(0);
+        let frag = flags & 0x1fff;
+        let (src, dst) = (ip_at(b, off + 12, false), ip_at(b, off + 16, false));
         let mut changes = Vec::new();
         changes.extend(self.v4(b, off + 12));
         changes.extend(self.v4(b, off + 16));
@@ -321,6 +446,16 @@ impl Cleaner {
         let ip_end = u16_at(b, off + 2)
             .map(|t| (off + usize::from(t)).clamp(l4, b.len()))
             .unwrap_or(b.len());
+        let total = u16_at(b, off + 2).map(usize::from).unwrap_or(0);
+        let net = Net {
+            ip: off,
+            v6: false,
+            l4,
+            ip_end,
+            complete: flags & 0x2000 == 0 && total >= ihl && off + total <= b.len(),
+            src,
+            dst,
+        };
         if frag != 0 {
             return if self.opts.strip_payload && !inner {
                 l4
@@ -333,13 +468,21 @@ impl Cleaner {
                 if !changes.is_empty() {
                     fix_l4(b, l4 + 16, &changes, false);
                 }
-                b.get(l4 + 12)
+                let he = b
+                    .get(l4 + 12)
                     .map(|d| l4 + usize::from(d >> 4) * 4)
-                    .unwrap_or(l4)
+                    .unwrap_or(l4);
+                if !inner && let Some(end) = self.tcp_app(b, &net, he) {
+                    return end;
+                }
+                he
             }
             17 => {
                 if !changes.is_empty() {
                     fix_l4(b, l4 + 6, &changes, true);
+                }
+                if !inner && let Some(end) = self.udp_app(b, &net) {
+                    return end;
                 }
                 l4 + 8
             }
@@ -371,10 +514,11 @@ impl Cleaner {
         b[l4 + 2..l4 + 4].copy_from_slice(&c.to_be_bytes());
     }
 
-    fn ipv6(&mut self, b: &mut [u8], off: usize, inner: bool) -> usize {
+    fn ipv6(&mut self, b: &mut Vec<u8>, off: usize, inner: bool) -> usize {
         if off + 40 > b.len() {
             return off;
         }
+        let (src, dst) = (ip_at(b, off + 8, true), ip_at(b, off + 24, true));
         let mut changes = Vec::new();
         changes.extend(self.v6(b, off + 8));
         changes.extend(self.v6(b, off + 24));
@@ -383,6 +527,7 @@ impl Cleaner {
         let mut nh = b[off + 6];
         let mut p = off + 40;
         let mut fragmented = false;
+        let mut more = false;
         for _ in 0..8 {
             match nh {
                 0 | 43 | 60 => match (b.get(p), b.get(p + 1)) {
@@ -396,6 +541,7 @@ impl Cleaner {
                     (Some(n), Some(fo)) => {
                         nh = *n;
                         fragmented = fo >> 3 != 0;
+                        more = fo & 1 != 0;
                         p += 8;
                     }
                     _ => break,
@@ -411,6 +557,15 @@ impl Cleaner {
             }
         }
         let l4 = p.min(ip_end);
+        let net = Net {
+            ip: off,
+            v6: true,
+            l4,
+            ip_end,
+            complete: !more && off + 40 + payload_len <= b.len(),
+            src,
+            dst,
+        };
         if fragmented {
             return if self.opts.strip_payload && !inner {
                 l4
@@ -423,13 +578,21 @@ impl Cleaner {
                 if !changes.is_empty() {
                     fix_l4(b, l4 + 16, &changes, false);
                 }
-                b.get(l4 + 12)
+                let he = b
+                    .get(l4 + 12)
                     .map(|d| l4 + usize::from(d >> 4) * 4)
-                    .unwrap_or(l4)
+                    .unwrap_or(l4);
+                if !inner && let Some(end) = self.tcp_app(b, &net, he) {
+                    return end;
+                }
+                he
             }
             17 => {
                 if !changes.is_empty() {
                     fix_l4(b, l4 + 6, &changes, false);
+                }
+                if !inner && let Some(end) = self.udp_app(b, &net) {
+                    return end;
                 }
                 l4 + 8
             }
@@ -457,7 +620,7 @@ impl Cleaner {
     /// target addresses and link-layer options in neighbor discovery.
     fn icmp6_body(
         &mut self,
-        b: &mut [u8],
+        b: &mut Vec<u8>,
         l4: usize,
         end: usize,
         ty: u8,
@@ -510,6 +673,190 @@ impl Cleaner {
             _ => {}
         }
         ch
+    }
+
+    fn absorb(&mut self, s: &Scrubbed) {
+        self.report.sip_messages += s.messages;
+        self.report.auth_blanked += s.auth_blanked;
+        self.report.sip_bodies_removed += s.bodies_removed;
+        for m in &s.media {
+            if self.media.len() < MAX_MEDIA {
+                self.media.insert(*m);
+            }
+        }
+    }
+
+    /// SIP over TCP: scrubbed in place at the same length, or stripped.
+    /// Some(end) overrides the normal keep length.
+    fn tcp_app(&mut self, b: &mut [u8], n: &Net, data: usize) -> Option<usize> {
+        if !self.opts.sip || data >= n.ip_end {
+            return None;
+        }
+        let (sport, dport) = (u16_at(b, n.l4)?, u16_at(b, n.l4 + 2)?);
+        if !sanitize_sip::is_sip(&b[data..n.ip_end], sport, dport) {
+            return None;
+        }
+        if !n.complete {
+            self.report.sip_unparsed += 1;
+            return Some(data);
+        }
+        let p = b[data..n.ip_end].to_vec();
+        match sanitize_sip::scrub(&p, true, self) {
+            Ok(s) if s.text.len() == p.len() => {
+                // The payload starts at an even offset (data offset * 4).
+                if let Some(c) = u16_at(b, n.l4 + 16) {
+                    let c = csum_replace(c, &p, &s.text);
+                    b[n.l4 + 16..n.l4 + 18].copy_from_slice(&c.to_be_bytes());
+                }
+                b[data..n.ip_end].copy_from_slice(&s.text);
+                self.absorb(&s);
+                Some(n.ip_end)
+            }
+            Err(ScrubError::Malformed) => {
+                self.report.sip_unparsed += 1;
+                Some(data)
+            }
+            _ => {
+                self.report.sip_tcp_length += 1;
+                Some(data)
+            }
+        }
+    }
+
+    /// SIP over UDP (scrubbed, lengths and checksum fixed) and RTP (audio
+    /// zeroed unless kept). Some(end) overrides the normal keep length.
+    fn udp_app(&mut self, b: &mut Vec<u8>, n: &Net) -> Option<usize> {
+        let data = n.l4 + 8;
+        if !self.opts.sip || data > n.ip_end {
+            return None;
+        }
+        let (sport, dport) = (u16_at(b, n.l4)?, u16_at(b, n.l4 + 2)?);
+        let ulen = usize::from(u16_at(b, n.l4 + 4)?);
+        let whole = n.complete && ulen == n.ip_end - n.l4;
+        if sanitize_sip::is_sip(&b[data..n.ip_end], sport, dport) {
+            if !whole {
+                self.report.sip_unparsed += 1;
+                return Some(data);
+            }
+            let p = b[data..n.ip_end].to_vec();
+            let Ok(s) = sanitize_sip::scrub(&p, false, self) else {
+                self.report.sip_unparsed += 1;
+                return Some(data);
+            };
+            let end = data + s.text.len();
+            let ip_len = if n.v6 { end - n.ip - 40 } else { end - n.ip };
+            if end - n.l4 > 0xffff || ip_len > 0xffff {
+                self.report.sip_unparsed += 1;
+                return Some(data);
+            }
+            self.delta += s.text.len() as i64 - p.len() as i64;
+            self.absorb(&s);
+            b.splice(data..n.ip_end, s.text);
+            b[n.l4 + 4..n.l4 + 6].copy_from_slice(&((end - n.l4) as u16).to_be_bytes());
+            if n.v6 {
+                b[n.ip + 4..n.ip + 6].copy_from_slice(&(ip_len as u16).to_be_bytes());
+            } else {
+                b[n.ip + 2..n.ip + 4].copy_from_slice(&(ip_len as u16).to_be_bytes());
+                let ihl = usize::from(b[n.ip] & 0x0f) * 4;
+                ipv4_header_checksum(b, n.ip, ihl);
+            }
+            // Over IPv4, 0 means the sender did not compute one.
+            if n.v6 || u16_at(b, n.l4 + 6) != Some(0) {
+                udp_checksum(b, n, end);
+            }
+            return Some(end);
+        }
+        let hl = sanitize_sip::rtp_header_len(&b[data..n.ip_end])?;
+        let learned = self.media.contains(&(n.dst, dport)) || self.media.contains(&(n.src, sport));
+        if !learned && !sanitize_sip::rtp_likely(&b[data..n.ip_end], sport, dport) {
+            return None;
+        }
+        if learned && self.opts.rtp_audio {
+            self.report.rtp_kept += 1;
+            return Some(n.ip_end);
+        }
+        let zs = data + hl;
+        let mut ze = n.ip_end;
+        // Keep the RTP padding count.
+        if whole && b[data] & 0x20 != 0 {
+            ze -= 1;
+        }
+        if zs < ze {
+            let old = b[zs..ze].to_vec();
+            b[zs..ze].fill(0);
+            if let Some(c) = u16_at(b, n.l4 + 6)
+                && (n.v6 || c != 0)
+            {
+                let mut c = csum_replace(c, &old, &b[zs..ze]);
+                if c == 0 {
+                    c = 0xffff;
+                }
+                b[n.l4 + 6..n.l4 + 8].copy_from_slice(&c.to_be_bytes());
+            }
+        }
+        self.report.rtp_zeroed += 1;
+        Some(n.ip_end)
+    }
+}
+
+impl Fakes for Cleaner {
+    fn ip(&mut self, ip: IpAddr) -> IpAddr {
+        match ip {
+            IpAddr::V4(a) => IpAddr::V4(self.fake4(a)),
+            IpAddr::V6(a) => IpAddr::V6(self.fake6(a)),
+        }
+    }
+
+    fn number(&mut self, digits: &str) -> String {
+        if let Some(f) = self.numbers.get(digits) {
+            return f.clone();
+        }
+        let mut fake = sanitize_sip::fake_digits(&self.secret, digits, 0);
+        for attempt in 1..32 {
+            if fake != digits && !self.used_numbers.contains(&fake) {
+                break;
+            }
+            fake = sanitize_sip::fake_digits(&self.secret, digits, attempt);
+        }
+        if self.numbers.len() < MAX_SIP_NAMES {
+            self.numbers.insert(digits.into(), fake.clone());
+            self.used_numbers.insert(fake.clone());
+            self.report.numbers += 1;
+            self.record("phone", digits.into(), fake.clone());
+        }
+        fake
+    }
+
+    fn user(&mut self, name: &str) -> String {
+        if let Some(f) = self.users.get(name) {
+            return f.clone();
+        }
+        if self.users.len() >= MAX_SIP_NAMES {
+            return format!("user-{}", sanitize_sip::keyed_tag(&self.secret, "u", name));
+        }
+        let fake = format!("user{}", self.users.len() + 1);
+        self.users.insert(name.into(), fake.clone());
+        self.report.sip_names += 1;
+        self.record("sip-user", name.into(), fake.clone());
+        fake
+    }
+
+    fn host(&mut self, host: &str) -> String {
+        let k = host.to_ascii_lowercase();
+        if let Some(f) = self.hosts.get(&k) {
+            return f.clone();
+        }
+        if self.hosts.len() >= MAX_SIP_NAMES {
+            return format!(
+                "host-{}.example",
+                sanitize_sip::keyed_tag(&self.secret, "h", &k)
+            );
+        }
+        let fake = format!("host{}.example", self.hosts.len() + 1);
+        self.hosts.insert(k.clone(), fake.clone());
+        self.report.sip_names += 1;
+        self.record("sip-host", k, fake.clone());
+        fake
     }
 }
 
@@ -590,8 +937,15 @@ pub fn sanitize<R: Read + Send, W: Write>(
     let mut c = Cleaner {
         opts: opts.clone(),
         key: key.clone(),
+        secret: key.to_hex().into_bytes(),
         seen_ip: HashSet::new(),
         seen_mac: HashSet::new(),
+        numbers: HashMap::new(),
+        used_numbers: HashSet::new(),
+        users: HashMap::new(),
+        hosts: HashMap::new(),
+        media: HashSet::new(),
+        delta: 0,
         report: Report {
             key: key.to_hex(),
             ..Default::default()
@@ -606,7 +960,9 @@ pub fn sanitize<R: Read + Send, W: Write>(
             c.report.packets += 1;
             match c.packet(p.link, p.data) {
                 Some(bytes) => {
-                    if let Err(e) = w.packet(p.link, p.ts_ns, p.orig, &bytes) {
+                    // A SIP rewrite changes the length on the wire too.
+                    let orig = (i64::from(p.orig) + c.delta).clamp(0, i64::from(u32::MAX)) as u32;
+                    if let Err(e) = w.packet(p.link, p.ts_ns, orig, &bytes) {
                         write_err = Some(format!("could not write: {e}"));
                         return false;
                     }

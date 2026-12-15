@@ -16,6 +16,7 @@
     type OpenResult,
     type PacketDetail,
     OBJECT_KIND,
+    MAP_KIND,
     type ExtractOptions,
     type ExtractResult,
     type SanitizeOptions,
@@ -42,7 +43,7 @@
 
   // Clean copy.
   let cleanOpen = $state(false);
-  let cleanOpts = $state({ stripPayload: true, addresses: true, macs: true, matchObfuscator: false });
+  let cleanOpts = $state({ stripPayload: true, addresses: true, macs: true, matchObfuscator: false, sip: false, rtpAudio: false });
   let cleaning = $state(false);
   let cleanReport = $state<SanitizeReport | null>(null);
   let cleanPath = $state("");
@@ -166,6 +167,8 @@
       addresses: cleanOpts.addresses,
       macs: cleanOpts.macs,
       key: cleanOpts.matchObfuscator ? obfuscatorSession.key : "",
+      sip: cleanOpts.sip,
+      rtpAudio: cleanOpts.sip && cleanOpts.rtpAudio,
     };
     try {
       cleanReport = await invoke<SanitizeReport>("pcap_sanitize", { id, out, opts, onEvent: ch });
@@ -276,12 +279,21 @@
         <label class="chk" title="Same fake addresses as text you obfuscate in the Obfuscator during this app session">
           <input type="checkbox" bind:checked={cleanOpts.matchObfuscator} /> Match the Obfuscator session
         </label>
+        <label class="chk" title="For carrier or TAC escalation: SIP stays readable; addresses, numbers, names and credentials are replaced or blanked">
+          <input type="checkbox" bind:checked={cleanOpts.sip} /> Keep SIP, scrub it (numbers, hosts, auth)
+        </label>
+        <label class="chk" title="RTP headers are always kept with SIP so loss and jitter still show; this keeps the audio too">
+          <input type="checkbox" bind:checked={cleanOpts.rtpAudio} disabled={!cleanOpts.sip} /> Keep RTP audio
+        </label>
       </div>
+      {#if cleanOpts.sip && cleanOpts.rtpAudio}
+        <p class="warn">RTP audio is kept for streams set up in the capture's SDP. Audio may contain sensitive speech, card numbers or PINs.</p>
+      {/if}
       {#if !cleanOpts.stripPayload}
         <p class="warn">Without removing payloads, names and addresses inside application data (DNS, DHCP, HTTP, TLS server names, logins) stay as they are.</p>
       {/if}
       <div class="row">
-        <button class="primary" onclick={saveClean} disabled={cleaning || !(cleanOpts.stripPayload || cleanOpts.addresses || cleanOpts.macs)}>
+        <button class="primary" onclick={saveClean} disabled={cleaning || !(cleanOpts.stripPayload || cleanOpts.addresses || cleanOpts.macs || cleanOpts.sip)}>
           {cleaning ? "Writing..." : "Save clean copy..."}
         </button>
         {#if cleaning}
@@ -301,15 +313,29 @@
             {r.otherCut ? `${r.otherCut.toLocaleString()} other frames (ARP variants, LLDP, CDP, STP and similar) cut to their link header. ` : ""}
             {r.dropped ? `${r.dropped.toLocaleString()} packets left out (link type not supported).` : ""}
           </div>
+          {#if r.sipMessages || r.sipUnparsed || r.sipTcpLength || r.rtpZeroed || r.rtpKept}
+            <div class="okbox">
+              SIP: {r.sipMessages.toLocaleString()} messages kept and scrubbed, {r.numbers} numbers and {r.sipNames} names replaced,
+              {r.authBlanked.toLocaleString()} credentials blanked.
+              {r.sipBodiesRemoved ? `${r.sipBodiesRemoved.toLocaleString()} non-SDP bodies removed. ` : ""}
+              RTP: {r.rtpZeroed.toLocaleString()} payloads zeroed{r.rtpKept ? `, ${r.rtpKept.toLocaleString()} kept with audio` : ""}.
+            </div>
+            {#if r.sipUnparsed || r.sipTcpLength}
+              <div class="warn">
+                {r.sipUnparsed ? `${r.sipUnparsed.toLocaleString()} SIP payloads could not be parsed whole and were removed. ` : ""}
+                {r.sipTcpLength ? `${r.sipTcpLength.toLocaleString()} SIP over TCP payloads were removed because the rewrite could not keep their length.` : ""}
+              </div>
+            {/if}
+          {/if}
         {/if}
         {#each r.warnings as w (w)}<div class="warn">{w}</div>{/each}
         {#if r.mapping.length}
           <details class="map">
-            <summary>Replaced addresses ({r.mapping.length}{r.mapping.length >= 2000 ? ", first 2,000" : ""}); shown here only</summary>
+            <summary>Replaced values ({r.mapping.length}{r.mapping.length >= 2000 ? ", first 2,000" : ""}); shown here only</summary>
             <table>
               <tbody>
                 {#each r.mapping as m (m.kind + m.original)}
-                  <tr><td class="muted">{m.kind === "ip" ? "IP" : "MAC"}</td><td class="mono">{m.original}</td><td class="mono">{m.fake}</td></tr>
+                  <tr><td class="muted">{MAP_KIND[m.kind] ?? m.kind}</td><td class="mono">{m.original}</td><td class="mono">{m.fake}</td></tr>
                 {/each}
               </tbody>
             </table>
