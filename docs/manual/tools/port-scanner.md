@@ -70,6 +70,8 @@ Scans may trigger IDS or IPS alerts and appear in firewall logs on the target ne
 
 ## Export and projects
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the target, ports, timing, open ports (up to 5,000) and the summary are saved and come back at the next launch.
+
 When a scan finishes or is cancelled, the **Export** menu appears with HTML, PDF, Markdown and Plain text, **Redacted...**, and **Add to project**. See [Export and redaction](../export-and-redaction.md) and [Projects and notes](../projects-and-notes.md).
 
 The report has a **Summary** (Target, Ports, Timing, Method "TCP connect", Status complete or cancelled, the open count across hosts, the number of checks and elapsed time, and the closed and filtered counts) and an **Open ports** table (Host, Port as `N/tcp`, Service). Closed and filtered ports are not listed individually.

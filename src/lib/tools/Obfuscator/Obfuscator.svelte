@@ -2,13 +2,13 @@
   // Obfuscator: replace addresses, names, accounts, secrets, MACs and serial
   // numbers in pasted text before it goes to an AI assistant, a ticket or an
   // email, then map the reply back. Offline; the mapping and the manual
-  // selections stay in memory.
+  // selections stay in memory (see session.svelte.ts for what is saved).
   import { invoke } from "@tauri-apps/api/core";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { onDestroy, onMount } from "svelte";
   import { loadCollection, saveCollection } from "$lib/store";
   import { KIND_LABEL, parseExclusions, parseRules, type RedactKind, type RedactOptions } from "$lib/report/redact";
-  import { resetSession, session, type Obfuscated, type Restored } from "./session.svelte";
+  import { clearAll, resetSession, session, type Obfuscated, type Restored } from "./session.svelte";
 
   interface Settings {
     ips: boolean;
@@ -195,6 +195,28 @@
     resetSession();
   }
 
+  /** Clear the text, the output, the reply and the whole mapping. Category and rule settings stay. */
+  async function clearEverything() {
+    if (session.mapping.length > 0) {
+      const ok = await ask(
+        "Clear the text, the output, the reply and the mapping? Earlier output can no longer be restored.",
+        { title: "Clear all", kind: "warning" },
+      );
+      if (!ok) return;
+    }
+    clearTimeout(timer);
+    runSeq++;
+    busy = false;
+    clearAll();
+    error = "";
+    filter = "";
+    selection = "";
+    selNote = "";
+    showSecrets = false;
+    restoreSecrets = false;
+    menu = null;
+  }
+
   // ------------------------------------------------------------ selection
 
   /** Selected text in the input or the output, or "". */
@@ -325,10 +347,11 @@
     <button class:active={tab === "obfuscate"} onclick={() => (tab = "obfuscate")}>Obfuscate</button>
     <button class:active={tab === "restore"} onclick={() => (tab = "restore")}>Restore</button>
     <span class="spacer"></span>
-    <span class="muted" title="Kept in memory until you quit the app or start a new session">
+    <span class="muted" title="Kept in memory until you quit the app or start a new session. With Keep results between sessions on, saved without secret values.">
       Session: {session.mapping.length} value{session.mapping.length === 1 ? "" : "s"} mapped
     </span>
     <button class="mini" onclick={newSession}>New session</button>
+    <button class="mini" onclick={clearEverything} title="Clear the text, the output, the reply and the mapping">Clear all</button>
   </div>
 
   {#if tab === "obfuscate"}

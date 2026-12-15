@@ -107,6 +107,8 @@ None. Nothing is sent anywhere, and patterns and sample text are not saved. See 
 
 **Export** sits next to **Copy** and is enabled once a pattern is entered. Formats: HTML, PDF, Markdown, Plain text and **Redacted...** (see [Export and redaction](../export-and-redaction.md)), plus **Add to project**. The report has the command, mode, target, number of pipeline stages, files or paths, and any warnings; the patterns with their role (Match or Exclude) and how they combine; each enabled option with what it does; and, when there is sample text, how many sample lines the preview kept. The sample itself is not included. See [Projects and notes](../projects-and-notes.md).
 
+With **Keep results between sessions** on in [Settings](settings.md#results), the patterns, options, paths and sample text (up to 256 KB) are saved and come back at the next launch.
+
 ## Platform notes
 
 The app works the same on every OS, but the command is for a POSIX shell with GNU or BSD grep. macOS ships BSD grep (no `-P`); Linux ships GNU grep. Windows has no grep by default; run the command in WSL or another environment that provides grep. Shell quoting uses single quotes, which `cmd.exe` and PowerShell do not treat the same way.

@@ -4,6 +4,8 @@
   import type { ScanEvent } from "$lib/tools/types";
   import { buildScanReport } from "./report";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
+  import { onDestroy } from "svelte";
+  import { registerResults, unlessBlank } from "$lib/results.svelte";
 
   const PRESETS = ["polite", "normal", "aggressive"];
 
@@ -97,6 +99,46 @@
 
   const pct = $derived(
     progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0,
+  );
+
+  // Kept between sessions when the setting is on (open ports capped).
+  const MAX_SAVED_OPEN = 5000;
+  function clearScanner() {
+    target = "";
+    ports = "common";
+    preset = "normal";
+    openPorts = [];
+    progress = null;
+    summary = null;
+    error = "";
+  }
+  onDestroy(
+    registerResults({
+      id: "port-scanner",
+      label: "Port Scanner",
+      busy: () => scanning,
+      clear: clearScanner,
+      snapshot: () =>
+        unlessBlank(
+          {
+            target,
+            ports,
+            preset,
+            openPorts: $state.snapshot(openPorts.slice(0, MAX_SAVED_OPEN)),
+            progress: $state.snapshot(progress),
+            summary: $state.snapshot(summary),
+          },
+          { target: "", ports: "common", preset: "normal", openPorts: [], progress: null, summary: null },
+        ),
+      restore: (d: Record<string, unknown>) => {
+        if (typeof d.target === "string") target = d.target;
+        if (typeof d.ports === "string") ports = d.ports;
+        if (typeof d.preset === "string" && PRESETS.includes(d.preset)) preset = d.preset;
+        if (Array.isArray(d.openPorts)) openPorts = (d.openPorts as OpenPort[]).filter((p) => p && typeof p.host === "string").slice(0, MAX_SAVED_OPEN);
+        if (d.progress && typeof d.progress === "object") progress = d.progress as typeof progress;
+        if (d.summary && typeof d.summary === "object") summary = d.summary as typeof summary;
+      },
+    }),
   );
 </script>
 
