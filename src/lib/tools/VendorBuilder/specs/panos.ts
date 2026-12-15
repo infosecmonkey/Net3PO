@@ -89,7 +89,7 @@ export const PANOS: VendorSpec = {
         "Captures can also be set up in the web UI under Monitor > Packet Capture.",
         "On hardware platforms, offloaded sessions may not appear in captures (pending validation per platform).",
         "`tcpdump` only sees the management plane, not dataplane traffic.",
-        "scp export prompts for the remote password.",
+        "scp export prompts for the remote password. Add remote-port when the SSH server is not on 22.",
       ],
       fields: [
         { type: "text", key: "src", label: "Host A", placeholder: "host IP" },
@@ -105,7 +105,8 @@ export const PANOS: VendorSpec = {
         { type: "check", key: "view", label: "View the first stage on box", default: true },
         { type: "check", key: "cleanup", label: "Clear packet-diag when finished", default: true },
         { type: "text", key: "tftp", label: "TFTP export to (optional)", placeholder: "server IP" },
-        { type: "text", key: "scp", label: "SCP export to (optional)", placeholder: "user@server:/path/" },
+        { type: "text", key: "scp", label: "SCP export to (optional)", placeholder: "user@host:/remote/folder/" },
+        { type: "text", key: "scpPort", label: "SCP remote port", placeholder: "SSH port if not 22", small: true, when: (v) => !!v.scp },
         { type: "heading", label: "Management interface" },
         { type: "check", key: "mgmt", label: "tcpdump on the management interface" },
         { type: "text", key: "mgmtHost", label: "Host filter", placeholder: "server IP", when: (v) => v.mgmt === true },

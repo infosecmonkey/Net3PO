@@ -1,7 +1,10 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import ExportMenu from "$lib/components/ExportMenu.svelte";
   import MatchHighlighter from "$lib/components/MatchHighlighter.svelte";
   import { takePendingGrep } from "$lib/nav.svelte";
+  import { onDestroy } from "svelte";
+  import { boundedText, registerResults, unlessBlank } from "$lib/results.svelte";
   import type {
     BuiltCommand,
     FilenameDisplay,
@@ -11,6 +14,7 @@
     GrepPreview,
     GrepTarget,
   } from "$lib/tools/types";
+  import { buildGrepReport } from "./report";
 
   interface Row {
     id: number;
@@ -150,6 +154,102 @@
       // Clipboard can be unavailable; ignore and leave the text selectable.
     }
   }
+
+  // Kept between sessions when the setting is on: patterns, options, paths
+  // and sample text (up to 256 KB). A pattern sent from the Regex Builder wins
+  // over the saved ones.
+  const BLANK = {
+    combine: "all" as GrepCombine,
+    mode: "extended" as GrepMode,
+    target: "gnu" as GrepTarget,
+    pathsStr: "",
+    text: "",
+    ignoreCase: false,
+    word: false,
+    lineMatch: false,
+    onlyMatching: false,
+    lineNumber: true,
+    count: false,
+    filesWithMatches: false,
+    recursive: false,
+    color: false,
+    skipBinary: false,
+    filename: "auto" as FilenameDisplay,
+    before: 0,
+    after: 0,
+    context: 0,
+    include: "",
+    exclude: "",
+    excludeDir: "",
+  };
+  type Saved = typeof BLANK & { rows: { pattern: string; exclude: boolean }[] };
+  const SETTERS: { [K in keyof typeof BLANK]: (v: any) => void } = {
+    combine: (v) => (combine = v),
+    mode: (v) => (mode = v),
+    target: (v) => (target = v),
+    pathsStr: (v) => (pathsStr = v),
+    text: (v) => (text = v),
+    ignoreCase: (v) => (ignoreCase = v),
+    word: (v) => (word = v),
+    lineMatch: (v) => (lineMatch = v),
+    onlyMatching: (v) => (onlyMatching = v),
+    lineNumber: (v) => (lineNumber = v),
+    count: (v) => (count = v),
+    filesWithMatches: (v) => (filesWithMatches = v),
+    recursive: (v) => (recursive = v),
+    color: (v) => (color = v),
+    skipBinary: (v) => (skipBinary = v),
+    filename: (v) => (filename = v),
+    before: (v) => (before = v),
+    after: (v) => (after = v),
+    context: (v) => (context = v),
+    include: (v) => (include = v),
+    exclude: (v) => (exclude = v),
+    excludeDir: (v) => (excludeDir = v),
+  };
+  const CHOICES: Partial<Record<keyof typeof BLANK, readonly string[]>> = {
+    combine: ["all", "any"],
+    mode: MODES.map((m) => m.id),
+    target: TARGETS.map((t) => t.id),
+    filename: ["auto", "always", "never"],
+  };
+  function current(): Saved {
+    return {
+      combine, mode, target, pathsStr, text: boundedText(text), ignoreCase, word, lineMatch, onlyMatching, lineNumber, count,
+      filesWithMatches, recursive, color, skipBinary, filename, before, after, context, include, exclude, excludeDir,
+      rows: rows.map((r) => ({ pattern: r.pattern, exclude: r.exclude })),
+    };
+  }
+  onDestroy(
+    registerResults({
+      id: "grep-builder",
+      label: "Grep Builder",
+      clear: () => {
+        for (const k of Object.keys(BLANK) as (keyof typeof BLANK)[]) SETTERS[k](BLANK[k]);
+        rows = [row()];
+        result = null;
+        error = "";
+      },
+      snapshot: () => unlessBlank(current(), { ...BLANK, rows: [{ pattern: "", exclude: false }] }),
+      restore: (d: Record<string, unknown>) => {
+        for (const k of Object.keys(BLANK) as (keyof typeof BLANK)[]) {
+          if (handoff && k === "mode") continue;
+          const v = d[k];
+          if (typeof v !== typeof BLANK[k]) continue;
+          const choices = CHOICES[k];
+          if (choices && !choices.includes(v as string)) continue;
+          SETTERS[k](v);
+        }
+        if (!handoff && Array.isArray(d.rows)) {
+          const saved = (d.rows as { pattern: unknown; exclude: unknown }[])
+            .filter((r) => r && typeof r.pattern === "string")
+            .slice(0, 50)
+            .map((r) => row(r.pattern as string, r.exclude === true));
+          if (saved.length) rows = saved;
+        }
+      },
+    }),
+  );
 </script>
 
 <div class="panel">
@@ -275,6 +375,11 @@
   <div class="command-box">
     <code class="mono">{built.command}</code>
     <button class="copy" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
+    <ExportMenu
+      build={() => (hasPattern ? buildGrepReport($state.snapshot(options), $state.snapshot(built), result && text.length ? $state.snapshot(result) : null) : null)}
+      name="grep"
+      disabled={!hasPattern}
+    />
   </div>
 
   {#if hasPattern && built.warnings.length > 0}

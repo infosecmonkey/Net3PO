@@ -11,8 +11,11 @@
   import { findTool } from "$lib/tools/registry";
   import { nav } from "$lib/nav.svelte";
   import { loadSettings } from "$lib/settings.svelte";
-  // Settings decide which remote tools show; detection runs once at launch.
-  void loadSettings();
+  import { initResults } from "$lib/results.svelte";
+  import QuitDialog from "$lib/components/QuitDialog.svelte";
+  // Settings decide which remote tools show (detection runs once at launch)
+  // and whether saved tool results come back.
+  void loadSettings().then(initResults);
 
   let ToolComponent = $state<Component | null>(null);
   let loading = $state(false);
@@ -80,6 +83,7 @@
   {#if help.open}<HelpPanel />{/if}
   {#if notes.open}<NotesPanel />{/if}
 </div>
+<QuitDialog />
 
 <style>
   :global(:root) {

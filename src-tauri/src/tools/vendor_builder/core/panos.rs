@@ -265,6 +265,8 @@ pub struct CaptureInput {
     pub drop: bool,
     pub view: bool,
     pub scp: String,
+    /// SSH port of the SCP server, when not 22 (`remote-port`).
+    pub scp_port: String,
     pub tftp: String,
     pub cleanup: bool,
     pub mgmt: bool,
@@ -277,6 +279,17 @@ pub fn capture(i: &CaptureInput) -> BuildResult<String> {
     let dport = opt_port("dport", &i.dport)?;
     let prefix = opt_file("prefix", &i.prefix)?.unwrap_or_default();
     let scp = opt_scp_dest("scp", &i.scp)?;
+    // The port field is hidden without a destination; ignore it then.
+    let scp_port = opt_port("scpPort", &i.scp_port)?;
+    // `scp export <kind> from <file> to <dest> [remote-port <n>]`.
+    let scp_export = |kind: &str, file: &str| {
+        scp.as_ref().map(|s| {
+            let port = scp_port
+                .map(|p| format!(" remote-port {p}"))
+                .unwrap_or_default();
+            format!("scp export {kind} from {file} to {s}{port}")
+        })
+    };
     let tftp = opt_ipv4("tftp", &i.tftp)?;
     let mgmt_host = opt_ipv4("mgmtHost", &i.mgmt_host)?;
     let stages: Vec<(&str, String)> = [
@@ -320,8 +333,8 @@ pub fn capture(i: &CaptureInput) -> BuildResult<String> {
             if let Some(t) = tftp {
                 o.stop(W, format!("tftp export filter-pcap from {file} to {t}"));
             }
-            if let Some(s) = &scp {
-                o.stop(W, format!("scp export filter-pcap from {file} to {s}"));
+            if let Some(line) = scp_export("filter-pcap", file) {
+                o.stop(W, line);
             }
         }
         if i.cleanup {
@@ -340,6 +353,12 @@ pub fn capture(i: &CaptureInput) -> BuildResult<String> {
             None => o.line("tcpdump"),
         }
         o.stop(W, "view-pcap mgmt-pcap mgmt.pcap");
+        if let Some(t) = tftp {
+            o.stop(W, format!("tftp export mgmt-pcap from mgmt.pcap to {t}"));
+        }
+        if let Some(line) = scp_export("mgmt-pcap", "mgmt.pcap") {
+            o.stop(W, line);
+        }
     }
     Ok(o.finish())
 }
@@ -971,6 +990,44 @@ mod tests {
         assert!(
             out.contains("scp export filter-pcap from case1-fw.pcap to admin@192.0.2.50:/tmp/")
         );
+        assert!(!out.contains("remote-port"));
+    }
+
+    #[test]
+    fn capture_scp_export_with_port() {
+        let i = CaptureInput {
+            src: "192.0.2.10".into(),
+            receive: true,
+            transmit: true,
+            scp: "admin@192.0.2.50:/var/tmp/".into(),
+            scp_port: "2222".into(),
+            mgmt: true,
+            ..Default::default()
+        };
+        let out = capture(&i).unwrap();
+        assert!(out.contains(
+            "scp export filter-pcap from rx.pcap to admin@192.0.2.50:/var/tmp/ remote-port 2222\n\
+             scp export filter-pcap from tx.pcap to admin@192.0.2.50:/var/tmp/ remote-port 2222"
+        ));
+        assert!(out.ends_with(
+            "view-pcap mgmt-pcap mgmt.pcap\n\
+             scp export mgmt-pcap from mgmt.pcap to admin@192.0.2.50:/var/tmp/ remote-port 2222"
+        ));
+        let bad_port = CaptureInput {
+            scp_port: "70000".into(),
+            ..i.clone()
+        };
+        assert_eq!(capture(&bad_port).unwrap_err().field, "scpPort");
+        let port_only = CaptureInput {
+            scp: String::new(),
+            ..i.clone()
+        };
+        assert!(!capture(&port_only).unwrap().contains("scp export"));
+        let bad_dest = CaptureInput {
+            scp: "192.0.2.50".into(),
+            ..i
+        };
+        assert_eq!(capture(&bad_dest).unwrap_err().field, "scp");
     }
 
     #[test]

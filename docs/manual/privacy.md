@@ -20,7 +20,7 @@ nothing anywhere unless you click a button that does a network job.
   in broadcast mode, then reads the local ARP table and looks up PTR names through your system
   resolver. DNS Benchmark queries only the resolvers you tick, only when you click **Run**. RDP and VNC send nothing themselves: they open your installed
   client, which connects to the host you pick.
-- **Listeners accept traffic only while running:** Syslog Server, TFTP Server, DHCP Monitor and
+- **Listeners accept traffic only while running:** Syslog Server, TFTP Server, FTP Server, DHCP Monitor and
   the Throughput Tester in server mode
   listen on a port from **Start** until **Stop**.
 - **Optional online lookups** are separate buttons and say what they contact. For example the
@@ -46,7 +46,8 @@ nothing anywhere unless you click a button that does a network job.
 | Unsaved note draft, sidebar layout, redaction settings | App's local web storage |
 | Serial Console line settings per port (baud, framing, Enter mode, echo) | App data folder (`serial_settings`) |
 | LDAPS Tester form (never passwords) | App data folder (`ldaps_settings`) |
-| Obfuscator categories, rules and exclusions (never its mapping, which stays in memory) | App data folder (`obfuscator_settings`) |
+| Obfuscator categories, rules and exclusions (its mapping only with Keep results between sessions on, never secret values) | App data folder (`obfuscator_settings`) |
+| Tool inputs and results, only with **Keep results between sessions** on in Settings (never passwords, communities or keys) | App data folder (`tool_results`) |
 
 App data folder:
 
@@ -62,8 +63,9 @@ entries from your OS keychain.
 ## Files you open
 
 Captures, logs and configs you open are read locally and stay where they are. Net3PO does not
-copy them anywhere. A result is written to disk only when you export it or add it to a project, or when you turn on
-**Log to file** in the Connectivity Monitor, which appends to the file you choose.
+copy them anywhere. A result is written to disk only when you export it or add it to a project, when you turn on
+**Log to file** in the Connectivity Monitor, which appends to the file you choose, or when you turn on
+**Keep results between sessions** in Settings.
 
 ## Reports
 

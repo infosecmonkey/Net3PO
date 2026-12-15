@@ -13,7 +13,7 @@
 
 ## Quick start
 
-1. Open **Packet Filter Builder**. It starts with one group holding one empty **Host** condition.
+1. Open **Packet Filter Builder**. It starts with one group holding one empty **Host** condition. Empty conditions are ignored, so there is no output and no error until you fill one in.
 2. Optionally pick a case from **Start from a scenario...** to replace the conditions.
 3. Fill in each condition, choose its direction, and tick **not** to exclude matching traffic.
 4. Add conditions to the group with **+ add condition...** (all must match), or add alternatives with **+ Add an OR group**.
@@ -105,9 +105,9 @@ Same on macOS, Windows and Linux. The tcpdump command uses single quotes for a P
 
 ## Troubleshooting
 
-Errors are listed as "group N, condition M: ..." and no filter is produced until they are fixed.
+Errors are listed as "group N, condition M: ..." and no filter is produced until they are fixed. Conditions you have not filled in yet (an empty Host, Network, Port or MAC field) are skipped, not reported. When nothing is filled in, the panel shows a hint instead of output.
 
-**"... is not an IP address".** The Host field is empty or invalid. A new Host condition starts empty, so this shows until you type an address.
+**"... is not an IP address".** The Host field holds something that is not an IPv4 or IPv6 address.
 
 **"...: use address/prefix, e.g. 10.0.0.0/8" or "bad prefix length /N".** Network needs a prefix within range (32 for IPv4, 128 for IPv6).
 

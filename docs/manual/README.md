@@ -22,7 +22,7 @@ Windows and Linux.
 
 **Discovery and SNMP:** [LLDP / CDP Neighbors](tools/lldp.md) · [SNMP Walk](tools/snmp-walk.md) · [SNMP Sweep](tools/snmp-sweep.md) · [Switch Port Mapper](tools/port-mapper.md) · [DHCP Monitor](tools/dhcp-monitor.md)
 
-**Servers:** [Syslog Server](tools/syslog-server.md) · [TFTP Server](tools/tftp-server.md) · [HTTP Server](tools/http-server.md)
+**Servers:** [Syslog Server](tools/syslog-server.md) · [TFTP Server](tools/tftp-server.md) · [FTP Server](tools/ftp-server.md) · [HTTP Server](tools/http-server.md)
 
 **Remote:** [SSH](tools/ssh.md) · [Serial Console](tools/serial-console.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
 
