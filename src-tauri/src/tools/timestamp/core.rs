@@ -596,7 +596,10 @@ mod tests {
         let c = with_local(conv("1794614400", "Asia/Tokyo"), "America/New_York");
         let f = &c.readings[0].formats;
         assert_eq!(f.zoned, "2026-11-14 09:00:00 JST (UTC+09:00)");
-        assert_eq!(f.local.as_deref(), Some("2026-11-13 19:00:00 EST (UTC-05:00)"));
+        assert_eq!(
+            f.local.as_deref(),
+            Some("2026-11-13 19:00:00 EST (UTC-05:00)")
+        );
         assert_eq!(f.local_zone.as_deref(), Some("America/New_York"));
         // Unknown or oversized local zone: left out, no error.
         let c = with_local(conv("1794614400", "UTC"), "Not/AZone");
