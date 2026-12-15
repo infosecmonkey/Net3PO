@@ -42,6 +42,8 @@ export const KEYWORDS: Record<string, string> = {
   "tftp-server": "tftp server 69 firmware upload download",
   "ftp-server": "ftp server 21 2121 file transfer upload download pasv passive active firmware backup",
   "sftp-server": "sftp scp server ssh 22 2222 file transfer upload download backup config firmware copy",
+  "call-analyzer":
+    "sip voip voice call calls ladder flow sdp rtp rtcp jitter loss mos codec g711 g729 opus dtmf invite bye ack 488 one-way audio nat alg pcap wireshark",
   ssh: "ssh remote terminal shell console putty cli",
   "serial-console": "serial console com tty usb uart rs232 rollover cisco console baud 9600 115200 8n1 putty screen minicom ftdi prolific cp210x ch340",
   sftp: "sftp remote scp file transfer upload download ssh",

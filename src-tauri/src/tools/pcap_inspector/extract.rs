@@ -563,6 +563,33 @@ pub fn alaw(a: u8) -> i16 {
     (if a & 0x80 != 0 { t } else { -t }) as i16
 }
 
+/// Decode G.711 RTP payloads (PT 0 mu-law, else A-law) into 8 kHz PCM, each
+/// placed at its RTP timestamp so gaps stay silent. `pk` is (extended
+/// sequence, timestamp, payload) sorted by sequence, without duplicates.
+/// Shared with the Call Analyzer.
+pub(crate) fn g711_pcm(pt: u8, pk: &[&(u64, u32, Vec<u8>)]) -> Vec<i16> {
+    let Some(first) = pk.first() else {
+        return Vec::new();
+    };
+    let base_ts = first.1;
+    let mut samples: Vec<i16> = Vec::new();
+    for p in pk {
+        let at = u64::from(p.1.wrapping_sub(base_ts));
+        if at > MAX_RTP_SAMPLES {
+            continue;
+        }
+        let at = at as usize;
+        let end = at + p.2.len();
+        if samples.len() < end {
+            samples.resize(end, 0);
+        }
+        for (i, b) in p.2.iter().enumerate() {
+            samples[at + i] = if pt == 0 { ulaw(*b) } else { alaw(*b) };
+        }
+    }
+    samples
+}
+
 /// 16-bit mono PCM WAV.
 pub fn wav(samples: &[i16], rate: u32) -> Vec<u8> {
     let data_len = (samples.len() * 2) as u32;
@@ -1055,22 +1082,7 @@ impl Extractor {
             if (pk.len() as u64) * 2 < expected {
                 continue;
             }
-            let base_ts = pk[0].1;
-            let mut samples: Vec<i16> = Vec::new();
-            for p in &pk {
-                let at = u64::from(p.1.wrapping_sub(base_ts));
-                if at > MAX_RTP_SAMPLES {
-                    continue;
-                }
-                let at = at as usize;
-                let end = at + p.2.len();
-                if samples.len() < end {
-                    samples.resize(end, 0);
-                }
-                for (i, b) in p.2.iter().enumerate() {
-                    samples[at + i] = if s.pt == 0 { ulaw(*b) } else { alaw(*b) };
-                }
-            }
+            let samples = g711_pcm(s.pt, &pk);
             let lost = expected - pk.len() as u64;
             let secs = samples.len() as f64 / 8000.0;
             let codec = if s.pt == 0 {
