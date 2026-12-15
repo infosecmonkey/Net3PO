@@ -20,6 +20,7 @@ pub mod fortinet_builder;
 pub mod grep_builder;
 pub mod hashes;
 pub mod http_client;
+pub mod http_server;
 pub mod ioc;
 pub mod iperf;
 pub mod jwt_saml;

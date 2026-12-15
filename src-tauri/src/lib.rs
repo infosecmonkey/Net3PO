@@ -40,6 +40,10 @@ use tools::fortinet_builder::commands::{
 use tools::grep_builder::commands::{grep_build, grep_preview};
 use tools::hashes::commands::{HashRegistry, hash_compare, hash_file, hash_stop, hash_text};
 use tools::http_client::commands::http_send;
+use tools::http_server::commands::{
+    HttpRegistry, http_server_cert, http_server_check_cert, http_server_host_info,
+    http_server_regenerate_cert, http_server_save_log, http_server_start, http_server_stop,
+};
 use tools::ioc::commands::{ioc_extract, ioc_transform};
 use tools::iperf::commands::{IperfRegistry, iperf_client, iperf_detect, iperf_server, iperf_stop};
 use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_scan};
@@ -129,6 +133,7 @@ pub fn run() {
         .manage(SocketRegistry::default())
         .manage(SyslogRegistry::default())
         .manage(TftpRegistry::default())
+        .manage(HttpRegistry::default())
         .manage(SnmpRegistry::default())
         .manage(MibState::default())
         .manage(SweepRegistry::default())
@@ -251,6 +256,13 @@ pub fn run() {
             syslog_send,
             tftp_start,
             tftp_stop,
+            http_server_host_info,
+            http_server_cert,
+            http_server_regenerate_cert,
+            http_server_check_cert,
+            http_server_start,
+            http_server_stop,
+            http_server_save_log,
             snmp_walk,
             snmp_walk_cancel,
             snmp_load_mib,
