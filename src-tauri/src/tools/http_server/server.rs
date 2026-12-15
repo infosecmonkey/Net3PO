@@ -1332,6 +1332,10 @@ mod tests {
         let root = base.join("root");
         std::fs::create_dir_all(root.join("sub")).unwrap();
         std::fs::write(root.join("hello.txt"), b"0123456789").unwrap();
+        // Names that need HTML escaping. Windows refuses < and > in file
+        // names, so only `&` is tested there.
+        std::fs::write(root.join("a&b.bin"), b"x").unwrap();
+        #[cfg(not(windows))]
         std::fs::write(root.join("<b>.bin"), b"x").unwrap();
         std::fs::write(base.join("outside.txt"), b"secret").unwrap();
         #[cfg(unix)]
@@ -1514,8 +1518,13 @@ mod tests {
         assert_eq!(r.status, 200);
         let html = String::from_utf8_lossy(&r.body);
         assert!(html.contains("hello.txt"));
-        assert!(html.contains("&lt;b&gt;.bin"));
-        assert!(!html.contains("<b>.bin"));
+        assert!(html.contains("a&amp;b.bin"));
+        assert!(!html.contains(">a&b.bin<"));
+        #[cfg(not(windows))]
+        {
+            assert!(html.contains("&lt;b&gt;.bin"));
+            assert!(!html.contains("<b>.bin"));
+        }
         assert!(
             !html.contains("<form"),
             "no upload form when uploads are off"
