@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import ExportMenu from "$lib/components/ExportMenu.svelte";
   import MatchHighlighter from "$lib/components/MatchHighlighter.svelte";
   import { takePendingGrep } from "$lib/nav.svelte";
   import type {
@@ -11,6 +12,7 @@
     GrepPreview,
     GrepTarget,
   } from "$lib/tools/types";
+  import { buildGrepReport } from "./report";
 
   interface Row {
     id: number;
@@ -275,6 +277,11 @@
   <div class="command-box">
     <code class="mono">{built.command}</code>
     <button class="copy" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
+    <ExportMenu
+      build={() => (hasPattern ? buildGrepReport($state.snapshot(options), $state.snapshot(built), result && text.length ? $state.snapshot(result) : null) : null)}
+      name="grep"
+      disabled={!hasPattern}
+    />
   </div>
 
   {#if hasPattern && built.warnings.length > 0}
