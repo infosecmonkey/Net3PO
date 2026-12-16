@@ -5,8 +5,9 @@ the whole app.
 
 ## Installing and starting
 
-**macOS says the app "cannot be opened" or "is damaged".** Builds are not yet notarized. Use
-**System Settings > Privacy & Security > Open Anyway**, or run
+**macOS says the app "cannot be opened" or "is damaged".** Builds from 0.3.5 on are notarized
+and should not do this; download the DMG again from the releases page. For builds before 0.3.5
+use **System Settings > Privacy & Security > Open Anyway**, or run
 `xattr -dr com.apple.quarantine /Applications/Net3PO.app`.
 
 **Windows SmartScreen blocks the installer.** Builds are not yet code-signed. Click

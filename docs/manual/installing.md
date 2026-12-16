@@ -30,9 +30,9 @@ Get-FileHash .\Net3PO_*_x64-setup.exe -Algorithm SHA256
 ## macOS
 
 1. Open the `.dmg` and drag **Net3PO** to **Applications**.
-2. Current builds are not yet notarized by Apple, so the first launch is blocked. Open
-   **System Settings > Privacy & Security**, scroll to the message about Net3PO and click
-   **Open Anyway**. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Net3PO.app`.
+2. Builds from 0.3.5 on are signed and notarized by Apple and open normally. Builds before
+   0.3.5 are blocked on first launch: open **System Settings > Privacy & Security**, scroll to
+   the message about Net3PO and click **Open Anyway**.
 
 ## Windows
 

@@ -124,11 +124,13 @@ jobs:
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
           releaseBody: |
-            Test build for the team. Builds are not code signed yet, so each OS warns once:
+            The macOS app is signed and notarized by Apple. Windows and Linux builds are not code signed yet, so Windows warns once:
 
-            **macOS** (`.dmg`, universal for Apple Silicon and Intel): open the DMG and drag Net3PO to Applications. The first launch is blocked as "unidentified developer": open System Settings > Privacy & Security, scroll down and click **Open Anyway**, then confirm.
+            **macOS** (`.dmg`, universal for Apple Silicon and Intel): open the DMG and drag Net3PO to Applications.
 
             **Windows** (`-setup.exe` recommended, or `.msi`): SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+            **Updates**: from 0.3.5 on, use **Check for updates** in About or Settings. Update files are signed, and the app installs only updates signed with the Net3PO key.
 
             **Linux** (`amd64`/`x86_64` for Intel and AMD PCs, `arm64`/`aarch64` for ARM, including VMs on Apple Silicon Macs; check with `uname -m`): `.deb` for Ubuntu and Debian (`sudo apt install ./Net3PO_*.deb`), `.rpm` for RHEL and Fedora (`sudo dnf install ./Net3PO-*.rpm`), or the `.AppImage` (`chmod +x` it and run).
 
