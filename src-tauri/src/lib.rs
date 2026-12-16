@@ -1,9 +1,11 @@
+mod app_update;
 mod projects;
 mod quit;
 mod report;
 mod store;
 mod tools;
 
+use app_update::update_kind;
 use projects::commands::{
     ProjectsLock, project_add, project_create, project_delete, project_export, project_get,
     project_list, project_note_delete, project_note_save, project_redact_preview, project_update,
@@ -126,6 +128,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
             if let Ok(dir) = app.path().app_data_dir() {
@@ -155,9 +159,9 @@ pub fn run() {
         .manage(SocketRegistry::default())
         .manage(SyslogRegistry::default())
         .manage(TftpRegistry::default())
-        .manage(SftpdRegistry::default())
         .manage(FtpRegistry::default())
         .manage(HttpRegistry::default())
+        .manage(SftpdRegistry::default())
         .manage(SipRegistry::default())
         .manage(SnmpRegistry::default())
         .manage(MibState::default())
@@ -173,6 +177,7 @@ pub fn run() {
         .manage(SerialRegistry::default())
         .manage(ProjectsLock::default())
         .invoke_handler(tauri::generate_handler![
+            update_kind,
             cidr_aggregate,
             cidr_compare,
             subnet_calculate,
@@ -228,6 +233,8 @@ pub fn run() {
             ssh_secret_has,
             ssh_secret_delete,
             ssh_forget_host,
+            ssh_keys_list,
+            ssh_key_generate,
             serial_list_ports,
             serial_open,
             serial_write,
@@ -236,8 +243,6 @@ pub fn run() {
             serial_close,
             serial_log_start,
             serial_log_stop,
-            ssh_keys_list,
-            ssh_key_generate,
             sftp_connect,
             sftp_close,
             sftp_list,
@@ -287,12 +292,6 @@ pub fn run() {
             syslog_send,
             tftp_start,
             tftp_stop,
-            sftpd_start,
-            sftpd_stop,
-            sftpd_host_key,
-            sftpd_regenerate_key,
-            sftpd_local_addrs,
-            sftpd_save_log,
             ftp_start,
             ftp_stop,
             ftp_local_addresses,
@@ -303,6 +302,12 @@ pub fn run() {
             http_server_start,
             http_server_stop,
             http_server_save_log,
+            sftpd_start,
+            sftpd_stop,
+            sftpd_host_key,
+            sftpd_regenerate_key,
+            sftpd_local_addrs,
+            sftpd_save_log,
             sip_dns_chain,
             sip_resolve,
             sip_local_addrs,

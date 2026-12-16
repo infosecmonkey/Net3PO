@@ -43,5 +43,16 @@
       "signingIdentity": "-",
       "minimumSystemVersion": "11.0"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1NEIzM0I5QjUyMDdGNDYKUldSR2Z5QzF1VE5MOWJBOW9Na0Y0c3JhcXBYMlRUTW54SmFwQXU1bmtkanlheVZZN1ZhUVkydzcK",
+      "endpoints": [
+        "https://github.com/infosecmonkey/Net3PO/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
