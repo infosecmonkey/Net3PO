@@ -277,6 +277,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./TftpServer/TftpServer.svelte"),
   },
   {
+    id: "sftp-server",
+    icon: "folder-lock",
+    name: "SFTP Server",
+    category: "Servers",
+    enabled: true,
+    load: () => import("./SftpServer/SftpServer.svelte"),
+  },
+  {
     id: "ftp-server",
     icon: "folder-up",
     name: "FTP Server",
