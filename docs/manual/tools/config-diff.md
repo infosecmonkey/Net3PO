@@ -1,6 +1,6 @@
 # Config Diff
 
-> Compare two configs side by side, with whitespace, case and line-ignore options, config section breadcrumbs and a unified diff you can save.
+> Compare two configs or code files side by side, with syntax colors, whitespace, case and line-ignore options, config section breadcrumbs and a unified diff you can save.
 
 **Sidebar group:** Analysis · **Works offline:** yes · **Needs admin rights:** no
 
@@ -10,6 +10,7 @@
 - You are reviewing a change window and want before and after running configs from a switch or router compared line by line.
 - You need a `.diff` file or a report of a config change for a change record or a ticket.
 - A config was edited by hand and you want to check that only the intended lines moved.
+- You need to compare two HTML pages, scripts or JSON/YAML files and want them colored like a code editor.
 
 ## Quick start
 
@@ -28,13 +29,14 @@ Click **Load example** to see two short sample FortiOS configs compared.
 | Field | What it means | Default / accepted values |
 |---|---|---|
 | Left (before) / Right (after) | The two texts to compare. The file name, if opened from disk, shows in the header. | Up to 5,000,000 bytes each. Invalid UTF-8 in files (for example Latin-1 backups) is replaced, not rejected. |
-| Open file | Loads a file into that side. | `.conf`, `.cfg`, `.txt`, `.log`, or any file. |
+| Open file | Loads a file into that side. | Configs and text (`.conf`, `.cfg`, `.txt`, `.log`), code files such as `.html`, `.py`, `.js`, `.json`, `.yaml`, `.sh`, `.ps1`, `.sql`, or any file. |
 | Swap | Swaps the two sides and their names. | |
 | Load example | Fills both sides with a sample FortiOS change. | |
 | Clear | Empties both sides. | |
 | whitespace | How whitespace differences count. | exact; ignore trailing (default); ignore amount (-b), which treats runs of whitespace as one; ignore all (-w). |
 | context | Unchanged lines shown around each change. | 0, 3 (default) or 10 lines, or full file. |
 | algorithm | Line diff algorithm. Changes how insertions and deletions are grouped, not what counts as different. | histogram (default), patience, myers. |
+| syntax | Colors the side-by-side view like a code editor. Colors only; it does not change what is compared. | auto (default), plain text, FortiOS config, Cisco config, HTML / XML, CSS, JavaScript, TypeScript, JSON, YAML, Python, Shell, PowerShell, SQL, INI / TOML, nginx, Markdown, Go, Rust, Java, C#, PHP. Your choice is remembered. |
 | ignore case | Compare lines without regard to case. | Off. |
 | ignore blank lines | Leave empty lines out of the comparison. | Off. |
 | Ignore lines matching (regex) | Lines matching this regular expression are left out of the comparison on both sides. | Empty. |
@@ -51,6 +53,7 @@ Click **Load example** to see two short sample FortiOS configs compared.
 - Red rows on the left are removed lines; green rows on the right are added lines.
 - A changed line appears on both sides, with the exact words that differ highlighted more strongly.
 - Empty cells mark lines that exist on one side only.
+- With **syntax** on, keywords, strings, numbers, comments, tags and attributes are colored. **auto** picks the language from the file extension (`.html`, `.py` and so on) and otherwise from the content: FortiOS and Cisco configs, HTML, JSON, Python and shell scripts are recognized. The menu shows what auto picked, for example `auto (Python)`. Inputs over 2,000,000 characters are shown without colors.
 
 Large diffs show the first 5,000 rows; a note says so. Save the unified diff for the rest, or reduce context.
 

@@ -15,7 +15,7 @@ export const KEYWORDS: Record<string, string> = {
   "event-log": "windows event log evtx security logon csv",
   "pcap-inspector": "pcap pcapng capture wireshark packets sanitize extract tcpdump",
   "ioc-extractor": "ioc indicators threat ip domain hash url defang",
-  "config-diff": "config diff compare configuration changes",
+  "config-diff": "config diff compare configuration changes code html python json yaml syntax highlight",
   "format-validator":
     "yaml yml json jsonc toml xml csv tsv ini env dotenv lint linter validate validator syntax format pretty print beautify minify check convert docker compose kubernetes ansible",
   "script-decoder": "script powershell base64 obfuscated decode malware deobfuscate",
