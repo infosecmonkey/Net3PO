@@ -15,6 +15,9 @@ Thanks for helping. A few rules keep the project healthy:
   in code, tests or fixtures.
 - Before opening a PR, run fmt, clippy (`-D warnings`), the tests and
   `pnpm check`.
+- Add a line for user-visible changes under the next version in
+  `CHANGELOG.md`. The release notes and the app's update dialog are built from
+  that section, and the release build fails without it.
 
 By submitting a contribution you agree that it is licensed under the Apache
 License 2.0, as described in section 5 of the license.

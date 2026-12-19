@@ -6,8 +6,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { noteLines, type NoteLine } from "./updateNotes";
 
 export const RELEASES_URL = "https://github.com/infosecmonkey/Net3PO/releases/latest";
+
+/** Release page for one version. */
+export const releaseUrl = (version: string) =>
+  /^[0-9A-Za-z.+-]{1,40}$/.test(version) ? `https://github.com/infosecmonkey/Net3PO/releases/tag/v${version}` : RELEASES_URL;
 
 export type UpdateStatus = "idle" | "checking" | "current" | "available" | "installing" | "error";
 
@@ -18,7 +23,8 @@ export const updates = $state<{
   version: string;
   current: string;
   date: string;
-  notes: string;
+  /** What changed in the new version, from its release notes. */
+  notes: NoteLine[];
   error: string;
   downloaded: number;
   total: number;
@@ -30,7 +36,7 @@ export const updates = $state<{
   version: "",
   current: "",
   date: "",
-  notes: "",
+  notes: [],
   error: "",
   downloaded: 0,
   total: 0,
@@ -54,7 +60,7 @@ export async function checkForUpdates(manual: boolean): Promise<void> {
       updates.version = u.version;
       updates.current = u.currentVersion;
       updates.date = u.date ? u.date.slice(0, 10) : "";
-      updates.notes = (u.body ?? "").slice(0, 20_000);
+      updates.notes = noteLines((u.body ?? "").slice(0, 20_000));
       updates.open = true;
     } else {
       updates.status = "current";

@@ -2,7 +2,7 @@
   // Update dialog: result of a check, release notes, and install progress.
   import { onMount } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { checkForUpdates, closeUpdates, installUpdate, RELEASES_URL, updates } from "$lib/updater.svelte";
+  import { checkForUpdates, closeUpdates, installUpdate, releaseUrl, RELEASES_URL, updates } from "$lib/updater.svelte";
 
   onMount(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeUpdates();
@@ -27,7 +27,21 @@
         <strong>Net3PO {updates.version}</strong> is available{updates.date ? ` (released ${updates.date})` : ""}. You have
         {updates.current}.
       </p>
-      {#if updates.notes}<pre class="notes">{updates.notes}</pre>{/if}
+      {#if updates.notes.length}
+        <div class="notes" aria-label="What changed">
+          <div class="notes-title">What changed</div>
+          <ul>
+            {#each updates.notes as line, i (i)}
+              {#if line.kind === "item"}<li>{line.text}</li>
+              {:else if line.kind === "heading"}<li class="sub">{line.text}</li>
+              {:else}<li class="para">{line.text}</li>{/if}
+            {/each}
+          </ul>
+        </div>
+      {/if}
+      <p class="muted">
+        <button class="link" onclick={() => void openUrl(releaseUrl(updates.version))}>Full release notes</button>
+      </p>
       {#if updates.kind === "package"}
         <p class="muted">
           This copy was installed from a .deb or .rpm package, so your package manager has to install the new version.
@@ -104,12 +118,46 @@
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 0.5rem 0.6rem;
-    font-family: inherit;
-    font-size: 0.78rem;
-    white-space: pre-wrap;
+    font-size: 0.8rem;
     overflow-wrap: anywhere;
-    max-height: 14rem;
+    max-height: 16rem;
     overflow: auto;
+  }
+
+  .notes-title {
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+  }
+
+  .notes ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+
+  .notes li {
+    margin: 0.15rem 0;
+  }
+
+  .notes li.sub {
+    list-style: none;
+    margin-left: -1.1rem;
+    margin-top: 0.4rem;
+    font-weight: 600;
+  }
+
+  .notes li.para {
+    list-style: none;
+    margin-left: -1.1rem;
+  }
+
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent);
+    text-decoration: underline;
+    font-size: inherit;
+    cursor: pointer;
   }
 
   .bar {
