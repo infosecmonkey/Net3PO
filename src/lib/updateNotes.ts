@@ -23,9 +23,10 @@ export function changesSection(body: string): string {
   const text = body.replace(/\r\n?/g, "\n");
   const cut = text.indexOf(INSTALL_MARKER);
   if (cut >= 0) return text.slice(0, cut);
-  // Older releases: an "In this release" list at the top, then install text.
-  const m = /^\s*\*\*In this release\*\*\n((?:[-*] .*\n?)+)/.exec(text);
-  return m ? m[1] : "";
+  // Older releases: the first bullet list ("In this release", "What changed
+  // in 0.3.6:"), then install text. No list means nothing to show.
+  const m = /^(?:[-*] .*\n?)+/m.exec(text);
+  return m ? m[0] : "";
 }
 
 /** Parse the changes into display lines; leading "What changed" headings are dropped. */
