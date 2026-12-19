@@ -3,6 +3,7 @@
   import { open, save } from "@tauri-apps/plugin-dialog";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { buildDiffReport } from "./report";
+  import { CODE_EXTS, LANGS, detectLang, highlightLines, langLabel, mergePieces, type Piece } from "./syntax";
   import type {
     DiffAlgo,
     DiffOptions,
@@ -69,8 +70,14 @@ end`;
   let contextSel = $state("3");
   let algorithm = $state<DiffAlgo>("histogram");
   let view = $state<"split" | "unified">("split");
+  // "auto" picks a language from the file names or the content.
+  let syntax = $state(localStorage.getItem("net3po.diff.syntax") ?? "auto");
+  $effect(() => localStorage.setItem("net3po.diff.syntax", syntax));
 
   let result = $state<DiffResult | null>(null);
+  // The texts the current result was computed from, so colors follow the
+  // result and are not recomputed on every keystroke.
+  let diffed = $state({ left: "", right: "", leftName: "", rightName: "" });
   let error = $state("");
   let notice = $state("");
 
@@ -103,7 +110,9 @@ end`;
       return;
     }
     try {
+      const snap = { left, right, leftName, rightName };
       result = await invoke<DiffResult>("diff_compare", { left, right, options });
+      diffed = snap;
       error = "";
     } catch (e) {
       result = null;
@@ -121,7 +130,7 @@ end`;
       const path = await open({
         multiple: false,
         filters: [
-          { name: "Config and text", extensions: ["conf", "cfg", "txt", "log"] },
+          { name: "Config, text and code", extensions: ["conf", "cfg", "txt", "log", ...CODE_EXTS] },
           { name: "All files", extensions: ["*"] },
         ],
       });
@@ -199,24 +208,23 @@ end`;
     return { hunks, cut: total > MAX_ROWS };
   });
 
-  interface Piece {
-    text: string;
-    hi: boolean;
-  }
+  let detected = $derived(
+    detectLang([diffed.leftName, diffed.rightName], [diffed.right, diffed.left]),
+  );
+  let activeLang = $derived(syntax === "auto" ? detected : syntax);
+  let leftTokens = $derived(highlightLines(diffed.left, activeLang));
+  let rightTokens = $derived(highlightLines(diffed.right, activeLang));
+  let tooBigToColor = $derived(
+    activeLang !== "plain" && result !== null && (leftTokens === null || rightTokens === null),
+  );
 
-  // Split a side's text at its changed spans (char offsets, so use code points).
-  function pieces(side: DiffSide): Piece[] {
-    if (side.spans.length === 0) return [{ text: side.text, hi: false }];
-    const cps = [...side.text];
-    const out: Piece[] = [];
-    let cursor = 0;
-    for (const s of side.spans) {
-      if (s.start > cursor) out.push({ text: cps.slice(cursor, s.start).join(""), hi: false });
-      out.push({ text: cps.slice(s.start, s.end).join(""), hi: true });
-      cursor = s.end;
-    }
-    if (cursor < cps.length) out.push({ text: cps.slice(cursor).join(""), hi: false });
-    return out;
+  // Split a side's text into syntax tokens and changed spans (code points).
+  function pieces(side: DiffSide, which: "left" | "right"): Piece[] {
+    const lines = which === "left" ? leftTokens : rightTokens;
+    let toks = lines?.[side.number - 1] ?? null;
+    // Use the colors only if they line up with this exact line.
+    if (toks && toks.map((t) => t.text).join("") !== side.text) toks = null;
+    return mergePieces(side.text, side.spans, toks);
   }
 
   function leftClass(row: DiffRow): string {
@@ -295,6 +303,16 @@ end`;
         <option value="myers">myers</option>
       </select>
     </label>
+    <label>
+      syntax
+      <select bind:value={syntax}>
+        <option value="auto">auto{result && syntax === "auto" ? ` (${langLabel(detected)})` : ""}</option>
+        <option value="plain">plain text</option>
+        {#each LANGS as l (l.id)}
+          <option value={l.id}>{l.label}</option>
+        {/each}
+      </select>
+    </label>
     <label class="check"><input type="checkbox" bind:checked={ignoreCase} /> ignore case</label>
     <label class="check"><input type="checkbox" bind:checked={ignoreBlankLines} /> ignore blank lines</label>
   </div>
@@ -352,6 +370,9 @@ end`;
     {#if notice}
       <p class="hint">{notice}</p>
     {/if}
+    {#if tooBigToColor}
+      <p class="hint">Too large for syntax colors; showing plain text.</p>
+    {/if}
 
     {#if !result.identical}
       {#if view === "split"}
@@ -369,9 +390,9 @@ end`;
                 {#each h.rows as row, ri (ri)}
                   <tr>
                     <td class="ln {leftClass(row)}">{row.left?.number ?? ""}</td>
-                    <td class="code {leftClass(row)}">{#if row.left}{#each pieces(row.left) as p, pi (pi)}{#if p.hi}<mark class="del-strong">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}</td>
+                    <td class="code {leftClass(row)}">{#if row.left}{#each pieces(row.left, "left") as p, pi (pi)}{#if p.hi}<mark class="del-strong"><span class={p.cls}>{p.text}</span></mark>{:else if p.cls}<span class={p.cls}>{p.text}</span>{:else}{p.text}{/if}{/each}{/if}</td>
                     <td class="ln {rightClass(row)}">{row.right?.number ?? ""}</td>
-                    <td class="code {rightClass(row)}">{#if row.right}{#each pieces(row.right) as p, pi (pi)}{#if p.hi}<mark class="add-strong">{p.text}</mark>{:else}{p.text}{/if}{/each}{/if}</td>
+                    <td class="code {rightClass(row)}">{#if row.right}{#each pieces(row.right, "right") as p, pi (pi)}{#if p.hi}<mark class="add-strong"><span class={p.cls}>{p.text}</span></mark>{:else if p.cls}<span class={p.cls}>{p.text}</span>{:else}{p.text}{/if}{/each}{/if}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -690,6 +711,91 @@ end`;
 
   mark.add-strong {
     background: var(--diff-add-strong);
+  }
+
+  /* Syntax colors (highlight.js scopes). Picked to stay readable on the
+     red and green diff fills in both themes. */
+  .diff {
+    --syn-keyword: #a626a4;
+    --syn-string: #3d7a1f;
+    --syn-number: #b35a00;
+    --syn-comment: #6b7280;
+    --syn-title: #2563eb;
+    --syn-attr: #a15c00;
+    --syn-tag: #0f766e;
+    --syn-builtin: #0e7490;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .diff {
+      --syn-keyword: #d6a0f0;
+      --syn-string: #9fd38a;
+      --syn-number: #f5b26b;
+      --syn-comment: #8b9199;
+      --syn-title: #7fb4ff;
+      --syn-attr: #f0c674;
+      --syn-tag: #6fd3c4;
+      --syn-builtin: #6cc7e0;
+    }
+  }
+
+  .diff :global(.hljs-keyword),
+  .diff :global(.hljs-selector-tag),
+  .diff :global(.hljs-doctag),
+  .diff :global(.hljs-section) {
+    color: var(--syn-keyword);
+  }
+
+  .diff :global(.hljs-section) {
+    font-weight: 600;
+  }
+
+  .diff :global(.hljs-string),
+  .diff :global(.hljs-regexp),
+  .diff :global(.hljs-addition),
+  .diff :global(.hljs-template-tag),
+  .diff :global(.hljs-template-variable) {
+    color: var(--syn-string);
+  }
+
+  .diff :global(.hljs-number),
+  .diff :global(.hljs-literal),
+  .diff :global(.hljs-symbol),
+  .diff :global(.hljs-bullet) {
+    color: var(--syn-number);
+  }
+
+  .diff :global(.hljs-comment),
+  .diff :global(.hljs-quote),
+  .diff :global(.hljs-meta) {
+    color: var(--syn-comment);
+    font-style: italic;
+  }
+
+  .diff :global(.hljs-title),
+  .diff :global(.hljs-function),
+  .diff :global(.hljs-selector-id),
+  .diff :global(.hljs-selector-class) {
+    color: var(--syn-title);
+  }
+
+  .diff :global(.hljs-attr),
+  .diff :global(.hljs-attribute),
+  .diff :global(.hljs-property),
+  .diff :global(.hljs-variable),
+  .diff :global(.hljs-params) {
+    color: var(--syn-attr);
+  }
+
+  .diff :global(.hljs-tag),
+  .diff :global(.hljs-name) {
+    color: var(--syn-tag);
+  }
+
+  .diff :global(.hljs-built_in),
+  .diff :global(.hljs-type),
+  .diff :global(.hljs-class) {
+    color: var(--syn-builtin);
   }
 
   .unified {
