@@ -58,3 +58,4 @@ pub mod traceroute;
 pub mod traffic_gen;
 pub mod vendor_builder;
 pub mod wake_on_lan;
+pub mod whois;

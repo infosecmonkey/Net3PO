@@ -133,6 +133,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Dig/Dig.svelte"),
   },
   {
+    id: "whois",
+    icon: "file-search",
+    name: "WHOIS / RDAP",
+    category: "Troubleshooting",
+    enabled: true,
+    load: () => import("./Whois/Whois.svelte"),
+  },
+  {
     id: "dns-benchmark",
     icon: "timer",
     name: "DNS Benchmark",
@@ -546,7 +554,7 @@ const TOOLS: ToolDef[] = [
 const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects"] },
   { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
-  { category: "Troubleshooting", tools: ["dig", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
+  { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
   { category: "Voice", tools: ["call-analyzer", "sip-tester"] },

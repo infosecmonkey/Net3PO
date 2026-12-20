@@ -122,6 +122,7 @@ use tools::traffic_gen::commands::{
 };
 use tools::vendor_builder::commands::{cisco_ftd_build, cisco_ios_build, panos_build};
 use tools::wake_on_lan::commands::{WolRegistry, wol_check, wol_interfaces, wol_send, wol_stop};
+use tools::whois::commands::whois_lookup;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -388,6 +389,7 @@ pub fn run() {
             email_open,
             email_blocklists,
             email_ip_owner,
+            whois_lookup,
             email_blocklist_check,
             wol_interfaces,
             wol_send,
