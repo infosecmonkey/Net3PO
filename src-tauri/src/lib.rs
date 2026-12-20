@@ -130,6 +130,7 @@ use tools::traffic_gen::commands::{
 use tools::vendor_builder::commands::{cisco_ftd_build, cisco_ios_build, panos_build};
 use tools::wake_on_lan::commands::{WolRegistry, wol_check, wol_interfaces, wol_send, wol_stop};
 use tools::whois::commands::whois_lookup;
+use tools::wifi_scan::commands::{wifi_location, wifi_request_location, wifi_scan};
 use tools::wireless::commands::{
     rf_convert, rf_link_budget, rf_materials, wifi_airtime, wifi_beacons, wifi_channel_check,
     wifi_channel_plan, wifi_codes, wifi_rate_table,
@@ -348,6 +349,9 @@ pub fn run() {
             wifi_airtime,
             wifi_beacons,
             wifi_codes,
+            wifi_scan,
+            wifi_location,
+            wifi_request_location,
             mib_import,
             mib_import_folder,
             mib_remove,

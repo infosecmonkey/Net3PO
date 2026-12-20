@@ -4,5 +4,9 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Net3PO talks to devices on your local network when you run a tool such as the mDNS / UPnP Browser, Ping Sweep or Port Scanner.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>macOS only shows Wi-Fi network names and BSSIDs to apps with location access. Net3PO uses it for the Wi-Fi Analyzer and never reads or stores your location.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>macOS only shows Wi-Fi network names and BSSIDs to apps with location access. Net3PO uses it for the Wi-Fi Analyzer and never reads or stores your location.</string>
 </dict>
 </plist>

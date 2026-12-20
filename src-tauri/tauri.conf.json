@@ -41,7 +41,8 @@
     "longDescription": "Desktop toolkit for network and security engineers: subnetting, regex and grep builders, DNS, port scanning, syslog and TFTP servers, SNMP, traceroute, DHCP monitoring, Fortinet commands, script decoding and SSH.",
     "macOS": {
       "signingIdentity": "-",
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "entitlements": "./Entitlements.plist"
     }
   },
   "plugins": {

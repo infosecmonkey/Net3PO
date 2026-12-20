@@ -7,6 +7,7 @@ update dialog.
 
 ## 0.4.1
 
+- New Wi-Fi Analyzer: live scan of nearby access points with signal history, a channel graph per band, and decoded beacons (real channel width, WPA2/WPA3 and PMF, Wi-Fi generation, max rate, clients and utilization, 802.11k/v/r). Uses CoreWLAN on macOS (needs location access for names), the Native Wifi API on Windows and NetworkManager on Linux. Sends APs to the Channel Planner overlap check.
 - New Wireless group: Wi-Fi Channel Planner (2.4, 5 and 6 GHz channels by domain and width, DFS and PSC marked, AP overlap check), RF Link Budget (EIRP, path loss, fade margin, Fresnel zone, dBm and dBi converter), 802.11 Rate Calculator (MCS rates for Wi-Fi 4 to 7, frame airtime, beacon overhead) and 802.11 Code Lookup (reason and status codes, EAP types, TLS alerts, NPS reason codes).
 
 ## 0.4.0

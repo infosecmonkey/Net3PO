@@ -59,4 +59,4 @@ Works the same on macOS, Windows and Linux.
 
 ## Related tools
 
-[RF Link Budget](rf-link-budget.md) · [802.11 Rate Calculator](wifi-rates.md) · [802.11 Code Lookup](wifi-codes.md)
+[Wi-Fi Analyzer](wifi-analyzer.md) · [RF Link Budget](rf-link-budget.md) · [802.11 Rate Calculator](wifi-rates.md) · [802.11 Code Lookup](wifi-codes.md)
