@@ -1,0 +1,25 @@
+# Changelog
+
+Each release reads its notes from the section for its version. The release
+build fails if the section is missing. Keep entries short: one line per
+change, written for the people using the app. They are shown in the app's
+update dialog.
+
+## 0.3.7
+
+- In-app updates now show what changed in the new version, with a link to the full release notes.
+
+## 0.3.6
+
+- Config Diff: syntax colors for FortiOS and Cisco configs, HTML/XML, Python, JSON, YAML, JavaScript/TypeScript, shell, PowerShell, SQL and more, picked automatically from the file or chosen from the new syntax menu.
+- Config Diff: Open file accepts code files (.html, .py, .json, .yaml and others) directly, with no renaming to .txt.
+
+## 0.3.5
+
+- In-app updates: Check for updates in About and Settings, opt-in check at startup; update files are signed.
+- macOS app signed and notarized by Apple.
+- Voice group: Call Analyzer and SIP Tester; PCAP clean copy keeps SIP scrubbed for carrier escalation.
+- Servers: SFTP (with legacy SCP), FTP and HTTP/HTTPS, each on one or more ports.
+- Keep results between sessions; Clear all in Ping Sweep, Obfuscator and Traffic Generator.
+- Filter builder, timezone dropdown, PAN-OS scp port, Regex and Grep export.
+- Cisco and PAN-OS command builders, serial console, ping sweep, format validator, SSH keys.

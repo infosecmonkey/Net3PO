@@ -109,6 +109,21 @@ jobs:
             d="EOF_$(openssl rand -hex 8)"
             { echo "$v<<$d"; echo "${!v}"; echo "$d"; } >> "$GITHUB_ENV"
           done
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          # A beta tag (v0.3.7-beta.1) uses the 0.3.7 section unless it has its own.
+          ver="${GITHUB_REF_NAME#v}"
+          section() { awk -v h="## $1" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d'; }
+          changes=$(section "$ver")
+          [ -n "$changes" ] || changes=$(section "${ver%%-*}")
+          if [ -z "$changes" ]; then
+            echo "::error::CHANGELOG.md has no '## $ver' section. Add one before tagging."
+            exit 1
+          fi
+          d="EOF_$(openssl rand -hex 8)"
+          { echo "changes<<$d"; echo "$changes"; echo "$d"; } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -124,17 +139,20 @@ jobs:
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
           releaseBody: |
+            **What changed**
+
+            ${{ steps.notes.outputs.changes }}
+
+            <!-- install -->
             The macOS app is signed and notarized by Apple. Windows and Linux builds are not code signed yet, so Windows warns once:
 
             **macOS** (`.dmg`, universal for Apple Silicon and Intel): open the DMG and drag Net3PO to Applications.
 
             **Windows** (`-setup.exe` recommended, or `.msi`): SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
 
-            **Updates**: from 0.3.5 on, use **Check for updates** in About or Settings. Update files are signed, and the app installs only updates signed with the Net3PO key.
-
             **Linux** (`amd64`/`x86_64` for Intel and AMD PCs, `arm64`/`aarch64` for ARM, including VMs on Apple Silicon Macs; check with `uname -m`): `.deb` for Ubuntu and Debian (`sudo apt install ./Net3PO_*.deb`), `.rpm` for RHEL and Fedora (`sudo dnf install ./Net3PO-*.rpm`), or the `.AppImage` (`chmod +x` it and run).
 
-            **Updates:** from this version on, About > **Check for updates** installs new versions in place on macOS, Windows and the Linux AppImage (`.deb` and `.rpm` installs get a link to the new release instead). Settings has an option to check when the app starts; it is off by default.
+            **Updates:** from 0.3.5 on, About > **Check for updates** installs new versions in place on macOS, Windows and the Linux AppImage (`.deb` and `.rpm` installs get a link to the new release instead). Update files are signed, and the app installs only updates signed with the Net3PO key. Settings has an option to check when the app starts; it is off by default.
 
             A few tools need extra privileges on some systems (for example Syslog or TFTP on their standard ports on Linux); the tool explains what it needs.
 

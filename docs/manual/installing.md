@@ -84,7 +84,8 @@ only. See each tool's **Platform notes**.
 ## Updating and uninstalling
 
 **Check for updates** in About (or in Settings > Updates) asks GitHub for the latest release.
-If there is a newer version, it shows the version and release notes; **Install and restart**
+If there is a newer version, it shows the version and a list of what changed, with a link to the
+full release notes; **Install and restart**
 downloads it, checks it against Net3PO's signing key, installs it and restarts the app. This
 works on macOS, Windows and the Linux AppImage. Copies installed from a `.deb` or `.rpm` show
 **Open release page** instead, because the package manager has to install the new version.
