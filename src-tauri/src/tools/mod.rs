@@ -5,6 +5,7 @@ pub mod call_analyzer;
 pub mod cert_convert;
 pub mod cidr_planner;
 pub mod config_diff;
+pub mod config_templates;
 pub mod conn_monitor;
 pub mod debug_flow;
 pub mod dhcp_monitor;

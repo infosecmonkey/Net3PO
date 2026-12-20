@@ -58,6 +58,7 @@ export const KEYWORDS: Record<string, string> = {
   "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard",
   "timestamp-converter": "timestamp epoch unix time date convert",
   "hash-calculator": "hash md5 sha1 sha256 sha512 checksum",
+  "config-templates": "jinja jinja2 j2 template templating config configuration generator render csv yaml json variables bulk mass deploy ansible ipaddr netmask wildcard automation per device",
   "cidr-planner": "cloud cidr planner vpc vnet vcn subnet subnetting aws azure gcp google oracle oci availability zone az ip address plan terraform reserved addresses ipam tier carve",
   "wifi-survey": "wifi wi-fi wlan site survey heatmap heat map floor plan coverage signal rssi snr noise roaming co-channel interference predictive walk",
   "wifi-analyzer": "wifi wi-fi wlan analyzer scanner scan access point ap ssid bssid rssi signal strength channel graph survey beacon security wpa3 interference neighbors",
