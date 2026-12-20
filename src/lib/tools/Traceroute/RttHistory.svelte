@@ -10,8 +10,10 @@
     height?: number;
     axis?: boolean;
     label: string;
+    /** Title when this graph is offered for export. */
+    chart?: string;
   }
-  let { history, top, height = 44, axis = false, label }: Props = $props();
+  let { history, top, height = 44, axis = false, label, chart }: Props = $props();
 
   const M = $derived(axis ? { top: 10, right: 12, bottom: 22, left: 40 } : { top: 4, right: 4, bottom: 6, left: 4 });
 
@@ -61,6 +63,7 @@
 
 <div class="wrap" bind:clientWidth={width}>
   <svg
+    data-chart={chart}
     {width}
     {height}
     role="img"

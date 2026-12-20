@@ -384,7 +384,7 @@
     {/if}
 
     {#if c}
-      <svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Throughput per second">
+      <svg data-chart="Throughput per second" class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Throughput per second">
         {#each [0, 0.5, 1] as f (f)}
           <line x1={PAD.l} x2={W - PAD.r} y1={c.y(c.maxV * f)} y2={c.y(c.maxV * f)} class="grid-line" />
           <text x={PAD.l - 6} y={c.y(c.maxV * f) + 4} class="axis" text-anchor="end">{rate(c.maxV * f)}</text>

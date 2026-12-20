@@ -92,7 +92,7 @@
   onkeydown={onKey}
   onblur={() => (hover = null)}
 >
-  <svg width={width} height={HEIGHT} aria-hidden="true">
+  <svg data-chart="Path latency" width={width} height={HEIGHT} aria-hidden="true">
     {#each scale.ticks as t (t)}
       <line class="grid" x1={M.left} x2={M.left + plotW} y1={y(t)} y2={y(t)} />
       <text class="tick" x={M.left - 8} y={y(t) + 4} text-anchor="end">{t}</text>

@@ -3866,6 +3866,7 @@ dependencies = [
  "pcap-parser",
  "pdf-writer",
  "pkcs8",
+ "png",
  "quick-xml",
  "rand 0.10.3",
  "rcgen",

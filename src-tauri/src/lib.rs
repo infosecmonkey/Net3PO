@@ -11,7 +11,7 @@ use projects::commands::{
     project_delete, project_export, project_get, project_list, project_note_delete,
     project_note_save, project_redact_preview, project_update,
 };
-use report::commands::{report_export, report_redact_preview};
+use report::commands::{report_export, report_redact_preview, report_save_image};
 use store::commands::{StoreLock, store_load, store_save};
 use tools::call_analyzer::commands::{
     CallRegistry, call_cancel, call_close, call_detail, call_message, call_open, call_save_audio,
@@ -242,6 +242,7 @@ pub fn run() {
             diff_save,
             report_export,
             report_redact_preview,
+            report_save_image,
             ssh_connect,
             ssh_write,
             ssh_resize,

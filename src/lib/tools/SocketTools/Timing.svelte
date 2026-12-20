@@ -88,7 +88,7 @@
     <span class="muted small">{addr} · {attempts.length} attempt{attempts.length === 1 ? "" : "s"}</span>
     <ExportMenu build={() => buildTimingReport(`${host}:${port}`, addr, log, stats)} name="tcp-timing" disabled={running} />
   </div>
-  <svg class="spark" viewBox="0 0 {Math.max(attempts.length, 1) * 6} 40" preserveAspectRatio="none" role="img" aria-label="Connect times">
+  <svg data-chart="Connect times" class="spark" viewBox="0 0 {Math.max(attempts.length, 1) * 6} 40" preserveAspectRatio="none" role="img" aria-label="Connect times">
     {#each attempts as a, i (a.seq)}
       {@const h = a.outcome === "connected" ? Math.max(2, (a.ms / maxMs) * 38) : 38}
       <rect x={i * 6} y={40 - h} width="5" height={h} class={a.outcome} />

@@ -326,7 +326,7 @@
           <button class="wl-link" onclick={toPlanner} title="Check these APs for overlap in the Wi-Fi Channel Planner">Check in Channel Planner</button>
         </div>
         <div bind:clientWidth={graphW}>
-          <svg width={graphW} height={G_H} role="img" aria-label="Access points by channel">
+          <svg data-chart="Channels, {graphBand} GHz" width={graphW} height={G_H} role="img" aria-label="Access points by channel">
             {#each [-30, -50, -67, -80, -90] as d (d)}
               <line x1={G_PAD.l} x2={graphW - G_PAD.r} y1={gy(d)} y2={gy(d)} class="grid" />
               <text x={G_PAD.l - 4} y={gy(d) + 3} class="axis" text-anchor="end">{d}</text>
@@ -362,7 +362,7 @@
           {#if pinned.length}<button class="wl-link" onclick={() => (pinned = [])}>Unpin all</button>{/if}
         </div>
         <div bind:clientWidth={histW}>
-          <svg width={histW} height={H_H} role="img" aria-label="Signal history">
+          <svg data-chart="Signal over time" width={histW} height={H_H} role="img" aria-label="Signal history">
             {#each [-30, -50, -67, -80, -90] as d (d)}
               <line x1={H_PAD.l} x2={histW - H_PAD.r} y1={hy(d)} y2={hy(d)} class="grid" class:target={d === -67} />
               <text x={H_PAD.l - 4} y={hy(d) + 3} class="axis" text-anchor="end">{d}</text>

@@ -74,7 +74,25 @@ pub enum Block {
     Notes {
         items: Vec<NoteEntry>,
     },
+    /// A graph captured from a tool panel. `svg` is a self-contained SVG
+    /// document (empty for raster-only pictures such as heatmaps) and `png`
+    /// is the same picture as base64 PNG. `width` and `height` are the
+    /// on-screen size in CSS pixels, used for the aspect ratio.
+    Chart {
+        title: String,
+        #[serde(default)]
+        svg: String,
+        #[serde(default)]
+        png: String,
+        width: u32,
+        height: u32,
+    },
 }
+
+/// Cap on one chart's SVG plus base64 PNG, in bytes.
+pub const MAX_CHART_BYTES: usize = 12_000_000;
+/// Cap on the number of charts in one report.
+pub const MAX_CHARTS: usize = 64;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct NoteEntry {
@@ -164,6 +182,37 @@ pub enum ReportError {
     Empty,
     #[error("report is too large ({got} bytes of text, limit {limit})")]
     TooLarge { got: usize, limit: usize },
+    #[error("graph \"{0}\" is too large (limit {MAX_CHART_BYTES} bytes)")]
+    ChartTooLarge(String),
+    #[error("too many graphs (limit {MAX_CHARTS})")]
+    TooManyCharts,
+    #[error("graph \"{0}\" has no picture")]
+    ChartEmpty(String),
+}
+
+/// Every chart block in the report, in order.
+pub fn charts(report: &Report) -> impl Iterator<Item = &Block> {
+    report
+        .sections
+        .iter()
+        .flat_map(|s| s.blocks.iter())
+        .filter(|b| matches!(b, Block::Chart { .. }))
+}
+
+/// Sidecar file name for chart `index` (0-based) of a Markdown or text export
+/// saved as `stem`.
+pub fn chart_file(stem: &str, index: usize) -> String {
+    format!("{stem}-graph-{}.png", index + 1)
+}
+
+/// Decoded PNG bytes of a chart, or None when it has no usable PNG.
+pub fn chart_png(png: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let data = png.strip_prefix("data:image/png;base64,").unwrap_or(png);
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data.trim())
+        .ok()?;
+    bytes.starts_with(b"\x89PNG\r\n\x1a\n").then_some(bytes)
 }
 
 /// Total bytes of text in the report.
@@ -190,6 +239,8 @@ pub fn text_size(report: &Report) -> usize {
                 Block::Notes { items } => {
                     items.iter().map(|n| n.heading.len() + n.text.len()).sum()
                 }
+                // Picture data has its own cap in `validate`.
+                Block::Chart { title, .. } => title.len(),
             };
         }
     }
@@ -208,18 +259,60 @@ pub fn validate(report: &Report) -> Result<(), ReportError> {
             limit: MAX_REPORT_BYTES,
         });
     }
+    let mut count = 0;
+    for b in charts(report) {
+        let Block::Chart {
+            title, svg, png, ..
+        } = b
+        else {
+            continue;
+        };
+        count += 1;
+        if count > MAX_CHARTS {
+            return Err(ReportError::TooManyCharts);
+        }
+        if svg.len() + png.len() > MAX_CHART_BYTES {
+            return Err(ReportError::ChartTooLarge(title.clone()));
+        }
+        if svg.trim().is_empty() && png.trim().is_empty() {
+            return Err(ReportError::ChartEmpty(title.clone()));
+        }
+    }
     Ok(())
 }
 
-/// Render a report to bytes in the given format.
+/// Render a report to bytes in the given format, without sidecar files.
+#[cfg(test)]
 pub fn render(report: &Report, format: Format) -> Result<Vec<u8>, ReportError> {
+    render_files(report, format, "report").map(|(main, _)| main)
+}
+
+/// Render `report` for saving as `stem` plus sidecar files: Markdown and
+/// text exports reference each graph as a PNG saved next to the report.
+/// Returns the main file and `(file name, bytes)` pairs.
+pub fn render_files(
+    report: &Report,
+    format: Format,
+    stem: &str,
+) -> Result<(Vec<u8>, Vec<(String, Vec<u8>)>), ReportError> {
     validate(report)?;
-    Ok(match format {
+    let main = match format {
         Format::Html => html::render(report).into_bytes(),
-        Format::Markdown => markdown::render(report).into_bytes(),
-        Format::Text => text::render(report).into_bytes(),
+        Format::Markdown => markdown::render_named(report, stem).into_bytes(),
+        Format::Text => text::render_named(report, stem).into_bytes(),
         Format::Pdf => pdf::render(report),
-    })
+    };
+    let mut side = Vec::new();
+    if matches!(format, Format::Markdown | Format::Text) {
+        for (i, b) in charts(report).enumerate() {
+            if let Block::Chart { png, .. } = b
+                && let Some(bytes) = chart_png(png)
+            {
+                side.push((chart_file(stem, i), bytes));
+            }
+        }
+    }
+    Ok((main, side))
 }
 
 /// Footer line used by every format.
@@ -313,7 +406,7 @@ pub fn sample() -> Report {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     #[test]
@@ -396,6 +489,85 @@ mod tests {
         let parted = String::from_utf8_lossy(&render(&r, Format::Pdf).unwrap()).into_owned();
         assert!(plain.contains("/Count 1"));
         assert!(parted.contains("/Count 2"));
+    }
+
+    /// A 2x1 PNG, one red pixel and one transparent, base64.
+    pub const TINY_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8AARAwMAAz8Af9c/RSVAAAAAElFTkSuQmCC";
+
+    /// A chart block with both pictures.
+    pub fn chart(title: &str) -> Block {
+        Block::Chart {
+            title: title.to_string(),
+            svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"1\"></svg>"
+                .to_string(),
+            png: TINY_PNG.to_string(),
+            width: 200,
+            height: 100,
+        }
+    }
+
+    #[test]
+    fn charts_render_in_every_format() {
+        let mut r = sample();
+        r.sections[0].blocks.push(chart("RSSI <history>"));
+        r.sections[0].blocks.push(Block::Chart {
+            title: "Broken".to_string(),
+            svg: String::new(),
+            png: "bm90IGEgcG5n".to_string(),
+            width: 10,
+            height: 10,
+        });
+        let (html, side) = render_files(&r, Format::Html, "x").unwrap();
+        let html = String::from_utf8(html).unwrap();
+        assert!(html.contains("<img src=\"data:image/svg+xml;base64,"));
+        assert!(html.contains("alt=\"RSSI &lt;history&gt;\""));
+        assert!(side.is_empty());
+        let (txt, side) = render_files(&r, Format::Text, "scan").unwrap();
+        let txt = String::from_utf8(txt).unwrap();
+        assert!(txt.contains("[Graph: RSSI <history>, see scan-graph-1.png]"));
+        assert!(txt.contains("[Graph: Broken]"));
+        assert_eq!(side.len(), 1);
+        assert_eq!(side[0].0, "scan-graph-1.png");
+        assert!(side[0].1.starts_with(b"\x89PNG"));
+        let (pdf, _) = render_files(&r, Format::Pdf, "x").unwrap();
+        let pdf = String::from_utf8_lossy(&pdf);
+        assert!(pdf.contains("/Im1"));
+        assert_eq!(pdf.matches("/Subtype /Image").count(), 1);
+    }
+
+    #[test]
+    fn chart_limits() {
+        let mut r = sample();
+        r.sections[0].blocks.push(Block::Chart {
+            title: "big".to_string(),
+            svg: "x".repeat(MAX_CHART_BYTES + 1),
+            png: String::new(),
+            width: 1,
+            height: 1,
+        });
+        assert_eq!(
+            validate(&r),
+            Err(ReportError::ChartTooLarge("big".to_string()))
+        );
+        let mut r = sample();
+        r.sections[0].blocks.push(Block::Chart {
+            title: "none".to_string(),
+            svg: " ".to_string(),
+            png: String::new(),
+            width: 1,
+            height: 1,
+        });
+        assert_eq!(
+            validate(&r),
+            Err(ReportError::ChartEmpty("none".to_string()))
+        );
+        let mut r = sample();
+        for _ in 0..=MAX_CHARTS {
+            r.sections[0].blocks.push(chart("c"));
+        }
+        assert_eq!(validate(&r), Err(ReportError::TooManyCharts));
+        assert!(chart_png("data:image/png;base64,").is_none());
+        assert!(chart_png(&format!("data:image/png;base64,{TINY_PNG}")).is_some());
     }
 
     #[test]

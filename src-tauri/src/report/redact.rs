@@ -1751,6 +1751,12 @@ impl<'a> Redactor<'a> {
                     n.text = self.text(&n.text);
                 }
             }
+            // Text drawn inside a picture cannot be redacted reliably.
+            Block::Chart { .. } => {
+                *b = Block::Paragraph {
+                    text: "Graph left out of the redacted copy.".to_string(),
+                };
+            }
         }
     }
 }

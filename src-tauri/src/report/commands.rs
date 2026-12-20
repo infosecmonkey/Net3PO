@@ -33,8 +33,40 @@ pub fn write_report(
         }
         None => report,
     };
-    let bytes = core::render(report, format).map_err(|e| e.to_string())?;
+    let file = std::path::Path::new(path);
+    let stem = file
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("report");
+    let (bytes, side) = core::render_files(report, format, stem).map_err(|e| e.to_string())?;
     std::fs::write(path, &bytes).map_err(|e| format!("could not write {path}: {e}"))?;
+    let dir = file.parent().unwrap_or(std::path::Path::new("."));
+    for (name, data) in side {
+        let p = dir.join(&name);
+        std::fs::write(&p, &data).map_err(|e| format!("could not write {}: {e}", p.display()))?;
+    }
+    Ok(bytes.len())
+}
+
+/// Largest picture `report_save_image` writes.
+const MAX_IMAGE_FILE: usize = 16_000_000;
+
+/// Save one graph on its own: `kind` "svg" writes `data` as SVG text and
+/// "png" decodes `data` from base64 PNG. The path comes from a save dialog.
+#[tauri::command]
+pub fn report_save_image(path: String, kind: String, data: String) -> Result<usize, String> {
+    if data.len() > MAX_IMAGE_FILE {
+        return Err(format!(
+            "picture is too large (limit {MAX_IMAGE_FILE} bytes)"
+        ));
+    }
+    let bytes = match kind.as_str() {
+        "svg" if data.trim_start().starts_with("<svg") => data.into_bytes(),
+        "png" => core::chart_png(&data).ok_or("not a PNG picture")?,
+        _ => return Err("unsupported picture".to_string()),
+    };
+    std::fs::write(&path, &bytes).map_err(|e| format!("could not write {path}: {e}"))?;
     Ok(bytes.len())
 }
 
