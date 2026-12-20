@@ -59,6 +59,10 @@ use tools::lldp::commands::{LldpRegistry, lldp_listen, lldp_read_file, lldp_stat
 use tools::mac_vendor::commands::{
     mac_db_check, mac_db_download, mac_db_info, mac_db_reset, mac_lookup,
 };
+use tools::mib_browser::commands::{
+    MibLibrary, mib_children, mib_detail, mib_import, mib_import_folder, mib_library, mib_remove,
+    mib_search,
+};
 use tools::mtu_calc::commands::mtu_calculate;
 use tools::net_snapshot::commands::{
     snap_compare, snap_delete, snap_export_file, snap_get, snap_import_file, snap_label, snap_list,
@@ -138,6 +142,7 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 tools::mac_vendor::set_data_dir(dir);
             }
+            tools::mib_browser::commands::load_at_startup(app.handle());
             #[cfg(target_os = "macos")]
             quit::install_menu(app.handle())?;
             Ok(())
@@ -162,6 +167,7 @@ pub fn run() {
         .manage(SocketRegistry::default())
         .manage(SyslogRegistry::default())
         .manage(TrapRegistry::default())
+        .manage(MibLibrary::default())
         .manage(TftpRegistry::default())
         .manage(FtpRegistry::default())
         .manage(HttpRegistry::default())
@@ -325,6 +331,13 @@ pub fn run() {
             snmp_walk_cancel,
             snmp_load_mib,
             snmp_trap_start,
+            mib_library,
+            mib_import,
+            mib_import_folder,
+            mib_remove,
+            mib_children,
+            mib_detail,
+            mib_search,
             snmp_trap_stop,
             snmp_trap_test,
             snmp_mib_info,

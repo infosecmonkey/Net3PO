@@ -367,6 +367,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./SnmpWalk/SnmpWalk.svelte"),
   },
   {
+    id: "mib-browser",
+    icon: "book-open",
+    name: "MIB Browser",
+    category: "Discovery and SNMP",
+    enabled: true,
+    load: () => import("./MibBrowser/MibBrowser.svelte"),
+  },
+  {
     id: "snmp-sweep",
     icon: "scan-search",
     name: "SNMP Sweep",
@@ -571,7 +579,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects"] },
   { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
   { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
-  { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "trap-receiver", "port-mapper", "dhcp-monitor", "service-browser"] },
+  { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "mib-browser", "snmp-sweep", "trap-receiver", "port-mapper", "dhcp-monitor", "service-browser"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
   { category: "Voice", tools: ["call-analyzer", "sip-tester"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },

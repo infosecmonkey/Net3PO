@@ -20,7 +20,7 @@ Windows and Linux.
 
 **Troubleshooting:** [Dig](tools/dig.md) · [WHOIS / RDAP](tools/whois.md) · [DNS Benchmark](tools/dns-benchmark.md) · [NTP Checker](tools/ntp-checker.md) · [Ping Sweep](tools/ping-sweep.md) · [Port Scanner](tools/port-scanner.md) · [Visual Traceroute](tools/traceroute.md) · [HTTP Troubleshooter](tools/http-troubleshooter.md) · [Traffic Generator](tools/traffic-generator.md) · [Socket Tools](tools/socket-tools.md) · [Connectivity Monitor](tools/conn-monitor.md) · [Throughput Tester](tools/iperf.md) · [Network Snapshot](tools/net-snapshot.md) · [Wake-on-LAN](tools/wake-on-lan.md)
 
-**Discovery and SNMP:** [LLDP / CDP Neighbors](tools/lldp.md) · [SNMP Walk](tools/snmp-walk.md) · [SNMP Sweep](tools/snmp-sweep.md) · [SNMP Trap Receiver](tools/trap-receiver.md) · [Switch Port Mapper](tools/port-mapper.md) · [DHCP Monitor](tools/dhcp-monitor.md) · [mDNS / UPnP Browser](tools/service-browser.md)
+**Discovery and SNMP:** [LLDP / CDP Neighbors](tools/lldp.md) · [SNMP Walk](tools/snmp-walk.md) · [MIB Browser](tools/mib-browser.md) · [SNMP Sweep](tools/snmp-sweep.md) · [SNMP Trap Receiver](tools/trap-receiver.md) · [Switch Port Mapper](tools/port-mapper.md) · [DHCP Monitor](tools/dhcp-monitor.md) · [mDNS / UPnP Browser](tools/service-browser.md)
 
 **Servers:** [Syslog Server](tools/syslog-server.md) · [TFTP Server](tools/tftp-server.md) · [SFTP Server](tools/sftp-server.md) · [FTP Server](tools/ftp-server.md) · [HTTP Server](tools/http-server.md)
 

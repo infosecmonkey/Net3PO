@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use snmp2::v3::{Auth, AuthProtocol, Cipher, Security};
-use snmp2::{Oid, SyncSession, Value};
+use snmp2::{Oid, SyncSession};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -94,13 +94,18 @@ pub struct MibInfo {
     pub total: usize,
 }
 
-/// Load a MIB file into the shared registry; returns names added and the total.
+/// Import a MIB file into the MIB library (kept across restarts and shared
+/// with the MIB browser and trap receiver); returns the registry size.
 #[tauri::command]
-pub fn snmp_load_mib(state: State<'_, MibState>, path: String) -> Result<MibInfo, String> {
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("could not read {path}: {e}"))?;
-    let mut mib = state.0.lock().unwrap();
-    mib.load_mib(&text);
-    Ok(MibInfo { total: mib.len() })
+pub fn snmp_load_mib(
+    app: tauri::AppHandle,
+    state: State<'_, MibState>,
+    path: String,
+) -> Result<MibInfo, String> {
+    crate::tools::mib_browser::commands::import_one(&app, &path)?;
+    Ok(MibInfo {
+        total: state.0.lock().unwrap().len(),
+    })
 }
 
 /// Current size of the MIB registry.
@@ -234,8 +239,9 @@ fn run_walk(
                     break pdu
                         .varbinds
                         .map(|(oid, val)| {
-                            let (vt, v) = format_value(&val);
-                            (oid_to_vec(&oid), vt, v)
+                            let arcs = oid_to_vec(&oid);
+                            let (vt, v) = super::core::format_value(&val, &arcs, &mib);
+                            (arcs, vt, v)
                         })
                         .collect();
                 }
@@ -395,42 +401,6 @@ fn dotted(oid: &[u32]) -> String {
         .map(|n| n.to_string())
         .collect::<Vec<_>>()
         .join(".")
-}
-
-/// Return (type label, display value) for a varbind value.
-fn format_value(val: &Value) -> (String, String) {
-    if let Value::OctetString(bytes) = val {
-        return ("OctetString".to_string(), render_octets(bytes));
-    }
-    let dbg = format!("{val:?}");
-    let ty = dbg
-        .split(['(', ' '])
-        .next()
-        .unwrap_or(&dbg)
-        .trim()
-        .to_string();
-    let value = match (dbg.find('('), dbg.rfind(')')) {
-        (Some(a), Some(b)) if b > a => dbg[a + 1..b].to_string(),
-        _ => dbg.clone(),
-    };
-    (ty, value)
-}
-
-/// Printable octet strings render as text; anything else as hex bytes.
-fn render_octets(bytes: &[u8]) -> String {
-    let printable = !bytes.is_empty()
-        && bytes
-            .iter()
-            .all(|b| *b == b'\t' || *b == b'\n' || *b == b'\r' || (0x20..=0x7e).contains(b));
-    if printable {
-        String::from_utf8_lossy(bytes).into_owned()
-    } else {
-        bytes
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
 }
 
 #[cfg(test)]
