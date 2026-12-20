@@ -111,7 +111,10 @@ pub struct RenderResult {
     pub template_error: Option<Problem>,
     pub rows: Vec<RowOut>,
     /// Variables the template reads.
+    /// Variables the template reads, in order of first use.
     pub used: Vec<String>,
+    /// Keys set in the common variables.
+    pub common_keys: Vec<String>,
     /// Variables in the data (row columns and common keys).
     pub available: Vec<String>,
     /// Used by the template but not in the data.
@@ -282,6 +285,23 @@ fn parse_common(text: &str) -> Result<Row, TemplateError> {
     }
 }
 
+/// Byte offset of the first use of `name` as a whole word, or the end.
+fn first_use(text: &str, name: &str) -> usize {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut from = 0;
+    while let Some(i) = text[from..].find(name) {
+        let at = from + i;
+        let end = at + name.len();
+        let before = text[..at].chars().next_back();
+        let after = text[end..].chars().next();
+        if !before.is_some_and(word) && !after.is_some_and(word) {
+            return at;
+        }
+        from = end;
+    }
+    text.len()
+}
+
 fn is_identifier(s: &str) -> bool {
     let mut c = s.chars();
     c.next()
@@ -435,7 +455,10 @@ pub fn render(req: &RenderRequest) -> Result<RenderResult, TemplateError> {
         .cloned()
         .collect();
     out.odd_names = cols.iter().filter(|c| !is_identifier(c)).cloned().collect();
-    out.used = used.into_iter().collect();
+    let mut ordered: Vec<String> = used.into_iter().collect();
+    ordered.sort_by_key(|v| first_use(&req.template, v));
+    out.used = ordered;
+    out.common_keys = common.keys().cloned().collect();
     out.available = available;
 
     // No rows: render once with the common variables, as a preview.
@@ -605,7 +628,8 @@ mod tests {
             "hostname sw2\ninterface vlan20\n ip address 198.51.100.1 255.255.255.128\n"
         );
         assert_eq!(r.rows[0].file_name, "sw1.txt");
-        assert_eq!(r.used, vec!["hostname", "ip", "vlan"]);
+        assert_eq!(r.used, vec!["hostname", "vlan", "ip"]);
+        assert_eq!(first_use("x hostnames hostname", "hostname"), 12);
         assert!(r.missing.is_empty() && r.unused.is_empty());
     }
 

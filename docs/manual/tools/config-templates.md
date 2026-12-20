@@ -57,6 +57,7 @@ Other useful built-in filters: `split(";")` for a list in one CSV cell, `default
 ## Library and files
 
 - **Save to library** keeps the template and its file name pattern in the app, under the name you type. Saving with the same name updates it.
+- **Download CSV template** (or YAML or JSON, following the Rows format) saves a file whose columns are the variables the template reads, in order of first use, without the ones set in Common variables. Fill it in a spreadsheet and open it as the rows.
 - **Open .j2** and **Save .j2** read and write template files. **Open file** next to Rows or Common variables reads CSV, YAML or JSON; the rows format follows the file extension.
 - **Save each to a folder** lists any files that already exist and asks whether to overwrite them or keep them and save only the new ones.
 

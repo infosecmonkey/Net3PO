@@ -11,6 +11,7 @@ export interface RenderResult {
   templateError: Problem | null;
   rows: RowOut[];
   used: string[];
+  commonKeys: string[];
   available: string[];
   missing: string[];
   unused: string[];

@@ -189,6 +189,31 @@
     }
   }
 
+  /** Variables a row needs: what the template reads, less the common ones. */
+  const rowVars = $derived((result?.used ?? []).filter((v) => !result?.commonKeys.includes(v)));
+
+  async function downloadRowsTemplate() {
+    const vars = rowVars;
+    if (!vars.length) return;
+    const yaml = st.rowsFormat !== "csv";
+    const ext = st.rowsFormat === "json" ? "json" : yaml ? "yaml" : "csv";
+    const contents =
+      st.rowsFormat === "json"
+        ? JSON.stringify([Object.fromEntries(vars.map((v) => [v, ""]))], null, 2) + "\n"
+        : yaml
+          ? vars.map((v, i) => `${i ? "  " : "- "}${v}: `).join("\n") + "\n"
+          : vars.join(",") + "\n" + ",".repeat(vars.length - 1) + "\n";
+    const stem = (libName.trim() || "template").replace(/[^\w.-]+/g, "-");
+    const path = await save({ defaultPath: `${stem}-rows.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (!path) return;
+    try {
+      await invoke("templates_save_text", { path, contents });
+      note = `Saved a ${ext.toUpperCase()} template with ${vars.length} ${vars.length === 1 ? "column" : "columns"} to ${path}`;
+    } catch (e) {
+      note = String(e);
+    }
+  }
+
   const lineCount = $derived(st.template.split("\n").length);
   const errLine = $derived(result?.templateError?.line ?? current?.error?.line ?? null);
 </script>
@@ -257,6 +282,12 @@
           {#each FORMATS as f (f.id)}<button class:on={st.rowsFormat === f.id} onclick={() => (st.rowsFormat = f.id)}>{f.label}</button>{/each}
         </div>
         <button class="wl-link" onclick={() => openFile("rows")}>Open file</button>
+        <button
+          class="wl-link"
+          onclick={downloadRowsTemplate}
+          disabled={!rowVars.length}
+          title={rowVars.length ? `Columns: ${rowVars.join(", ")}` : "Write a template first; its variables become the columns"}
+        >Download {fmt.label} template</button>
       </div>
       <textarea class="code rows" bind:value={st.rows} spellcheck="false" placeholder={fmt.hint}></textarea>
       <div class="head">
