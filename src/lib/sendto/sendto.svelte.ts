@@ -39,6 +39,7 @@ export const TARGETS: Target[] = [
   { tool: "encoder-workbench", label: "Encoder Workbench", accepts: ["text"] },
   { tool: "hash-calculator", label: "Hash Calculator", accepts: ["hash", "text"] },
   { tool: "regex-builder", label: "Regex Builder (as sample text)", accepts: ["text"] },
+  { tool: "cron-builder", label: "Cron and Timer Builder", accepts: ["text"] },
 ];
 
 /** The value a target would get from a selection, or null if it takes none of them. */

@@ -8,6 +8,7 @@ update dialog.
 ## 0.4.6
 
 - New Certificate Expiry Watch (Systems): check a saved list of TLS endpoints (STARTTLS for SMTP, IMAP, POP3 and FTP by scheme or port), with warn and fail days, untrusted chains, name mismatches and intermediates that expire first, worst first, re-check while open, and CSV or report export.
+- New Cron and Timer Builder (new Systems group): build or paste a cron or systemd OnCalendar schedule, read it in plain English with the next runs in any time zone (DST skips and repeats marked), convert between the two, explain a whole crontab line by line, and write a crontab line, systemd timer and service, Kubernetes CronJob or Windows schtasks command.
 
 ## 0.4.5
 

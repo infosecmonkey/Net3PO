@@ -34,6 +34,7 @@ export const KEYWORDS: Record<string, string> = {
   iperf: "iperf iperf3 throughput bandwidth speed test",
   "health-report": "client health check ticket helpdesk dhcp apipa gateway dns wifi proxy pac wpad captive portal public ip isp clock ntp vpn pdf",
   "cert-watch": "certificate expiry expiration ssl tls cert monitor watch list days left starttls smtp ldaps renew",
+  "cron-builder": "cron crontab systemd timer oncalendar schedule next run kubernetes cronjob schtasks task scheduler quartz",
   "net-snapshot": "network snapshot interfaces routes arp ip config ipconfig ifconfig",
   "wake-on-lan": "wake on lan wol magic packet",
   lldp: "lldp cdp neighbors switch discovery topology",
