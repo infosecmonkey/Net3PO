@@ -20,6 +20,7 @@ const HOST: ValueKind[] = ["ipv4", "ipv6", "domain"];
 export const TARGETS: Target[] = [
   { tool: "dig", label: "Dig", accepts: ["domain", "ipv4", "ipv6"] },
   { tool: "dns-analyzer", label: "DNS Analyzer", accepts: ["domain"] },
+  { tool: "whois", label: "WHOIS / RDAP", accepts: ["asn", "cidr4", "cidr6", "ipv4", "ipv6", "domain"] },
   { tool: "traceroute", label: "Visual Traceroute", accepts: ["ipv4", "domain"] },
   { tool: "port-scanner", label: "Port Scanner", accepts: ["cidr4", ...HOST] },
   { tool: "ping-sweep", label: "Ping Sweep", accepts: ["cidr4", "ipv4", "ipv6"] },

@@ -26,6 +26,8 @@ nothing anywhere unless you click a button that does a network job.
 - **Optional online lookups** are separate buttons and say what they contact. For example the
   Email Header Analyzer can look up a sending IP in the regional internet registry (RDAP);
   without the click, header analysis stays offline.
+- **WHOIS / RDAP** asks the registry's RDAP server (or WHOIS on port 43) about what you typed,
+  and, with its routing check on, RIPEstat (`stat.ripe.net`). Only when you click **Look up**.
 - **Update checks** happen only when you click **Check for updates**, or at startup if you
   turned that on in Settings (off by default). The check downloads a small `latest.json` file
   from the project's GitHub releases; an update is downloaded only when you click **Install

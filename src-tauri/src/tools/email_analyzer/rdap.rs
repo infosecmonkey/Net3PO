@@ -66,7 +66,8 @@ pub struct RdapNetwork {
     pub last_changed: String,
 }
 
-fn clip(s: &str) -> String {
+/// Trim and cap a string from an RDAP answer.
+pub fn clip(s: &str) -> String {
     let s = s.trim();
     match s.char_indices().nth(MAX_STR) {
         Some((i, _)) => format!("{}...", &s[..i]),
@@ -74,14 +75,16 @@ fn clip(s: &str) -> String {
     }
 }
 
-fn str_at(v: &Value, key: &str) -> String {
+/// A string field, trimmed and capped; empty when missing.
+pub fn str_at(v: &Value, key: &str) -> String {
     v.get(key)
         .and_then(Value::as_str)
         .map(clip)
         .unwrap_or_default()
 }
 
-fn push_unique(list: &mut Vec<String>, s: String) {
+/// Add a non-empty value once, up to the list limit.
+pub fn push_unique(list: &mut Vec<String>, s: String) {
     if !s.is_empty() && list.len() < MAX_LIST && !list.contains(&s) {
         list.push(s);
     }
@@ -130,7 +133,7 @@ fn read_entity(e: &Value) -> RdapContact {
 }
 
 /// Depth-first walk of `entities`, bounded in depth and count.
-fn collect_entities(v: &Value, depth: usize, out: &mut Vec<RdapContact>) {
+pub fn collect_entities(v: &Value, depth: usize, out: &mut Vec<RdapContact>) {
     if depth >= MAX_ENTITY_DEPTH {
         return;
     }
@@ -146,7 +149,8 @@ fn collect_entities(v: &Value, depth: usize, out: &mut Vec<RdapContact>) {
     }
 }
 
-fn event_date(v: &Value, action: &str) -> String {
+/// Date of the first event with this action ("registration", "expiration").
+pub fn event_date(v: &Value, action: &str) -> String {
     v.get("events")
         .and_then(Value::as_array)
         .and_then(|evs| {

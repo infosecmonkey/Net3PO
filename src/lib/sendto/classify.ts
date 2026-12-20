@@ -13,6 +13,7 @@ export type ValueKind =
   | "email"
   | "hash"
   | "epoch"
+  | "asn"
   | "text";
 
 /** One thing found in a selection. */
@@ -34,6 +35,7 @@ export const KIND_LABEL: Record<ValueKind, string> = {
   email: "Email address",
   hash: "Hash",
   epoch: "Timestamp",
+  asn: "AS number",
   text: "Text",
 };
 
@@ -191,6 +193,8 @@ function single(s: string): Value[] {
     const h = hostValue(hostPort[1], port(hostPort[2]));
     return h ? [h] : [];
   }
+  const asn = /^AS(\d{1,10})$/i.exec(s);
+  if (asn && Number(asn[1]) <= 4294967295) return [{ kind: "asn", value: `AS${Number(asn[1])}` }];
   if (/^([0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128})$/i.test(s)) return [{ kind: "hash", value: s.toLowerCase() }];
   // Unix time in seconds (2001 to 2286), milliseconds or microseconds.
   if (/^(\d{10}|\d{13}|\d{16})(\.\d+)?$/.test(s)) return [{ kind: "epoch", value: s }];

@@ -21,6 +21,7 @@ export const KEYWORDS: Record<string, string> = {
   "script-decoder": "script powershell base64 obfuscated decode malware deobfuscate",
   "encoder-workbench": "encode decode base64 hex url rot13 gzip cyberchef",
   dig: "dns dig nslookup lookup records resolve a aaaa mx txt ns cname soa ptr srv caa",
+  whois: "whois rdap registrar registrant domain owner expiry abuse contact asn as number autnum ip owner netblock prefix bgp rpki roa route origin hijack looking glass ripestat upstream peering",
   "dns-benchmark": "dns benchmark resolver speed doh dot latency jumper",
   "ntp-checker": "ntp time clock sync offset stratum",
   "ping-sweep": "ping sweep nmap -sn host discovery live hosts icmp arp broadcast subnet scan alive who is up ip usage",
