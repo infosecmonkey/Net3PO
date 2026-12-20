@@ -26,7 +26,7 @@ pub struct Scan {
     pub at_ms: u64,
 }
 
-fn run() -> Result<Scan, String> {
+pub(crate) fn run() -> Result<Scan, String> {
     let _guard = SCAN.lock().unwrap_or_else(|p| p.into_inner());
     let raw = platform::scan()?;
     let db = mac_vendor::database();

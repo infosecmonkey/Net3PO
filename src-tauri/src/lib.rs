@@ -131,6 +131,9 @@ use tools::vendor_builder::commands::{cisco_ftd_build, cisco_ios_build, panos_bu
 use tools::wake_on_lan::commands::{WolRegistry, wol_check, wol_interfaces, wol_send, wol_stop};
 use tools::whois::commands::whois_lookup;
 use tools::wifi_scan::commands::{wifi_location, wifi_request_location, wifi_scan};
+use tools::wifi_survey::commands::{
+    survey_aps, survey_heatmap, survey_open, survey_read_image, survey_save, survey_scan,
+};
 use tools::wireless::commands::{
     rf_convert, rf_link_budget, rf_materials, wifi_airtime, wifi_beacons, wifi_channel_check,
     wifi_channel_plan, wifi_codes, wifi_rate_table,
@@ -351,6 +354,12 @@ pub fn run() {
             wifi_beacons,
             wifi_codes,
             wifi_scan,
+            survey_scan,
+            survey_heatmap,
+            survey_aps,
+            survey_read_image,
+            survey_save,
+            survey_open,
             wifi_location,
             wifi_request_location,
             mib_import,

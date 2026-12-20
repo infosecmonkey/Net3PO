@@ -491,7 +491,22 @@ fn chart(l: &mut Layout, title: &str, png: &str, width: u32, height: u32) {
         data,
     });
     l.y = y - 4.0;
-    l.paragraph(title, Font::Regular, 8.5, 12.0, MARGIN, MUTED);
+    let tw = text_width(title, Font::Regular, 8.5);
+    if tw < CONTENT_W {
+        l.ensure(12.0);
+        l.y -= 12.0;
+        let ty = l.y + 3.0;
+        l.text(
+            Font::Regular,
+            8.5,
+            MARGIN + (CONTENT_W - tw) / 2.0,
+            ty,
+            title,
+            MUTED,
+        );
+    } else {
+        l.paragraph(title, Font::Regular, 8.5, 12.0, MARGIN, MUTED);
+    }
 }
 
 fn severity_color(s: Severity) -> Rgb {

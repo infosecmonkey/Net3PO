@@ -287,14 +287,13 @@ pub fn render(report: &Report, format: Format) -> Result<Vec<u8>, ReportError> {
     render_files(report, format, "report").map(|(main, _)| main)
 }
 
+/// A rendered report and its sidecar `(file name, bytes)` pairs.
+pub type Rendered = (Vec<u8>, Vec<(String, Vec<u8>)>);
+
 /// Render `report` for saving as `stem` plus sidecar files: Markdown and
 /// text exports reference each graph as a PNG saved next to the report.
 /// Returns the main file and `(file name, bytes)` pairs.
-pub fn render_files(
-    report: &Report,
-    format: Format,
-    stem: &str,
-) -> Result<(Vec<u8>, Vec<(String, Vec<u8>)>), ReportError> {
+pub fn render_files(report: &Report, format: Format, stem: &str) -> Result<Rendered, ReportError> {
     validate(report)?;
     let main = match format {
         Format::Html => html::render(report).into_bytes(),

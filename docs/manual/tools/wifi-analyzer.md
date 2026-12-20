@@ -50,7 +50,7 @@ None. Results stay in memory and are cleared when you close the panel or click *
 
 ## Export and projects
 
-Export saves the connected link and the AP table as HTML, PDF, Markdown or text, or adds them to a project.
+Export saves the connected link and the AP table as HTML, PDF, Markdown or text, or adds them to a project. With **Include graphs** on, the channel graph and signal history are added as pictures; **Save graph** saves either one as PNG or SVG.
 
 ## Platform notes
 
@@ -67,4 +67,4 @@ Export saves the connected link and the AP table as HTML, PDF, Markdown or text,
 
 ## Related tools
 
-[Wi-Fi Channel Planner](wifi-channels.md) · [802.11 Rate Calculator](wifi-rates.md) · [MAC Vendor Lookup](mac-vendor.md)
+[Wi-Fi Site Survey](wifi-survey.md) · [Wi-Fi Channel Planner](wifi-channels.md) · [802.11 Rate Calculator](wifi-rates.md) · [MAC Vendor Lookup](mac-vendor.md)

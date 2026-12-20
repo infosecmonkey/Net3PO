@@ -16,6 +16,20 @@ Each report has a header (tool, target, time generated) and then the tool's cont
 values, tables, findings with severity, code or raw output, and differences where relevant.
 Your OS save dialog suggests a file name made from the tool, the target and a timestamp.
 
+## Graphs
+
+Tools that draw a graph (Wi-Fi Analyzer, Wi-Fi Site Survey, Traceroute, Connectivity Monitor,
+iPerf, TCP timing, Event Log timeline, SIP ladder) add two things to the Export menu:
+
+- **Include graphs:** adds the graphs on screen to the report, in a Graphs section at the end.
+  HTML and PDF reports embed them. Markdown and text reports refer to them, and each graph is
+  saved next to the report as a PNG named after it (`report-graph-1.png`). The setting is
+  remembered for every tool.
+- **Save graph:** saves one graph on its own, as PNG or SVG.
+
+A graph is saved as it looks on screen, so switch to the band, hop or view you want first.
+Redacted copies never include graphs, because text drawn inside a picture cannot be replaced.
+
 Reports never include passwords, SNMP communities, SNMPv3 keys or private keys entered in a
 tool. Tool pages say exactly what each report contains.
 
