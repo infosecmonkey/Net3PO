@@ -35,6 +35,7 @@ pub struct RawScan {
 /// Location permission state, where the OS gates Wi-Fi details on it.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub enum Location {
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     NotNeeded,
