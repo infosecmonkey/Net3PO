@@ -29,23 +29,55 @@ export function changesSection(body: string): string {
   return m ? m[0] : "";
 }
 
-/** Parse the changes into display lines; leading "What changed" headings are dropped. */
-export function noteLines(body: string): NoteLine[] {
+/** `0.3.8`, `v0.3.8` or `0.3.8-beta.1` as [0, 3, 8], or null. */
+export function parseVersion(s: string): number[] | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(s.trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function newer(a: number[], b: number[]): boolean {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+
+/**
+ * Parse the changes into display lines; leading "What changed" headings are
+ * dropped. A release lists the last few versions under `### <version>`
+ * headings; with `current` set, versions at or below it are skipped, so the
+ * dialog shows only what is new since the installed version. When a single
+ * version is left its heading is dropped too.
+ */
+export function noteLines(body: string, current = ""): NoteLine[] {
+  const installed = parseVersion(current);
   const out: NoteLine[] = [];
+  let skipping = false;
+  let versions = 0;
   for (const raw of changesSection(body).split("\n")) {
     const line = raw.trim();
     if (!line) continue;
     const item = /^[-*] +(.*)$/.exec(line);
-    if (item) {
-      out.push({ kind: "item", text: plain(item[1]) });
-    } else if (/^#{1,6} /.test(line) || /^\*\*[^*]+\*\*:?$/.test(line)) {
+    if (/^#{1,6} /.test(line) || (!item && /^\*\*[^*]+\*\*:?$/.test(line))) {
       const t = plain(line.replace(/^#+ /, "")).replace(/:$/, "");
-      if (out.length === 0 && /^(what changed|in this release)$/i.test(t)) continue;
+      if (out.length === 0 && !skipping && /^(what changed|in this release)$/i.test(t)) continue;
+      const v = parseVersion(t);
+      if (v) {
+        skipping = installed !== null && !newer(v, installed);
+        if (skipping) continue;
+        versions++;
+      } else if (skipping) {
+        continue;
+      }
       out.push({ kind: "heading", text: t });
+    } else if (skipping) {
+      continue;
+    } else if (item) {
+      out.push({ kind: "item", text: plain(item[1]) });
     } else {
       out.push({ kind: "text", text: plain(line) });
     }
     if (out.length >= MAX_LINES) break;
   }
-  return out.filter((l) => l.text);
+  const lines = out.filter((l) => l.text);
+  if (versions === 1 && lines[0]?.kind === "heading" && parseVersion(lines[0].text)) return lines.slice(1);
+  return lines;
 }

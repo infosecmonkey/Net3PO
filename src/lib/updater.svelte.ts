@@ -60,7 +60,7 @@ export async function checkForUpdates(manual: boolean): Promise<void> {
       updates.version = u.version;
       updates.current = u.currentVersion;
       updates.date = u.date ? u.date.slice(0, 10) : "";
-      updates.notes = noteLines((u.body ?? "").slice(0, 20_000));
+      updates.notes = noteLines((u.body ?? "").slice(0, 20_000), u.currentVersion);
       updates.open = true;
     } else {
       updates.status = "current";
