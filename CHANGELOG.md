@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.1
+
+- New Wireless group: Wi-Fi Channel Planner (2.4, 5 and 6 GHz channels by domain and width, DFS and PSC marked, AP overlap check), RF Link Budget (EIRP, path loss, fade margin, Fresnel zone, dBm and dBi converter), 802.11 Rate Calculator (MCS rates for Wi-Fi 4 to 7, frame airtime, beacon overhead) and 802.11 Code Lookup (reason and status codes, EAP types, TLS alerts, NPS reason codes).
+
 ## 0.4.0
 
 - Runbooks in Projects: add a troubleshooting checklist (Branch VPN down, VoIP one-way audio, Email landing in spam and more) to a project, tick steps with a timestamp, open the tool that checks each step, and note what you found. Save your own templates. Checklists are included in the project export.
