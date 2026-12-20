@@ -83,7 +83,10 @@ async fn resolve(s: &str) -> Result<SocketAddr, String> {
 }
 
 /// One query. Returns (reply, offset_ns, delay_ns).
-async fn query(addr: SocketAddr, timeout: Duration) -> Result<(core::Reply, i128, i128), String> {
+pub(crate) async fn query(
+    addr: SocketAddr,
+    timeout: Duration,
+) -> Result<(core::Reply, i128, i128), String> {
     let bind: SocketAddr = if addr.is_ipv4() {
         "0.0.0.0:0".parse().unwrap_or(addr)
     } else {

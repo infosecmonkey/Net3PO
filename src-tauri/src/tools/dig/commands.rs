@@ -85,7 +85,7 @@ fn resolve_server(server: &str) -> Result<SocketAddr, String> {
 }
 
 /// Query over UDP, retrying over TCP when the response is truncated.
-async fn run_query(
+pub(crate) async fn run_query(
     server: SocketAddr,
     name: Name,
     rtype: RecordType,

@@ -17,7 +17,7 @@ const CMD_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_OUTPUT: u64 = 16 * 1024 * 1024;
 
 /// Run a program and return its standard output as text.
-async fn run(program: &str, args: &[&str]) -> Result<String, String> {
+pub(crate) async fn run(program: &str, args: &[&str]) -> Result<String, String> {
     let mut cmd = Command::new(program);
     cmd.args(args)
         .stdin(std::process::Stdio::null())

@@ -405,6 +405,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Iperf/Iperf.svelte"),
   },
   {
+    id: "health-report",
+    icon: "stethoscope",
+    name: "Client Health Report",
+    category: "Troubleshooting",
+    enabled: true,
+    load: () => import("./HealthReport/HealthReport.svelte"),
+  },
+  {
     id: "net-snapshot",
     icon: "camera",
     name: "Network Snapshot",
@@ -642,7 +650,7 @@ const TOOLS: ToolDef[] = [
 const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects"] },
   { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
-  { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
+  { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "health-report", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "mib-browser", "snmp-sweep", "trap-receiver", "port-mapper", "dhcp-monitor", "service-browser"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
   { category: "Voice", tools: ["call-analyzer", "sip-tester"] },

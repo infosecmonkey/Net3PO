@@ -198,6 +198,16 @@ fn ripestat(call: &str, params: &str) -> Result<Value, String> {
         .map_err(|e| format!("RIPEstat {call}: {e}"))
 }
 
+/// Origin ASN and holder name for an address: two RIPEstat calls, for tools
+/// that only want "which ISP is this". Blocking.
+pub(crate) fn origin_name(addr: IpAddr) -> Result<(u32, String), String> {
+    let d = ripestat("network-info", &format!("resource={addr}"))?;
+    let (_, origins) = core::parse_network_info(&d);
+    let asn = *origins.first().ok_or("no route covers this address")?;
+    let d = ripestat("as-overview", &format!("resource=AS{asn}"))?;
+    Ok((asn, core::parse_as_overview(&d).0))
+}
+
 /// Routing view of an address or prefix: origin, RPKI, visibility, paths.
 fn route_prefix(addr: IpAddr, asked: Option<String>) -> Routing {
     let mut r = Routing::default();
