@@ -7,6 +7,7 @@ pub mod cidr_planner;
 pub mod config_diff;
 pub mod config_templates;
 pub mod conn_monitor;
+pub mod cron_builder;
 pub mod debug_flow;
 pub mod dhcp_monitor;
 pub mod dig;

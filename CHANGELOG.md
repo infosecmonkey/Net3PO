@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.6
+
+- New Cron and Timer Builder (new Systems group): build or paste a cron or systemd OnCalendar schedule, read it in plain English with the next runs in any time zone (DST skips and repeats marked), convert between the two, explain a whole crontab line by line, and write a crontab line, systemd timer and service, Kubernetes CronJob or Windows schtasks command.
+
 ## 0.4.5
 
 - New Client Health Report (Troubleshooting): one run checks address and DHCP, gateway, DNS against each server, Wi-Fi signal and SNR, proxy and PAC settings, VPN tunnels, your own targets, clock offset and, optionally, public IP, ISP and captive portal. Each result is graded pass, warn or fail; copy a short summary for the ticket or export a PDF.
