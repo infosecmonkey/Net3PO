@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // HTTP/API troubleshooter: build a request, follow redirects hop by hop,
   // see timings, headers, TLS and the body, plus contextual header notes.
   import { invoke } from "@tauri-apps/api/core";
@@ -99,6 +100,15 @@
       { label: "First byte", ms: t.firstByteMs, cls: "ttfb" },
     ].filter((b) => b.ms > 0);
   }
+
+  // Send To: a URL as is; a bare host becomes https://host/.
+  receive("http-troubleshooter", (v) => {
+    if (v.kind === "url") url = v.value;
+    else {
+      const host = v.kind === "ipv6" ? `[${v.value}]` : v.value;
+      url = `https://${host}${v.port ? `:${v.port}` : ""}/`;
+    }
+  });
 </script>
 
 <div class="panel">

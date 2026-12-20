@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { confirm as ask } from "@tauri-apps/plugin-dialog";
   import { invoke, Channel } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
@@ -213,6 +214,11 @@
     if (!checkRun) return;
     await invoke("wol_stop", { runId: checkRun.runId }).catch(() => {});
   }
+
+  // Send To: fill the MAC; the user picks the destination and sends.
+  receive("wake-on-lan", (v) => {
+    mac = v.value;
+  });
 </script>
 
 <div class="panel">

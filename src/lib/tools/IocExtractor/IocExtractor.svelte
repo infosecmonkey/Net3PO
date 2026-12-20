@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // IOC extractor and defanger. Paste text (logs, reports, emails, even
   // defanged indicators) and get grouped, deduplicated indicators.
   // Nothing is resolved, fetched or opened.
@@ -44,6 +45,12 @@
   }
 
   const val = (i: Ioc) => (showDefanged ? i.defanged : i.value);
+
+  // Send To: offline, so extract right away.
+  receive("ioc-extractor", (v) => {
+    text = v.value;
+    void extract().catch((e) => (error = String(e)));
+  });
 </script>
 
 <div class="panel">

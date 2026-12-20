@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import type { DigResponse, DnsRecord } from "$lib/tools/types";
@@ -98,6 +99,15 @@
       },
     }),
   );
+
+  // Send To: a domain, or an IP for a reverse (PTR) lookup.
+  receive("dig", (v) => {
+    name = v.value;
+    if (v.kind === "ipv4" || v.kind === "ipv6") rtype = "PTR";
+    else if (rtype === "PTR") rtype = "A";
+    result = null;
+    error = "";
+  });
 </script>
 
 <div class="panel">

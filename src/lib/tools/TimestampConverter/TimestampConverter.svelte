@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // Timestamp converter: paste any common timestamp, see every reading of it
   // in UTC, a chosen zone and this computer's zone. Inferred units, years and
   // zones are stated. The chosen zone is remembered in localStorage.
@@ -72,6 +73,12 @@
       copied = "";
     }
   }
+
+  // Send To: offline, so convert right away.
+  receive("timestamp-converter", (v) => {
+    input = v.value;
+    void convert();
+  });
 </script>
 
 <div class="panel">

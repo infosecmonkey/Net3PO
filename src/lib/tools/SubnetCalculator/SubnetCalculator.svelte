@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import type { SubnetReport, SplitResult } from "$lib/tools/types";
@@ -50,6 +51,13 @@
 
   // Rows for the sipcalc-style grid, built per address family.
   const rows = $derived(report ? subnetRows(report) : []);
+
+  // Send To: offline, so calculate right away.
+  receive("subnet-calculator", (v) => {
+    tab = "calculate";
+    input = v.value;
+    void calculate();
+  });
 </script>
 
 <div class="panel">

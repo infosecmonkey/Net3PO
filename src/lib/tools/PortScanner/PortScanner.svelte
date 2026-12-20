@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { invoke, Channel } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import type { ScanEvent } from "$lib/tools/types";
@@ -140,6 +141,13 @@
       },
     }),
   );
+
+  // Send To: a host or network; a port that came with it becomes the port list.
+  receive("port-scanner", (v) => {
+    if (scanning) return;
+    target = v.value;
+    if (v.port) ports = String(v.port);
+  });
 </script>
 
 <div class="panel">
