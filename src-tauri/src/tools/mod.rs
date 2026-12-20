@@ -29,6 +29,7 @@ pub mod jwt_saml;
 pub mod ldaps_tester;
 pub mod lldp;
 pub mod mac_vendor;
+pub mod mib_browser;
 pub mod mtu_calc;
 pub mod net_snapshot;
 pub mod ntp_check;

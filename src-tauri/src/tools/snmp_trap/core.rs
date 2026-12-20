@@ -316,66 +316,8 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Printable octet strings as text, anything else as hex bytes.
-fn octets(bytes: &[u8]) -> String {
-    let printable = !bytes.is_empty()
-        && bytes
-            .iter()
-            .all(|b| matches!(b, b'\t' | b'\n' | b'\r' | 0x20..=0x7e));
-    if printable {
-        String::from_utf8_lossy(bytes).into_owned()
-    } else {
-        bytes
-            .iter()
-            .take(512)
-            .map(|b| format!("{b:02x}"))
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-}
-
-/// `12345` ticks -> `0d 00:02:03.45`
-pub fn ticks_text(t: u32) -> String {
-    let cs = t % 100;
-    let s = t / 100;
-    format!(
-        "{}d {:02}:{:02}:{:02}.{cs:02}",
-        s / 86400,
-        s / 3600 % 24,
-        s / 60 % 60,
-        s % 60
-    )
-}
-
-fn value(v: &Value, mib: &Mib) -> (String, String) {
-    let (t, s) = match v {
-        Value::Boolean(b) => ("Boolean", b.to_string()),
-        Value::Null => ("Null", String::new()),
-        Value::Integer(n) => ("Integer", n.to_string()),
-        Value::OctetString(b) => ("OctetString", octets(b)),
-        Value::ObjectIdentifier(o) => {
-            let arcs = oid_vec(o);
-            let name = mib.translate(&arcs);
-            let d = dotted(&arcs);
-            let text = if name == d {
-                d
-            } else {
-                format!("{name} ({d})")
-            };
-            ("OID", text)
-        }
-        Value::IpAddress(a) => ("IpAddress", std::net::Ipv4Addr::from(*a).to_string()),
-        Value::Counter32(n) => ("Counter32", n.to_string()),
-        Value::Unsigned32(n) => ("Gauge32", n.to_string()),
-        Value::Timeticks(n) => ("Timeticks", format!("{n} ({})", ticks_text(*n))),
-        Value::Opaque(b) => ("Opaque", hex(b)),
-        Value::Counter64(n) => ("Counter64", n.to_string()),
-        Value::EndOfMibView => ("EndOfMibView", String::new()),
-        Value::NoSuchObject => ("NoSuchObject", String::new()),
-        Value::NoSuchInstance => ("NoSuchInstance", String::new()),
-        _ => ("Other", String::new()),
-    };
-    (t.to_string(), clip(s))
+fn value(v: &Value, oid: &[u32], mib: &Mib) -> (String, String) {
+    crate::tools::snmp_walk::core::format_value(v, oid, mib)
 }
 
 /// Fill trap OID, uptime and varbinds from a v2c / v3 PDU.
@@ -396,7 +338,7 @@ fn fill_v2(rec: &mut TrapRecord, pdu: &Pdu, mib: &Mib) {
             rec.trap_name = mib.translate(&t);
             continue;
         }
-        let (value_type, value) = value(&val, mib);
+        let (value_type, value) = value(&val, &arcs, mib);
         rec.varbinds.push(Varbind {
             oid: dotted(&arcs),
             name: mib.translate(&arcs),
@@ -430,7 +372,7 @@ fn fill_v1(rec: &mut TrapRecord, pdu: &Pdu, mib: &Mib) {
     }
     for (oid, val) in pdu.varbinds.clone().take(MAX_VARBINDS) {
         let arcs = oid_vec(&oid);
-        let (value_type, value) = value(&val, mib);
+        let (value_type, value) = value(&val, &arcs, mib);
         rec.varbinds.push(Varbind {
             oid: dotted(&arcs),
             name: mib.translate(&arcs),
@@ -736,6 +678,7 @@ pub fn decode(buf: &[u8], policy: &Policy, keys: &mut KeyCache, mib: &Mib) -> De
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::snmp_walk::core::ticks_text;
 
     // Captured from Net-SNMP 5.6 snmptrap / snmpinform to 127.0.0.1.
     const V1: &str = "303f02010004067075626c6963a43206092b06010401bf0802034004c000020a020106020111430230393015301306082b0601020101050004076c61622d737731";

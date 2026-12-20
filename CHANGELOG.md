@@ -7,6 +7,8 @@ update dialog.
 
 ## 0.3.9
 
+- New MIB Browser: import MIB files or folders into a library kept between sessions, then browse and search the OID tree with syntax, access, enumerations, indexes and descriptions.
+- SNMP Walk and the Trap Receiver show named values from loaded MIBs (for example up(1)), and MIBs loaded there are kept in the same library.
 - New SNMP Trap Receiver: v1, v2c and v3 traps and v2c informs (acknowledged) on any UDP port, with MIB names, and rejected traps listed with the reason (wrong community, unknown user, wrong password or cipher).
 
 ## 0.3.8

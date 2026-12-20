@@ -29,7 +29,7 @@ The receiver keeps running while you use other tools. Click **Stop** to close th
 | UDP port | Port to listen on, IPv4 and (where available) IPv6. | 162; 1 to 65535 |
 | Accepted communities | v1/v2c communities to accept. Others are listed as rejected. | Empty (any community) |
 | SNMPv3 users | Username, auth (MD5, SHA, SHA-224 to SHA-512) and password, privacy (DES, AES, AES-192, AES-256) and password. Passwords must be at least 8 characters. | None |
-| Load MIB | Load a MIB file for names. The names are shared with SNMP Walk. | Built-in MIB-II and SNMPv2 trap names |
+| Load MIB | Import a MIB file into the MIB library shared with the [MIB Browser](mib-browser.md) and SNMP Walk. Named INTEGER values show as `name(n)`. | Built-in MIB-II and SNMPv2 trap names |
 
 No engine ID is needed: the sender's engine ID, boots and time are read from each v3 trap, and keys are derived for that engine.
 
@@ -82,4 +82,4 @@ The receiver only listens on the port you choose, while running, and answers v2c
 
 ## Related tools
 
-[SNMP Walk](snmp-walk.md) · [SNMP Sweep](snmp-sweep.md) · [Syslog Server](syslog-server.md) · [Switch Port Mapper](port-mapper.md)
+[SNMP Walk](snmp-walk.md) · [MIB Browser](mib-browser.md) · [SNMP Sweep](snmp-sweep.md) · [Syslog Server](syslog-server.md) · [Switch Port Mapper](port-mapper.md)

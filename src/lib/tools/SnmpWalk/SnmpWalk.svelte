@@ -5,6 +5,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import type { SnmpWalkEvent } from "$lib/tools/types";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
+  import { receive } from "$lib/sendto/sendto.svelte";
 
   const MAX_ROWS = 50000;
   const AUTH_PROTOS = ["none", "md5", "sha1", "sha224", "sha256", "sha384", "sha512"];
@@ -107,6 +108,13 @@
       // ignore
     }
   }
+
+  // Send To: a host fills the target; an OID (from the MIB Browser) fills
+  // the start OID. Nothing runs until Walk is clicked.
+  receive("snmp-walk", (v) => {
+    if (/^\.?\d+(\.\d+){4,}$/.test(v.value)) startOid = v.value.replace(/^\./, "");
+    else host = v.value;
+  });
 </script>
 
 <div class="panel">

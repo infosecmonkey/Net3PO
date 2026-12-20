@@ -35,7 +35,7 @@
 | Privacy | SNMPv3 privacy cipher. Disabled when Auth is none. | none, des, aes128, aes192, aes256; default aes128 |
 | Privacy password | SNMPv3 privacy key. Disabled when Privacy or Auth is none. | Empty |
 | Start OID (name or dotted) | Root of the subtree to walk. Accepts dotted numbers (`1.3.6.1.2.1.2`), a known name (`interfaces`), or a name plus suffix (`sysDescr.0`). | `1.3.6.1.2.1` |
-| Load MIB | Opens a file picker for a MIB file (`.mib`, `.txt`, `.my` or any file) and adds its OID names to the name registry. | None |
+| Load MIB | Opens a file picker for a MIB file (`.mib`, `.txt`, `.my` or any file) and imports it into the MIB library shared with the [MIB Browser](mib-browser.md). | None |
 
 The v3 security level follows what you fill in: if Auth is none or the auth password is empty, the request is noAuthNoPriv. If Privacy is none or the privacy password is empty, it is authNoPriv. Otherwise it is authPriv.
 
@@ -67,8 +67,8 @@ Worked example. Walking `system` on `192.0.2.10` with v2c might return:
 
 - The walk stops when the agent returns an OID outside the start subtree, stops advancing, or returns nothing more. It does not query anything outside the subtree you chose.
 - The backend stops after 100,000 values. The table shows at most 50,000 rows and marks the count "(display capped)" when it reaches that.
-- Names come from the built-in list and any MIB files you loaded. The MIB loader extracts `name ... ::= { parent n }` assignments only. It does not parse types, ranges or textual conventions, so values are never decoded into enumerations (an `ifOperStatus` of 1 stays `1`).
-- Loaded MIB names are held in memory for the current session and are shared with [SNMP Sweep](snmp-sweep.md). They are not saved; load the file again after restarting the app.
+- Names come from the built-in list and the MIB library. INTEGER values with named values in a loaded MIB show as `name(n)`, for example `ifOperStatus.3 = up(1)`.
+- The MIB library is kept between sessions and shared with the [MIB Browser](mib-browser.md), the [SNMP Trap Receiver](trap-receiver.md) and [SNMP Sweep](snmp-sweep.md). Manage it in the MIB Browser.
 - What you see is what the agent's view allows for that community or user. Missing subtrees can mean a restricted view, not missing data.
 
 ## Online activity and privacy
@@ -107,7 +107,7 @@ The walk uses normal UDP sockets and behaves the same on macOS, Windows and Linu
 
 **Error "connect failed: ...".** The local socket could not be set up, often because the host name did not resolve.
 
-**Error "could not read <path>: ...".** The MIB file could not be read as text. Check the file and its permissions.
+**Error "...: no MIB module found".** The file is not a MIB module (it needs `NAME DEFINITIONS ::= BEGIN ... END`). Check that it is the MIB file and not a release note or archive.
 
 **The walk returns nothing.** The start OID may be outside the agent's view, or the subtree is empty. Try `system` first to confirm access.
 

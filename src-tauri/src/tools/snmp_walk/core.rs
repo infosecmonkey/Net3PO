@@ -5,13 +5,13 @@
 
 use std::collections::HashMap;
 
-use regex::Regex;
-
 /// A name <-> OID registry. Seeded with MIB-II; extend by loading MIB files.
 #[derive(Debug, Clone, Default)]
 pub struct Mib {
     by_name: HashMap<String, Vec<u32>>,
     by_oid: HashMap<Vec<u32>, String>,
+    /// Named INTEGER values per object OID, from loaded MIBs.
+    enums: HashMap<Vec<u32>, Vec<(i64, String)>>,
 }
 
 /// Common OID names so typical walks read sensibly out of the box.
@@ -84,7 +84,8 @@ impl Mib {
         mib
     }
 
-    fn insert(&mut self, name: &str, oid: Vec<u32>) {
+    /// Add a name. The first name for an OID is the one shown.
+    pub(crate) fn insert(&mut self, name: &str, oid: Vec<u32>) {
         self.by_name.insert(name.to_string(), oid.clone());
         // Keep the first (usually canonical) name for a given OID.
         self.by_oid.entry(oid).or_insert_with(|| name.to_string());
@@ -92,6 +93,22 @@ impl Mib {
 
     pub fn len(&self) -> usize {
         self.by_name.len()
+    }
+
+    /// Replace the named-value table (from the MIB library).
+    pub(crate) fn set_enums(&mut self, enums: HashMap<Vec<u32>, Vec<(i64, String)>>) {
+        self.enums = enums;
+    }
+
+    /// The name of INTEGER value `v` for an instance OID (`ifOperStatus.3`).
+    pub fn enum_label(&self, oid: &[u32], v: i64) -> Option<&str> {
+        (1..=oid.len()).rev().find_map(|n| {
+            self.enums.get(&oid[..n]).and_then(|list| {
+                list.iter()
+                    .find(|(x, _)| *x == v)
+                    .map(|(_, name)| name.as_str())
+            })
+        })
     }
 
     #[allow(dead_code)] // paired with len() to satisfy clippy::len_without_is_empty
@@ -143,51 +160,97 @@ impl Mib {
             }
         }
     }
+}
 
-    /// Parse MIB text and merge its OID assignments. Returns how many names were
-    /// added. Resolution is iterative so out-of-order definitions still link.
-    pub fn load_mib(&mut self, text: &str) -> usize {
-        let mut pending = parse_mib(text);
-        let mut added = 0;
-        loop {
-            let mut progressed = false;
-            let mut still = Vec::new();
-            for def in pending {
-                match self.resolve_tokens(&def.tokens) {
-                    Some(oid) => {
-                        self.insert(&def.name, oid);
-                        added += 1;
-                        progressed = true;
-                    }
-                    None => still.push(def),
-                }
-            }
-            pending = still;
-            if !progressed || pending.is_empty() {
-                break;
-            }
-        }
-        added
+/// Printable octet strings as text, anything else as hex bytes.
+pub fn render_octets(bytes: &[u8]) -> String {
+    let printable = !bytes.is_empty()
+        && bytes
+            .iter()
+            .all(|b| matches!(b, b'\t' | b'\n' | b'\r' | 0x20..=0x7e));
+    if printable {
+        String::from_utf8_lossy(bytes).into_owned()
+    } else {
+        bytes
+            .iter()
+            .take(512)
+            .map(|b| format!("{b:02x}"))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
+}
 
-    fn resolve_tokens(&self, tokens: &[Token]) -> Option<Vec<u32>> {
-        let mut oid: Vec<u32> = Vec::new();
-        for (i, tok) in tokens.iter().enumerate() {
-            match tok {
-                Token::Num(n) => oid.push(*n),
-                Token::NamedNum(_, n) => oid.push(*n),
-                Token::Named(name) => {
-                    let resolved = self.by_name.get(name)?;
-                    if i == 0 {
-                        oid = resolved.clone();
-                    } else {
-                        oid.extend_from_slice(resolved);
-                    }
-                }
-            }
+/// `12345` ticks -> `0d 00:02:03.45`
+pub fn ticks_text(t: u32) -> String {
+    let cs = t % 100;
+    let s = t / 100;
+    format!(
+        "{}d {:02}:{:02}:{:02}.{cs:02}",
+        s / 86400,
+        s / 3600 % 24,
+        s / 60 % 60,
+        s % 60
+    )
+}
+
+/// Dotted arcs of an snmp2 OID.
+pub fn oid_arcs(oid: &snmp2::Oid) -> Vec<u32> {
+    oid.to_string()
+        .trim_start_matches('.')
+        .split('.')
+        .filter_map(|p| p.parse::<u32>().ok())
+        .take(128)
+        .collect()
+}
+
+/// (type, display value) for a varbind of `oid`. INTEGERs with a named
+/// value in a loaded MIB show as `up(1)`; OID values get their name.
+pub fn format_value(val: &snmp2::Value, oid: &[u32], mib: &Mib) -> (String, String) {
+    use snmp2::Value;
+    let (t, s) = match val {
+        Value::Boolean(b) => ("Boolean", b.to_string()),
+        Value::Null => ("Null", String::new()),
+        Value::Integer(n) => (
+            "Integer",
+            match mib.enum_label(oid, *n) {
+                Some(name) => format!("{name}({n})"),
+                None => n.to_string(),
+            },
+        ),
+        Value::OctetString(b) => ("OctetString", render_octets(b)),
+        Value::ObjectIdentifier(o) => {
+            let arcs = oid_arcs(o);
+            let name = mib.translate(&arcs);
+            let d = dotted(&arcs);
+            (
+                "OID",
+                if name == d {
+                    d
+                } else {
+                    format!("{name} ({d})")
+                },
+            )
         }
-        if oid.is_empty() { None } else { Some(oid) }
+        Value::IpAddress(a) => ("IpAddress", std::net::Ipv4Addr::from(*a).to_string()),
+        Value::Counter32(n) => ("Counter32", n.to_string()),
+        Value::Unsigned32(n) => ("Gauge32", n.to_string()),
+        Value::Timeticks(n) => ("Timeticks", format!("{n} ({})", ticks_text(*n))),
+        Value::Opaque(b) => (
+            "Opaque",
+            b.iter().take(512).map(|x| format!("{x:02x}")).collect(),
+        ),
+        Value::Counter64(n) => ("Counter64", n.to_string()),
+        Value::EndOfMibView => ("EndOfMibView", String::new()),
+        Value::NoSuchObject => ("NoSuchObject", String::new()),
+        Value::NoSuchInstance => ("NoSuchInstance", String::new()),
+        _ => ("Other", String::new()),
+    };
+    let mut s = s;
+    if let Some((i, _)) = s.char_indices().nth(1024) {
+        s.truncate(i);
+        s.push_str("...");
     }
+    (t.to_string(), s)
 }
 
 fn dotted(oid: &[u32]) -> String {
@@ -195,51 +258,6 @@ fn dotted(oid: &[u32]) -> String {
         .map(|n| n.to_string())
         .collect::<Vec<_>>()
         .join(".")
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Token {
-    Named(String),
-    Num(u32),
-    NamedNum(String, u32),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct RawDef {
-    name: String,
-    tokens: Vec<Token>,
-}
-
-/// Extract `<name> ... ::= { <oid body> }` assignments from MIB text. This is a
-/// name-extractor, not a full SMI parser: it ignores types, constraints, and
-/// textual conventions, which are not needed to translate walk output.
-fn parse_mib(text: &str) -> Vec<RawDef> {
-    // name, one of the SMI macros, then (non-greedily) up to the first "::= { body }".
-    let re = Regex::new(
-        r"(?s)([A-Za-z][\w-]*)\s+(?:OBJECT\s+IDENTIFIER|OBJECT-TYPE|MODULE-IDENTITY|OBJECT-IDENTITY|NOTIFICATION-TYPE|OBJECT-GROUP|NOTIFICATION-GROUP|MODULE-COMPLIANCE|AGENT-CAPABILITIES).*?::=\s*\{([^}]*)\}",
-    )
-    .unwrap();
-
-    let tok_re = Regex::new(r"^([A-Za-z][\w-]*)\((\d+)\)$").unwrap();
-    let mut defs = Vec::new();
-    for cap in re.captures_iter(text) {
-        let name = cap[1].to_string();
-        let body = &cap[2];
-        let mut tokens = Vec::new();
-        for raw in body.split_whitespace() {
-            if let Ok(n) = raw.parse::<u32>() {
-                tokens.push(Token::Num(n));
-            } else if let Some(m) = tok_re.captures(raw) {
-                tokens.push(Token::NamedNum(m[1].to_string(), m[2].parse().unwrap()));
-            } else {
-                tokens.push(Token::Named(raw.to_string()));
-            }
-        }
-        if !tokens.is_empty() {
-            defs.push(RawDef { name, tokens });
-        }
-    }
-    defs
 }
 
 #[cfg(test)]
@@ -279,56 +297,19 @@ mod tests {
     }
 
     #[test]
-    fn loads_simple_mib() {
-        // A compact MIB snippet using several assignment styles.
-        let text = r#"
-            ACME-MIB DEFINITIONS ::= BEGIN
-            acme OBJECT IDENTIFIER ::= { enterprises 99999 }
-            products OBJECT IDENTIFIER ::= { acme 1 }
-            widgetName OBJECT-TYPE
-                SYNTAX DisplayString
-                MAX-ACCESS read-only
-                STATUS current
-                DESCRIPTION "the widget name"
-                ::= { products 2 }
-            END
-        "#;
+    fn enum_labels_by_prefix() {
         let mut mib = Mib::with_builtins();
-        let added = mib.load_mib(text);
-        assert_eq!(added, 3);
-        assert_eq!(mib.resolve("acme"), Some(vec![1, 3, 6, 1, 4, 1, 99999]));
-        assert_eq!(
-            mib.translate(&[1, 3, 6, 1, 4, 1, 99999, 1, 2, 0]),
-            "widgetName.0"
+        let mut e = HashMap::new();
+        e.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 8],
+            vec![(1, "up".to_string()), (2, "down".to_string())],
         );
-    }
-
-    #[test]
-    fn loads_mib_with_named_number_chain() {
-        let text = r#"
-            myroot OBJECT IDENTIFIER ::= { iso org(3) dod(6) 1 4 1 12345 }
-        "#;
-        let mut mib = Mib::with_builtins();
-        assert_eq!(mib.load_mib(text), 1);
-        assert_eq!(mib.resolve("myroot"), Some(vec![1, 3, 6, 1, 4, 1, 12345]));
-    }
-
-    #[test]
-    fn out_of_order_definitions_resolve() {
-        // child defined before its parent.
-        let text = r#"
-            child OBJECT IDENTIFIER ::= { parentnode 1 }
-            parentnode OBJECT IDENTIFIER ::= { enterprises 42 }
-        "#;
-        let mut mib = Mib::with_builtins();
-        assert_eq!(mib.load_mib(text), 2);
-        assert_eq!(mib.resolve("child"), Some(vec![1, 3, 6, 1, 4, 1, 42, 1]));
-    }
-
-    #[test]
-    fn unresolvable_parent_is_skipped() {
-        let text = "orphan OBJECT IDENTIFIER ::= { unknownparent 1 }";
-        let mut mib = Mib::with_builtins();
-        assert_eq!(mib.load_mib(text), 0);
+        mib.set_enums(e);
+        assert_eq!(
+            mib.enum_label(&[1, 3, 6, 1, 2, 1, 2, 2, 1, 8, 3], 2),
+            Some("down")
+        );
+        assert_eq!(mib.enum_label(&[1, 3, 6, 1, 2, 1, 2, 2, 1, 8, 3], 9), None);
+        assert_eq!(mib.enum_label(&[1, 3, 6, 1, 2, 1, 2, 2, 1, 7, 3], 1), None);
     }
 }

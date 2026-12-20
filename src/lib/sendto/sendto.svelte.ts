@@ -24,6 +24,7 @@ export const TARGETS: Target[] = [
   { tool: "traceroute", label: "Visual Traceroute", accepts: ["ipv4", "domain"] },
   { tool: "port-scanner", label: "Port Scanner", accepts: ["cidr4", ...HOST] },
   { tool: "ping-sweep", label: "Ping Sweep", accepts: ["cidr4", "ipv4", "ipv6"] },
+  { tool: "snmp-walk", label: "SNMP Walk", accepts: HOST },
   { tool: "conn-monitor", label: "Connectivity Monitor", accepts: HOST },
   { tool: "tls-inspector", label: "TLS Inspector", accepts: HOST },
   { tool: "http-troubleshooter", label: "HTTP Troubleshooter", accepts: ["url", "domain", "ipv4", "ipv6"] },
