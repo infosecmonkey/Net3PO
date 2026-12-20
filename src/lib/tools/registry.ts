@@ -51,6 +51,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Automation/ConfigTemplates.svelte"),
   },
   {
+    id: "permissions",
+    icon: "folder-lock",
+    name: "Permissions Calculator",
+    category: "Systems",
+    enabled: true,
+    load: () => import("./Systems/Permissions.svelte"),
+  },
+  {
     id: "cidr-planner",
     icon: "cloud",
     name: "Cloud CIDR Planner",
@@ -657,6 +665,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Wireless", tools: ["wifi-analyzer", "wifi-survey", "wifi-channels", "rf-link-budget", "wifi-rates", "wifi-codes"] },
   { category: "Cloud", tools: ["cidr-planner"] },
   { category: "Automation", tools: ["config-templates"] },
+  { category: "Systems", tools: ["permissions"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },

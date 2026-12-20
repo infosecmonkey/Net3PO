@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.6
+
+- New Permissions Calculator (Systems): chmod modes in octal, ls -l and symbolic form with a clickable grid and setuid, setgid and sticky, umask defaults for new files and directories, POSIX ACLs from getfacl with the rights left after the mask and setfacl commands, and Windows icacls output explained (rights, where they apply, inheritance, risky grants, orphaned SIDs).
+
 ## 0.4.5
 
 - New Client Health Report (Troubleshooting): one run checks address and DHCP, gateway, DNS against each server, Wi-Fi signal and SNR, proxy and PAC settings, VPN tunnels, your own targets, clock offset and, optionally, public IP, ISP and captive portal. Each result is graded pass, warn or fail; copy a short summary for the ticket or export a PDF.

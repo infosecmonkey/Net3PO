@@ -33,6 +33,7 @@ export const KEYWORDS: Record<string, string> = {
   "conn-monitor": "connectivity monitor ping continuous log file failures timestamp uptime outage latency loss",
   iperf: "iperf iperf3 throughput bandwidth speed test",
   "health-report": "client health check ticket helpdesk dhcp apipa gateway dns wifi proxy pac wpad captive portal public ip isp clock ntp vpn pdf",
+  "permissions": "chmod chown umask octal rwx setuid setgid sticky acl getfacl setfacl icacls ntfs windows permissions",
   "net-snapshot": "network snapshot interfaces routes arp ip config ipconfig ifconfig",
   "wake-on-lan": "wake on lan wol magic packet",
   lldp: "lldp cdp neighbors switch discovery topology",
