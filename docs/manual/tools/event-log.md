@@ -101,6 +101,7 @@ Works the same on macOS, Windows and Linux. On every platform the tool reads a l
 
 ## Related tools
 
+- [Event ID Lookup](event-ids.md) for any event ID or code, with Get-WinEvent and wevtutil commands; the selected event's **Look up** button opens it there.
 - [IOC Extractor](ioc-extractor.md) to pull addresses and hashes out of copied event messages.
 - [Script Decoder](script-decoder.md) for encoded PowerShell found in 4104 or 4688 events.
 - [Timestamp Converter](timestamp-converter.md) for FILETIME or epoch values in fields.

@@ -5,6 +5,11 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.6
+
+- New Event ID Lookup (Systems): about 270 Windows event IDs by provider (Security, Active Directory, System, Application, Sysmon, PowerShell, Defender, Remote Desktop, Task Scheduler, Firewall, Group Policy, WMI, AppLocker) with the fields to read and what to watch for, logon types, NTSTATUS, Kerberos result codes and ticket encryption types, and Get-WinEvent and wevtutil commands.
+- Event Log Analyzer explains the same larger set of events, decodes Kerberos FailureCode and more NTSTATUS values, and links to Event ID Lookup.
+
 ## 0.4.5
 
 - New Client Health Report (Troubleshooting): one run checks address and DHCP, gateway, DNS against each server, Wi-Fi signal and SNR, proxy and PAC settings, VPN tunnels, your own targets, clock offset and, optionally, public IP, ISP and captive portal. Each result is graded pass, warn or fail; copy a short summary for the ticket or export a PDF.

@@ -34,6 +34,7 @@ use tools::email_analyzer::commands::{
     email_analyze, email_blocklist_check, email_blocklists, email_ip_owner, email_open,
 };
 use tools::encoder::commands::codec_run;
+use tools::event_ids::commands::{event_ids_codes, event_ids_groups, event_ids_search};
 use tools::event_log::commands::{
     EventLogRegistry, evtlog_cancel, evtlog_close, evtlog_export_rows, evtlog_load, evtlog_query,
     evtlog_record,
@@ -360,6 +361,9 @@ pub fn run() {
             wifi_codes,
             wifi_scan,
             survey_scan,
+            event_ids_search,
+            event_ids_groups,
+            event_ids_codes,
             health_run,
             health_cancel,
             health_services,

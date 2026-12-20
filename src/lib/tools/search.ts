@@ -12,6 +12,7 @@ export const KEYWORDS: Record<string, string> = {
   "ldaps-tester": "ldap ldaps active directory ad bind starttls 636 389 kerberos domain controller",
   "cert-converter": "certificate cert pem der p7b pfx p12 pkcs12 pkcs7 key chain convert openssl x509",
   "jwt-saml": "jwt saml token oauth oidc sso assertion jws decode",
+  "event-ids": "windows event id lookup security sysmon kerberos ntlm ntstatus substatus logon type 4625 4624 defender powershell gpo active directory",
   "event-log": "windows event log evtx security logon csv",
   "pcap-inspector": "pcap pcapng capture wireshark packets sanitize extract tcpdump",
   "ioc-extractor": "ioc indicators threat ip domain hash url defang",
