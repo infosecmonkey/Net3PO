@@ -1,0 +1,57 @@
+/* Shared look for the wireless calculators. Class names start with wl-. */
+.wl {
+  --wl-dfs: #c69026;
+  --wl-ok: #2e9d5b;
+  --wl-bad: #c94a4a;
+  padding: 1.5rem 2rem 2rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+}
+.wl h1 { margin: 0 0 0.25rem; font-size: 1.3rem; }
+.wl h2 { font-size: 0.95rem; margin: 1.3rem 0 0.5rem; }
+.wl .wl-sub { margin: 0 0 1.1rem; color: var(--muted); font-size: 0.85rem; }
+.wl .wl-row { display: flex; flex-wrap: wrap; gap: 0.8rem 1.2rem; align-items: flex-end; margin-bottom: 0.9rem; }
+.wl .wl-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.wl .wl-field > span, .wl .wl-lbl { font-size: 0.75rem; color: var(--muted); }
+.wl input, .wl select, .wl textarea {
+  box-sizing: border-box; background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--fg); font-size: 0.85rem; padding: 0.35rem 0.5rem; font-family: inherit;
+}
+.wl input[type="checkbox"] { width: auto; }
+.wl input:focus, .wl select:focus, .wl textarea:focus { outline: none; border-color: var(--accent); }
+.wl input.wl-num { width: 7rem; font-family: var(--mono); }
+.wl textarea { width: 100%; font-family: var(--mono); min-height: 5rem; resize: vertical; }
+.wl .wl-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.wl .wl-seg button { background: var(--input-bg); border: none; border-right: 1px solid var(--border); color: var(--fg); padding: 0.35rem 0.75rem; font-size: 0.82rem; cursor: pointer; }
+.wl .wl-seg button:last-child { border-right: none; }
+.wl .wl-seg button.on { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.wl .wl-check { display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); }
+.wl .mono { font-family: var(--mono); }
+.wl .muted { color: var(--muted); }
+.wl .small { font-size: 0.78rem; }
+.wl .wl-error { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-fg); border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.82rem; margin-bottom: 0.8rem; white-space: pre-wrap; }
+.wl table { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+.wl th { text-align: left; color: var(--muted); font-weight: 500; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.wl td { padding: 0.28rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.wl td.r, .wl th.r { text-align: right; }
+.wl tr.sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.wl tr.dim td { color: var(--muted); }
+.wl .wl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
+.wl .wl-tile { border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.75rem; }
+.wl .wl-tile .k { font-size: 0.72rem; color: var(--muted); }
+.wl .wl-tile .v { font-family: var(--mono); font-size: 1.15rem; font-weight: 600; margin-top: 0.15rem; }
+.wl .wl-tile .u { font-size: 0.72rem; color: var(--muted); margin-top: 0.1rem; }
+.wl .ok { color: var(--wl-ok); }
+.wl .warn { color: var(--wl-dfs); }
+.wl .bad { color: var(--wl-bad); }
+.wl .wl-badge { display: inline-block; border: 1px solid var(--border); border-radius: 3px; padding: 0 0.3rem; font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+.wl .wl-badge.dfs { color: var(--wl-dfs); border-color: var(--wl-dfs); }
+.wl .wl-badge.psc { color: var(--accent); border-color: var(--accent); }
+.wl .wl-badge.no { color: var(--wl-bad); border-color: var(--wl-bad); }
+.wl .wl-notes { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.8rem; color: var(--muted); }
+.wl .wl-notes li { margin-bottom: 0.25rem; }
+.wl .wl-box { border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 1rem; margin-bottom: 1rem; }
+.wl .wl-link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 0.78rem; }
+.wl .wl-bar { height: 0.5rem; border-radius: 4px; background: var(--border); overflow: hidden; margin-top: 0.35rem; }
+.wl .wl-bar > i { display: block; height: 100%; background: var(--accent); }
