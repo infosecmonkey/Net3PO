@@ -51,6 +51,7 @@ use tools::fortinet_builder::commands::{
 use tools::ftp_server::commands::{FtpRegistry, ftp_local_addresses, ftp_start, ftp_stop};
 use tools::grep_builder::commands::{grep_build, grep_preview};
 use tools::hashes::commands::{HashRegistry, hash_compare, hash_file, hash_stop, hash_text};
+use tools::health_report::commands::{health_cancel, health_run, health_services, health_summary};
 use tools::http_client::commands::http_send;
 use tools::http_server::commands::{
     HttpRegistry, http_server_cert, http_server_check_cert, http_server_host_info,
@@ -359,6 +360,10 @@ pub fn run() {
             wifi_codes,
             wifi_scan,
             survey_scan,
+            health_run,
+            health_cancel,
+            health_services,
+            health_summary,
             templates_render,
             templates_existing,
             templates_write,

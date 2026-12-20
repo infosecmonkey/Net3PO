@@ -23,6 +23,7 @@ pub mod fortinet_builder;
 pub mod ftp_server;
 pub mod grep_builder;
 pub mod hashes;
+pub mod health_report;
 pub mod http_client;
 pub mod http_server;
 pub mod ioc;

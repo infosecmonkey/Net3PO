@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.5
+
+- New Client Health Report (Troubleshooting): one run checks address and DHCP, gateway, DNS against each server, Wi-Fi signal and SNR, proxy and PAC settings, VPN tunnels, your own targets, clock offset and, optionally, public IP, ISP and captive portal. Each result is graded pass, warn or fail; copy a short summary for the ticket or export a PDF.
+
 ## 0.4.4
 
 - New Config Templates (new Automation group): render a Jinja template once per row of CSV, YAML or JSON variables, with common variables for every row and network filters (netmask, wildcard, network, nthhost, Ansible-style ipaddr). Save one file per device or one combined file, keep templates in a library, and start from Cisco and FortiGate examples.
