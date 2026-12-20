@@ -27,6 +27,7 @@ export const TARGETS: Target[] = [
   { tool: "snmp-walk", label: "SNMP Walk", accepts: HOST },
   { tool: "conn-monitor", label: "Connectivity Monitor", accepts: HOST },
   { tool: "tls-inspector", label: "TLS Inspector", accepts: HOST },
+  { tool: "cert-watch", label: "Certificate Expiry Watch (add)", accepts: ["domain", "ipv4", "ipv6"] },
   { tool: "http-troubleshooter", label: "HTTP Troubleshooter", accepts: ["url", "domain", "ipv4", "ipv6"] },
   { tool: "subnet-calculator", label: "Subnet Calculator", accepts: ["cidr4", "cidr6", "ipv4", "ipv6"] },
   { tool: "cidr-planner", label: "Cloud CIDR Planner", accepts: ["cidr4"] },

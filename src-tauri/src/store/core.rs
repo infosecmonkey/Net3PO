@@ -35,6 +35,7 @@ pub const COLLECTIONS: &[&str] = &[
     "tool_results",
     "runbook_templates",
     "config_templates",
+    "cert_watch_lists",
 ];
 
 /// Largest collection file accepted, on load and on save.

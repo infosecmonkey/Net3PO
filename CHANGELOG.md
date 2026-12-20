@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.6
+
+- New Certificate Expiry Watch (Systems): check a saved list of TLS endpoints (STARTTLS for SMTP, IMAP, POP3 and FTP by scheme or port), with warn and fail days, untrusted chains, name mismatches and intermediates that expire first, worst first, re-check while open, and CSV or report export.
+
 ## 0.4.5
 
 - New Client Health Report (Troubleshooting): one run checks address and DHCP, gateway, DNS against each server, Wi-Fi signal and SNR, proxy and PAC settings, VPN tunnels, your own targets, clock offset and, optionally, public IP, ISP and captive portal. Each result is graded pass, warn or fail; copy a short summary for the ticket or export a PDF.
