@@ -122,6 +122,14 @@ jobs:
             echo "::error::CHANGELOG.md has no '## $ver' section. Add one before tagging."
             exit 1
           fi
+          # List this version and the ones before it (newest first, up to 6)
+          # under "### <version>" headings, so someone skipping releases sees
+          # everything; the in-app dialog shows only versions newer than the
+          # installed one.
+          this="$ver"; [ -n "$(section "$ver")" ] || this="${ver%%-*}"
+          changes=$(awk -v this="$this" '
+            /^## [0-9]+\.[0-9]+\.[0-9]+/ { v=substr($0,4); if (v==this) on=1; if (on) n++ }
+            on && n<=6' CHANGELOG.md | sed -e 's/^## /### /' -e '/./,$!d')
           d="EOF_$(openssl rand -hex 8)"
           { echo "changes<<$d"; echo "$changes"; echo "$d"; } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v0
