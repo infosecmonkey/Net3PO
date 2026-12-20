@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // Obfuscator: replace addresses, names, accounts, secrets, MACs and serial
   // numbers in pasted text before it goes to an AI assistant, a ticket or an
   // email, then map the reply back. Offline; the mapping and the manual
@@ -330,6 +331,14 @@
     return [...counts].map(([k, n]) => `${n} ${KIND_LABEL[k]}`).join(", ");
   });
   const selShort = $derived(selection.length > 40 ? `${selection.slice(0, 40)}...` : selection);
+
+  // Send To: add the text after what is already here, so earlier work and
+  // manual selections stay where they are.
+  receive("obfuscator", (v) => {
+    tab = "obfuscate";
+    const cur = session.input;
+    session.input = cur ? `${cur}${cur.endsWith("\n") ? "" : "\n"}${v.value}` : v.value;
+  });
 </script>
 
 <svelte:window onmousedown={closeMenu} onkeydown={closeMenu} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { buildMacReport } from "./report";
@@ -38,6 +39,11 @@
       error = String(e);
     }
   }
+
+  // Send To: the lookup runs as soon as the field changes.
+  receive("mac-vendor", (v) => {
+    mac = v.value;
+  });
 </script>
 
 <div class="panel">

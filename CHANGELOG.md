@@ -7,6 +7,7 @@ update dialog.
 
 ## 0.3.7
 
+- Send To: right-click a selected IP, network, MAC, domain, URL, hash, timestamp or any text to open it in another tool, filled in.
 - In-app updates now show what changed in the new version, with a link to the full release notes.
 
 ## 0.3.6

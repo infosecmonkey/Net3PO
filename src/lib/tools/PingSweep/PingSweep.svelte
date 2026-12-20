@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // Ping Sweep: find which IPs are in use (nmap -sn) with ICMP echo, TCP
   // connect and the neighbor table, or send one broadcast echo and list
   // every responder. State lives in state.svelte.ts.
@@ -176,6 +177,13 @@
   function rowsForExport(): HostResult[] {
     return sorted;
   }
+
+  // Send To: a network or address to sweep; the user starts it.
+  receive("ping-sweep", (v) => {
+    if (sweep.running) return;
+    sweep.mode = "sweep";
+    sweep.targets = v.value;
+  });
 </script>
 
 <div class="panel">

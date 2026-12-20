@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { onDestroy, onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
@@ -253,6 +254,11 @@
       },
     }),
   );
+
+  // Send To: the text becomes the sample to match against.
+  receive("regex-builder", (v) => {
+    text = v.value;
+  });
 </script>
 
 <div class="panel">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // TLS, certificate and CSR inspector. Live mode connects only when asked;
   // decode mode is fully offline. What the server presented and negotiated
   // is shown apart from Net3PO's own trust and hostname evaluation.
@@ -132,6 +133,14 @@
   }
 
   const accepted = $derived(suites?.filter((s) => s.support === "accepted").length ?? 0);
+  const hostPort = (v: { kind: string; value: string; port?: number }) =>
+    v.port ? (v.kind === "ipv6" ? `[${v.value}]:${v.port}` : `${v.value}:${v.port}`) : v.value;
+
+  // Send To: host (and port, if one came with it) for a live check.
+  receive("tls-inspector", (v) => {
+    mode = "live";
+    target = hostPort(v);
+  });
 </script>
 
 <div class="panel">

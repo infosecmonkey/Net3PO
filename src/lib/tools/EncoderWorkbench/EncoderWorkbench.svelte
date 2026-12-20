@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // Encoder/decoder workbench: build a chain of explicit steps and see each
   // intermediate result as text or hex. Output is never executed.
   import { invoke } from "@tauri-apps/api/core";
@@ -53,6 +54,12 @@
       copied = false;
     }
   }
+
+  // Send To: the text becomes the input; the chain re-runs on its own.
+  receive("encoder-workbench", (v) => {
+    inputHex = false;
+    input = v.value;
+  });
 </script>
 
 {#snippet viewBox(v: View, key: number)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { invoke, Channel } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { buildTraceReport, SEVERITY } from "./report";
@@ -117,6 +118,11 @@
       // ignore
     }
   }
+
+  // Send To: fill the target; the user starts the trace.
+  receive("traceroute", (v) => {
+    if (!running) target = v.value;
+  });
 </script>
 
 <div class="panel">

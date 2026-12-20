@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // Continuous connectivity monitor: several targets, TCP/HTTP/ICMP probes
   // on an interval, latency graphs and outage windows. Stopping keeps the
   // history; starting again resumes into it.
@@ -251,6 +252,16 @@
       },
     }),
   );
+
+  // Send To: fill the first empty target, or add one. A port that came with
+  // the address makes it a TCP check; otherwise ICMP echo.
+  receive("conn-monitor", (v) => {
+    if (running) return;
+    const def = { kind: (v.port ? "tcp" : "icmp") as Kind, address: v.value, port: v.port ?? null };
+    const empty = targets.find((t) => !t.address.trim());
+    if (empty) targets = targets.map((t) => (t === empty ? { ...t, ...def } : t));
+    else if (targets.length < MAX_TARGETS) targets = [...targets, { id: nextTarget++, ...def }];
+  });
 </script>
 
 <div class="panel">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import type { DnsAnalysis, Severity } from "$lib/tools/types";
@@ -85,6 +86,12 @@
       },
     }),
   );
+
+  // Send To: fill the domain; the user starts the audit.
+  receive("dns-analyzer", (v) => {
+    domain = v.value;
+    selectorsStr = "";
+  });
 </script>
 
 <div class="panel">

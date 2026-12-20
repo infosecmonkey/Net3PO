@@ -44,6 +44,22 @@ its own panel. It runs on macOS, Windows and Linux, needs no account, and sends 
 4. At the end, export the whole project as one HTML, PDF, Markdown or text report, redacted if
    it leaves your organization. See [Export and redaction](export-and-redaction.md).
 
+## Send To
+
+Select a value in any tool's output or input, such as an IP address, a network, a MAC, a domain,
+a URL, a hash or a timestamp, and right-click it. The menu says what Net3PO recognized and lists
+the tools that take it: an IP from the Session List Parser can go to Visual Traceroute, Port
+Scanner or Connectivity Monitor; a MAC to MAC Vendor Lookup or Wake-on-LAN; any text to the
+Obfuscator, IOC Extractor or Encoder Workbench. Defanged values (`hxxps://`, `example[.]com`)
+are refanged first. An address with a port (`10.0.0.1:443`) brings the port along where the
+tool has one.
+
+The receiving tool opens with the value filled in. Offline tools (Subnet Calculator, Timestamp
+Converter, MAC Vendor Lookup, Hash Calculator, IOC Extractor) show the result right away; tools
+that send traffic wait for you to click their button. The Obfuscator adds sent text after what
+is already in it. The menu also has **Copy** (and **Cut** in a text field). Hold Shift while
+right-clicking for the system menu. Password fields are never read.
+
 ## Conventions used in every tool
 
 - **Nothing runs on its own.** Network traffic and online lookups happen only when you click a

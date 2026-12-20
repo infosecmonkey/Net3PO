@@ -14,6 +14,7 @@
   import { initResults } from "$lib/results.svelte";
   import QuitDialog from "$lib/components/QuitDialog.svelte";
   import UpdateDialog from "$lib/components/UpdateDialog.svelte";
+  import SendToMenu from "$lib/sendto/SendToMenu.svelte";
   import { checkForUpdates, updates } from "$lib/updater.svelte";
   // Settings decide which remote tools show; detection runs once at launch.
   // Saved tool results come back once settings are loaded.
@@ -91,6 +92,7 @@
   {#if updates.open}<UpdateDialog />{/if}
 </div>
 <QuitDialog />
+<SendToMenu />
 
 <style>
   :global(:root) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { receive } from "$lib/sendto/sendto.svelte";
   // Hash text or a file with SHA-256, SHA-512, SHA-1 and MD5, and check an
   // expected digest. Files are streamed and can be stopped.
   import { Channel, invoke } from "@tauri-apps/api/core";
@@ -83,6 +84,18 @@
       copied = "";
     }
   }
+
+  // Send To: a hash goes into Expected to compare against; other text is hashed.
+  receive("hash-calculator", (v) => {
+    if (v.kind === "hash") {
+      expected = v.value;
+      void compareNow();
+      return;
+    }
+    if (mode !== "text") setMode("text");
+    text = v.value;
+    textChanged();
+  });
 </script>
 
 <div class="panel">
