@@ -393,6 +393,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./DhcpMonitor/DhcpMonitor.svelte"),
   },
   {
+    id: "service-browser",
+    icon: "radar",
+    name: "mDNS / UPnP Browser",
+    category: "Discovery and SNMP",
+    enabled: true,
+    load: () => import("./ServiceBrowser/ServiceBrowser.svelte"),
+  },
+  {
     id: "traceroute",
     icon: "route",
     name: "Visual Traceroute",
@@ -555,7 +563,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects"] },
   { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
   { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "net-snapshot", "wake-on-lan"] },
-  { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor"] },
+  { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "snmp-sweep", "port-mapper", "dhcp-monitor", "service-browser"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
   { category: "Voice", tools: ["call-analyzer", "sip-tester"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
