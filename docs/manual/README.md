@@ -32,7 +32,7 @@ Windows and Linux.
 
 **Automation:** [Config Templates](tools/config-templates.md)
 
-**Systems:** [Event ID Lookup](tools/event-ids.md)
+**Systems:** [Event ID Lookup](tools/event-ids.md) · [Cron and Timer Builder](tools/cron-builder.md)
 
 **Remote:** [SSH](tools/ssh.md) · [Serial Console](tools/serial-console.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
 
