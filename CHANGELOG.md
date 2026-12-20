@@ -8,6 +8,7 @@ update dialog.
 ## 0.4.6
 
 - New Permissions Calculator (Systems): chmod modes in octal, ls -l and symbolic form with a clickable grid and setuid, setgid and sticky, umask defaults for new files and directories, POSIX ACLs from getfacl with the rights left after the mask and setfacl commands, and Windows icacls output explained (rights, where they apply, inheritance, risky grants, orphaned SIDs).
+- New Cron and Timer Builder (new Systems group): build or paste a cron or systemd OnCalendar schedule, read it in plain English with the next runs in any time zone (DST skips and repeats marked), convert between the two, explain a whole crontab line by line, and write a crontab line, systemd timer and service, Kubernetes CronJob or Windows schtasks command.
 
 ## 0.4.5
 
