@@ -7,7 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, State};
 
-use super::core::{self, ItemEdit, NoteInput, ProjectStore, ProjectSummary, ProjectView, ToolNote};
+use super::core::{
+    self, Checklist, ItemEdit, NoteInput, ProjectStore, ProjectSummary, ProjectView, ToolNote,
+};
 use crate::report::commands::{self as report_cmd, RedactPreview};
 use crate::report::core::{Format, Report};
 use crate::report::redact::RedactOptions;
@@ -152,6 +154,34 @@ pub fn project_note_delete(
     let _g = lock.0.lock().unwrap_or_else(|p| p.into_inner());
     open_store(&app)?
         .delete_note(&id, &note_id, now().0)
+        .map_err(|e| e.to_string())
+}
+
+/// Add a checklist to a project, or save changes to one.
+#[tauri::command]
+pub fn project_checklist_save(
+    app: AppHandle,
+    lock: State<'_, ProjectsLock>,
+    id: String,
+    checklist: Checklist,
+) -> Result<Checklist, String> {
+    let _g = lock.0.lock().unwrap_or_else(|p| p.into_inner());
+    open_store(&app)?
+        .save_checklist(&id, checklist, now().0)
+        .map_err(|e| e.to_string())
+}
+
+/// Remove a checklist from a project.
+#[tauri::command]
+pub fn project_checklist_delete(
+    app: AppHandle,
+    lock: State<'_, ProjectsLock>,
+    id: String,
+    checklist_id: String,
+) -> Result<(), String> {
+    let _g = lock.0.lock().unwrap_or_else(|p| p.into_inner());
+    open_store(&app)?
+        .delete_checklist(&id, &checklist_id, now().0)
         .map_err(|e| e.to_string())
 }
 

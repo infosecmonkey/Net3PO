@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.0
+
+- Runbooks in Projects: add a troubleshooting checklist (Branch VPN down, VoIP one-way audio, Email landing in spam and more) to a project, tick steps with a timestamp, open the tool that checks each step, and note what you found. Save your own templates. Checklists are included in the project export.
+
 ## 0.3.9
 
 - New MIB Browser: import MIB files or folders into a library kept between sessions, then browse and search the OID tree with syntax, access, enumerations, indexes and descriptions.

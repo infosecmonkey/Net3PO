@@ -6,6 +6,7 @@ import { openTool } from "$lib/nav.svelte";
 import { generatedNow } from "$lib/report/export";
 import type { RedactOptions, RedactPreview } from "$lib/report/redact";
 import type { Report, ReportFormat } from "$lib/report/types";
+import type { Checklist } from "$lib/runbooks";
 
 export interface ProjectSummary {
   id: string;
@@ -60,6 +61,7 @@ export interface ProjectView {
   updated: number;
   items: ProjectItem[];
   toolNotes: ToolNote[];
+  checklists: Checklist[];
 }
 
 export interface ItemEdit {

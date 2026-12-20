@@ -1,6 +1,6 @@
 # Projects
 
-> Collect results from several tools into one named project, order and annotate them, and export the whole set as one report.
+> Collect results from several tools into one named project, work through runbook checklists, order and annotate the results, and export the whole set as one report.
 
 **Sidebar group:** Workspace · **Works offline:** yes · **Needs admin rights:** no
 
@@ -10,6 +10,7 @@
 - Keep the evidence for a ticket or change together, with a scope note and ticket number at the top.
 - Hand a redacted report to a vendor or another team without exposing internal names and addresses.
 - Collect timestamped notes about each tool's work alongside the saved results.
+- Work through a known problem (VPN down, one-way audio, mail in spam) with a runbook checklist whose steps open the tool that checks them.
 
 ## Quick start
 
@@ -29,7 +30,7 @@
 | Project list | All projects, most recently updated first, with result count and last update time. Click one to select it. | The first project, or the one opened from an Export menu, is selected on open. |
 | Name | Renames the selected project. | Up to 200 characters. |
 | Notes | Free text for the whole project, printed in the report's Overview section. | Up to 20,000 characters. |
-| Export all: HTML, PDF, Markdown, Plain text | Exports every result and note in the project as one file. | Disabled when the project has no results and no notes. |
+| Export all: HTML, PDF, Markdown, Plain text | Exports every checklist, result and note in the project as one file. | Disabled when the project has no checklists, results or notes. |
 | Redacted... | Exports the whole project through the redaction dialog. See [Export and redaction](../export-and-redaction.md). | Disabled when the project has no results. |
 | Use for notes / Active for notes | Makes this project the target for the notes pop-out. See [Projects and notes](../projects-and-notes.md). | |
 | Delete project | Deletes the project and all its saved results after confirmation. Cannot be undone. | |
@@ -39,6 +40,26 @@
 | Note for this result | Optional note printed with that result in the export. | Up to 20,000 characters. |
 
 Edits to names, titles and notes save automatically about half a second after you stop typing, and when the field loses focus. Reordering and removing save at once. "Last saved" at the bottom shows the time of the last save.
+
+### Checklists and runbooks
+
+A checklist is a copy of a runbook template inside the project. Pick a template under **Add a checklist from a runbook...** and click **Add**.
+
+| Control | What it does |
+|---|---|
+| Checkbox | Marks the step done and stamps it with the local date and time. Unticking clears the time. |
+| Tool button (for example **Dig**) | Opens the tool that checks this step. The project stays as it was. |
+| Add note / Note | A note for the step, such as what you found. Printed in the export. |
+| x | Removes the step from this checklist only. |
+| Add step | Adds a step to this checklist only. |
+| Name | Renames the checklist. |
+| Save as template | Saves the checklist's steps (not ticks or notes) as a new template. |
+| Remove | Removes the checklist from the project after confirmation. |
+| Templates... | Create, edit, copy and delete your own templates. Built-in templates can be copied and edited, not changed. |
+
+Built-in runbooks: Branch VPN down, VoIP one-way audio, Email landing in spam, Names do not resolve, No DHCP address or rogue DHCP, Website slow or not loading, SNMP monitoring not working. Each step names what to check, a hint with commands or what to look for, and the tool that verifies it.
+
+Changing a template does not change checklists already added to projects. A project holds up to 50 checklists of up to 100 steps each. Your templates are stored in `runbook_templates.json` in the app data folder.
 
 ### Adding results from tools
 
@@ -52,8 +73,9 @@ The detail area for the selected project shows:
 
 1. **Name** and **Notes**.
 2. The **Export all** bar, the notes target button and **Delete project**.
-3. **Results (N)**: a numbered list. Each entry shows its title, then a line with the tool name, when it was added and the report's section titles, then its note box.
-4. **Notes (N)**: timestamped tool notes grouped by tool, oldest first, with **Edit** and **Delete**. A note tied to a result shows "About result N: TITLE". How notes are written is covered in [Projects and notes](../projects-and-notes.md).
+3. **Checklists (N)**: each checklist with its progress (done/total), steps, hints, tool buttons and notes.
+4. **Results (N)**: a numbered list. Each entry shows its title, then a line with the tool name, when it was added and the report's section titles, then its note box.
+5. **Notes (N)**: timestamped tool notes grouped by tool, oldest first, with **Edit** and **Delete**. A note tied to a result shows "About result N: TITLE". How notes are written is covered in [Projects and notes](../projects-and-notes.md).
 
 ### Worked example
 
@@ -77,7 +99,7 @@ None. Projects are stored as JSON files in a `projects` folder under the app's d
 
 ## Export and projects
 
-Export formats are HTML, PDF, Markdown and Plain text for the whole project, plus **Redacted...** with a preview of what will be replaced. The report contains the Overview, every result in order with its title, tool, time added and note, each result's original report sections, and the tool notes. Details of redaction options are in [Export and redaction](../export-and-redaction.md).
+Export formats are HTML, PDF, Markdown and Plain text for the whole project, plus **Redacted...** with a preview of what will be replaced. The report contains the Overview (with a checklist count and steps done), one table per checklist (step, status, time done and note), every result in order with its title, tool, time added and note, each result's original report sections, and the tool notes. Details of redaction options are in [Export and redaction](../export-and-redaction.md).
 
 ## Platform notes
 

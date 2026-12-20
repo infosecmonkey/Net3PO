@@ -23,7 +23,8 @@ export type Collection =
   | "dns_resolvers"
   | "ldaps_settings"
   | "serial_settings"
-  | "tool_results";
+  | "tool_results"
+  | "runbook_templates";
 
 export interface Loaded<T> {
   items: T[];
