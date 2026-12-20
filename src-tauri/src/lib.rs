@@ -7,8 +7,9 @@ mod tools;
 
 use app_update::update_kind;
 use projects::commands::{
-    ProjectsLock, project_add, project_create, project_delete, project_export, project_get,
-    project_list, project_note_delete, project_note_save, project_redact_preview, project_update,
+    ProjectsLock, project_add, project_checklist_delete, project_checklist_save, project_create,
+    project_delete, project_export, project_get, project_list, project_note_delete,
+    project_note_save, project_redact_preview, project_update,
 };
 use report::commands::{report_export, report_redact_preview};
 use store::commands::{StoreLock, store_load, store_save};
@@ -282,6 +283,8 @@ pub fn run() {
             project_redact_preview,
             project_note_save,
             project_note_delete,
+            project_checklist_save,
+            project_checklist_delete,
             dig_query,
             dns_analyze,
             port_scan,

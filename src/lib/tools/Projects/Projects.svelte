@@ -20,6 +20,8 @@
   import type { ReportFormat } from "$lib/report/types";
   import type { RedactOptions } from "$lib/report/redact";
   import RedactDialog from "$lib/components/RedactDialog.svelte";
+  import type { Checklist } from "$lib/runbooks";
+  import Checklists from "./Checklists.svelte";
 
   let projects = $state<ProjectSummary[]>([]);
   let selectedId = $state<string | null>(null);
@@ -29,6 +31,7 @@
   let notes = $state("");
   let items = $state<ProjectItem[]>([]);
   let toolNotes = $state<ToolNote[]>([]);
+  let checklists = $state<Checklist[]>([]);
   let updated = $state(0);
 
   // Notes grouped by tool, oldest first, as the export shows them.
@@ -107,6 +110,7 @@
       notes = v.notes;
       items = v.items;
       toolNotes = v.toolNotes;
+      checklists = v.checklists ?? [];
       updated = v.updated;
     } catch (e) {
       error = String(e);
@@ -243,7 +247,8 @@
     <h1>Projects</h1>
     <p class="sub">
       Collect results from several tools and export them together as one report. Add
-      results from any tool with Export, Add to project.
+      results from any tool with Export, Add to project. Add runbook checklists to work
+      through a problem step by step.
     </p>
   </header>
 
@@ -298,7 +303,7 @@
         <div class="bar">
           <span class="label">Export all</span>
           {#each FORMATS as f (f.id)}
-            <button class="small" onclick={() => exportAs(f.id)} disabled={busy || (items.length === 0 && toolNotes.length === 0)}>{f.label}</button>
+            <button class="small" onclick={() => exportAs(f.id)} disabled={busy || (items.length === 0 && toolNotes.length === 0 && checklists.length === 0)}>{f.label}</button>
           {/each}
           <button class="small" onclick={startRedacted} disabled={busy || items.length === 0}>Redacted...</button>
           {#if message}<span class="muted">{message}</span>{/if}
@@ -310,6 +315,10 @@
           {/if}
           <button class="small danger" onclick={removeProject}>Delete project</button>
         </div>
+
+        {#key selectedId}
+          <Checklists projectId={selectedId} bind:checklists onchange={() => void refreshList()} />
+        {/key}
 
         <h2>Results <span class="muted">({items.length})</span></h2>
         {#if items.length === 0}

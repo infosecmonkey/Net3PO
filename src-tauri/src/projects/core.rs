@@ -32,6 +32,14 @@ pub const MAX_NOTE: usize = 20_000;
 pub const MAX_TOOL_NOTES: usize = 2000;
 /// Longest id accepted.
 const MAX_ID: usize = 32;
+/// Most checklists in one project.
+pub const MAX_CHECKLISTS: usize = 50;
+/// Most steps in one checklist.
+pub const MAX_STEPS: usize = 100;
+/// Longest step text.
+pub const MAX_STEP: usize = 500;
+/// Longest step hint or step note.
+pub const MAX_HINT: usize = 4000;
 /// On-disk format version.
 const VERSION: u32 = 1;
 
@@ -59,8 +67,104 @@ pub enum ProjectError {
     Corrupt(String),
     #[error("{0}")]
     Report(#[from] report::ReportError),
+    #[error("too many checklists in this project (limit {MAX_CHECKLISTS})")]
+    TooManyChecklists,
+    #[error("a checklist can have at most {MAX_STEPS} steps")]
+    TooManySteps,
+    #[error("step text is too long (limit {MAX_STEP} characters)")]
+    StepTooLong,
+    #[error("a step needs some text")]
+    EmptyStep,
     #[error("{0}")]
     Io(String),
+}
+
+/// One step of a checklist: what to check, how, and which tool verifies it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Step {
+    pub id: String,
+    pub text: String,
+    #[serde(default)]
+    pub hint: String,
+    /// Tool id (`dig`, `port-scanner`), or empty for a manual step.
+    #[serde(default)]
+    pub tool: String,
+    #[serde(default)]
+    pub done: bool,
+    /// Local time the step was ticked, set by the UI.
+    #[serde(default)]
+    pub done_label: String,
+    #[serde(default)]
+    pub note: String,
+}
+
+/// A checklist in a project, copied from a runbook template.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Checklist {
+    pub id: String,
+    pub name: String,
+    /// Name of the template it came from.
+    #[serde(default)]
+    pub template: String,
+    #[serde(default)]
+    pub added_label: String,
+    pub steps: Vec<Step>,
+}
+
+impl Checklist {
+    fn done(&self) -> usize {
+        self.steps.iter().filter(|s| s.done).count()
+    }
+}
+
+fn too_long(s: &str, max: usize) -> bool {
+    s.chars().count() > max
+}
+
+/// Check a checklist from the UI, trimming names.
+fn clean_checklist(mut c: Checklist) -> Result<Checklist, ProjectError> {
+    if !valid_id(&c.id) {
+        return Err(ProjectError::InvalidId);
+    }
+    c.name = clean_name(&c.name, "Checklist")?;
+    if too_long(&c.template, MAX_NAME) || too_long(&c.added_label, MAX_NAME) {
+        return Err(ProjectError::NameTooLong);
+    }
+    if c.steps.len() > MAX_STEPS {
+        return Err(ProjectError::TooManySteps);
+    }
+    for st in &mut c.steps {
+        if !valid_id(&st.id) {
+            return Err(ProjectError::InvalidId);
+        }
+        st.text = st.text.trim().to_string();
+        if st.text.is_empty() {
+            return Err(ProjectError::EmptyStep);
+        }
+        if too_long(&st.text, MAX_STEP) {
+            return Err(ProjectError::StepTooLong);
+        }
+        if too_long(&st.hint, MAX_HINT) || too_long(&st.note, MAX_HINT) {
+            return Err(ProjectError::NoteTooLong);
+        }
+        let tool_ok = st.tool.len() <= 64
+            && st
+                .tool
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if !tool_ok {
+            st.tool.clear();
+        }
+        if too_long(&st.done_label, MAX_NAME) {
+            return Err(ProjectError::NameTooLong);
+        }
+        if !st.done {
+            st.done_label.clear();
+        }
+    }
+    Ok(c)
 }
 
 /// One saved result: a tool's report plus the user's title and note.
@@ -142,6 +246,8 @@ pub struct Project {
     pub items: Vec<Item>,
     #[serde(default)]
     pub tool_notes: Vec<ToolNote>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checklists: Vec<Checklist>,
 }
 
 /// List entry, without the item contents.
@@ -178,6 +284,7 @@ pub struct ProjectView {
     pub updated: u64,
     pub items: Vec<ItemView>,
     pub tool_notes: Vec<ToolNote>,
+    pub checklists: Vec<Checklist>,
 }
 
 /// The panel's edit of one item. The order of edits is the new item order;
@@ -270,6 +377,7 @@ impl Project {
                 })
                 .collect(),
             tool_notes: self.tool_notes.clone(),
+            checklists: self.checklists.clone(),
         }
     }
 }
@@ -389,6 +497,7 @@ impl ProjectStore {
             updated: now,
             items: Vec::new(),
             tool_notes: Vec::new(),
+            checklists: Vec::new(),
         };
         self.write(&p)?;
         Ok(p.summary())
@@ -562,6 +671,51 @@ impl ProjectStore {
         Ok(())
     }
 
+    /// Add a checklist, or replace the one with the same id.
+    pub fn save_checklist(
+        &self,
+        id: &str,
+        checklist: Checklist,
+        now: u64,
+    ) -> Result<Checklist, ProjectError> {
+        let c = clean_checklist(checklist)?;
+        let mut p = self.read(id)?;
+        if let Some(old) = p.checklists.iter_mut().find(|x| x.id == c.id) {
+            if *old == c {
+                return Ok(c);
+            }
+            *old = c.clone();
+        } else {
+            if p.checklists.len() >= MAX_CHECKLISTS {
+                return Err(ProjectError::TooManyChecklists);
+            }
+            p.checklists.push(c.clone());
+        }
+        p.updated = now;
+        self.write(&p)?;
+        Ok(c)
+    }
+
+    /// Remove a checklist. Removing one that is already gone is fine.
+    pub fn delete_checklist(
+        &self,
+        id: &str,
+        checklist_id: &str,
+        now: u64,
+    ) -> Result<(), ProjectError> {
+        if !valid_id(checklist_id) {
+            return Err(ProjectError::InvalidId);
+        }
+        let mut p = self.read(id)?;
+        let before = p.checklists.len();
+        p.checklists.retain(|c| c.id != checklist_id);
+        if p.checklists.len() != before {
+            p.updated = now;
+            self.write(&p)?;
+        }
+        Ok(())
+    }
+
     /// The combined report for a project.
     pub fn report(&self, id: &str, generated: &str) -> Result<Report, ProjectError> {
         Ok(combined_report(&self.read(id)?, generated))
@@ -612,6 +766,50 @@ fn notes_section(p: &Project, tool: &str) -> Option<Section> {
     })
 }
 
+/// A checklist as a report section: one row per step.
+fn checklist_section(c: &Checklist) -> Section {
+    let mut sub = vec![format!("{} of {} steps done", c.done(), c.steps.len())];
+    if !c.template.is_empty() && c.template != c.name {
+        sub.push(format!("from {}", c.template));
+    }
+    if !c.added_label.is_empty() {
+        sub.push(format!("added {}", c.added_label));
+    }
+    let rows = c
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(n, st)| {
+            vec![
+                (n + 1).to_string(),
+                if st.done {
+                    "Done".into()
+                } else {
+                    "Open".into()
+                },
+                st.text.clone(),
+                st.done_label.clone(),
+                st.note.trim().to_string(),
+            ]
+        })
+        .collect();
+    Section {
+        title: format!("Checklist: {}", c.name),
+        subtitle: sub.join(" | "),
+        blocks: vec![Block::Table {
+            headers: vec![
+                "#".into(),
+                "Status".into(),
+                "Step".into(),
+                "Done at".into(),
+                "Note".into(),
+            ],
+            rows,
+        }],
+        part: false,
+    }
+}
+
 /// Build one report from every item: optional notes, a contents table, then a
 /// part heading per item followed by that item's sections. Each tool's notes
 /// follow the last result from that tool; tools with notes but no saved
@@ -644,6 +842,16 @@ pub fn combined_report(p: &Project, generated: &str) -> Report {
             },
         ],
     }];
+    if !p.checklists.is_empty() {
+        let steps: usize = p.checklists.iter().map(|c| c.steps.len()).sum();
+        let done: usize = p.checklists.iter().map(Checklist::done).sum();
+        if let Some(Block::KeyValues { items }) = overview.first_mut() {
+            items.push(KeyValue {
+                key: "Checklists".to_string(),
+                value: format!("{} ({done} of {steps} steps done)", p.checklists.len()),
+            });
+        }
+    }
     if !p.notes.trim().is_empty() {
         overview.push(Block::Paragraph {
             text: p.notes.trim().to_string(),
@@ -681,6 +889,7 @@ pub fn combined_report(p: &Project, generated: &str) -> Report {
         blocks: overview,
         ..Default::default()
     });
+    sections.extend(p.checklists.iter().map(checklist_section));
 
     for (n, item) in p.items.iter().enumerate() {
         let mut sub = vec![item.tool.clone()];
@@ -800,6 +1009,132 @@ mod tests {
             time_zone: "America/New_York".to_string(),
             item_id: None,
         }
+    }
+
+    fn checklist(id: &str, steps: &[(&str, &str, bool)]) -> Checklist {
+        Checklist {
+            id: id.into(),
+            name: " Branch VPN down ".into(),
+            template: "Branch VPN down".into(),
+            added_label: "Dec 20, 2026, 9:00 AM EST".into(),
+            steps: steps
+                .iter()
+                .enumerate()
+                .map(|(n, (text, tool, done))| Step {
+                    id: format!("{:x}", n + 10),
+                    text: text.to_string(),
+                    hint: String::new(),
+                    tool: tool.to_string(),
+                    done: *done,
+                    done_label: if *done {
+                        "9:05 AM".into()
+                    } else {
+                        "stale".into()
+                    },
+                    note: String::new(),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn checklists_save_replace_delete_and_export() {
+        let st = store("checklists");
+        let p = st.create("Acme", "c1".into(), 100).unwrap();
+        let c = checklist(
+            "cc1",
+            &[
+                ("Resolve the peer", "dig", true),
+                ("Check the tunnel", "", false),
+            ],
+        );
+        let saved = st.save_checklist(&p.id, c.clone(), 200).unwrap();
+        assert_eq!(saved.name, "Branch VPN down");
+        assert_eq!(
+            saved.steps[1].done_label, "",
+            "open steps carry no done time"
+        );
+
+        let mut c2 = saved.clone();
+        c2.steps[1].done = true;
+        c2.steps[1].done_label = "9:10 AM".into();
+        c2.steps[1].note = "tunnel up after rekey".into();
+        st.save_checklist(&p.id, c2, 300).unwrap();
+        let v = st.get(&p.id).unwrap();
+        assert_eq!(v.checklists.len(), 1);
+        assert!(v.checklists[0].steps[1].done);
+
+        let r = st.report(&p.id, "now").unwrap();
+        let sec = r
+            .sections
+            .iter()
+            .find(|s| s.title == "Checklist: Branch VPN down")
+            .unwrap();
+        assert!(sec.subtitle.starts_with("2 of 2 steps done"));
+        let Block::Table { rows, .. } = &sec.blocks[0] else {
+            panic!()
+        };
+        assert_eq!(
+            rows[1],
+            [
+                "2",
+                "Done",
+                "Check the tunnel",
+                "9:10 AM",
+                "tunnel up after rekey"
+            ]
+        );
+        let Block::KeyValues { items } = &r.sections[0].blocks[0] else {
+            panic!()
+        };
+        assert!(
+            items
+                .iter()
+                .any(|kv| kv.key == "Checklists" && kv.value == "1 (2 of 2 steps done)")
+        );
+
+        st.delete_checklist(&p.id, "cc1", 400).unwrap();
+        st.delete_checklist(&p.id, "cc1", 500).unwrap();
+        assert!(st.get(&p.id).unwrap().checklists.is_empty());
+    }
+
+    #[test]
+    fn checklists_validate_input() {
+        let st = store("checklists-bad");
+        let p = st.create("Acme", "c2".into(), 100).unwrap();
+        let bad_id = checklist("../x", &[("a", "", false)]);
+        assert_eq!(
+            st.save_checklist(&p.id, bad_id, 1),
+            Err(ProjectError::InvalidId)
+        );
+        let empty = checklist("cc2", &[("  ", "", false)]);
+        assert_eq!(
+            st.save_checklist(&p.id, empty, 1),
+            Err(ProjectError::EmptyStep)
+        );
+        let long = checklist("cc3", &[(&"x".repeat(MAX_STEP + 1), "", false)]);
+        assert_eq!(
+            st.save_checklist(&p.id, long, 1),
+            Err(ProjectError::StepTooLong)
+        );
+        let many: Vec<(&str, &str, bool)> = vec![("a", "", false); MAX_STEPS + 1];
+        assert_eq!(
+            st.save_checklist(&p.id, checklist("cc4", &many), 1),
+            Err(ProjectError::TooManySteps)
+        );
+        // A tool id that is not a plain id is dropped, not rejected.
+        let odd = st
+            .save_checklist(&p.id, checklist("cc5", &[("a", "../../x", false)]), 1)
+            .unwrap();
+        assert_eq!(odd.steps[0].tool, "");
+        for n in 1..MAX_CHECKLISTS {
+            st.save_checklist(&p.id, checklist(&format!("d{n:x}"), &[("a", "", false)]), 1)
+                .unwrap();
+        }
+        assert_eq!(
+            st.save_checklist(&p.id, checklist("ffff", &[("a", "", false)]), 1),
+            Err(ProjectError::TooManyChecklists)
+        );
     }
 
     #[test]

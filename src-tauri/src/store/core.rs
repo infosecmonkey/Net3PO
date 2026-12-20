@@ -33,6 +33,7 @@ pub const COLLECTIONS: &[&str] = &[
     "ldaps_settings",
     "serial_settings",
     "tool_results",
+    "runbook_templates",
 ];
 
 /// Largest collection file accepted, on load and on save.
