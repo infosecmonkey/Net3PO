@@ -26,7 +26,7 @@ Windows and Linux.
 
 **Voice:** [Call Analyzer](tools/call-analyzer.md) · [SIP Tester](tools/sip-tester.md)
 
-**Wireless:** [Wi-Fi Analyzer](tools/wifi-analyzer.md) · [Wi-Fi Channel Planner](tools/wifi-channels.md) · [RF Link Budget](tools/rf-link-budget.md) · [802.11 Rate Calculator](tools/wifi-rates.md) · [802.11 Code Lookup](tools/wifi-codes.md)
+**Wireless:** [Wi-Fi Analyzer](tools/wifi-analyzer.md) · [Wi-Fi Site Survey](tools/wifi-survey.md) · [Wi-Fi Channel Planner](tools/wifi-channels.md) · [RF Link Budget](tools/rf-link-budget.md) · [802.11 Rate Calculator](tools/wifi-rates.md) · [802.11 Code Lookup](tools/wifi-codes.md)
 
 **Remote:** [SSH](tools/ssh.md) · [Serial Console](tools/serial-console.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
 

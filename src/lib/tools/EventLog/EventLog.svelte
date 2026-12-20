@@ -274,7 +274,7 @@
     {#if result}
       {#if result.timeline.counts.length > 1}
         <div class="timeline" role="group" aria-label="Events over time">
-          <svg viewBox="0 0 {result.timeline.counts.length * 10} 60" preserveAspectRatio="none">
+          <svg data-chart="Events over time" viewBox="0 0 {result.timeline.counts.length * 10} 60" preserveAspectRatio="none">
             {#each result.timeline.counts as c, i (i)}
               <rect
                 x={i * 10 + 1}

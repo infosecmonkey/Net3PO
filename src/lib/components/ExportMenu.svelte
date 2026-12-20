@@ -12,6 +12,7 @@
   import { exportReport, FORMATS, safeName } from "$lib/report/export";
   import { previewReport, type RedactOptions } from "$lib/report/redact";
   import RedactDialog from "./RedactDialog.svelte";
+  import { captureCharts, saveChart, type ChartSource } from "$lib/report/chart";
   import type { Report, ReportFormat } from "$lib/report/types";
 
   interface Props {
@@ -19,9 +20,33 @@
     /** Default file name stem, such as the domain or target. */
     name: string;
     disabled?: boolean;
+    /**
+     * Graphs that exports can include or save on their own. Defaults to every
+     * `svg` or `canvas` in the tool panel with a `data-chart="Title"` attribute.
+     */
+    charts?: () => ChartSource[];
   }
 
-  let { build, name, disabled = false }: Props = $props();
+  let { build, name, disabled = false, charts }: Props = $props();
+
+  // Whether reports include the panel's graphs; remembered across tools.
+  const GRAPHS_KEY = "net3po.export.graphs";
+  let includeGraphs = $state(localStorage.getItem(GRAPHS_KEY) !== "0");
+  let graphs = $state<ChartSource[]>([]);
+
+  /** Graphs currently on screen, in page order. */
+  function sources(): ChartSource[] {
+    if (charts) return charts().filter((c) => c.el?.isConnected);
+    const scope: ParentNode = root?.closest("main.content") ?? document;
+    return [...scope.querySelectorAll<SVGSVGElement | HTMLCanvasElement>("svg[data-chart], canvas[data-chart]")]
+      .filter((el) => el.getBoundingClientRect().width > 0)
+      .map((el) => ({ title: el.dataset.chart || "Graph", el }));
+  }
+
+  function setIncludeGraphs(on: boolean) {
+    includeGraphs = on;
+    localStorage.setItem(GRAPHS_KEY, on ? "1" : "0");
+  }
 
   // Projects shown in the menu, most recently updated first.
   const MENU_PROJECTS = 6;
@@ -53,6 +78,7 @@
       alignRight = r.left + MENU_WIDTH_PX > window.innerWidth - 8;
     }
     if (open) {
+      graphs = sources();
       try {
         projects = (await listProjects()).slice(0, MENU_PROJECTS);
       } catch {
@@ -67,12 +93,40 @@
     return build();
   }
 
-  async function choose(format: ReportFormat) {
+  /** The report plus a Graphs section when graphs are included. */
+  async function withGraphs(r: Report): Promise<Report> {
+    if (!includeGraphs) return r;
+    const blocks = await captureCharts(sources());
+    if (blocks.length === 0) return r;
+    return { ...r, sections: [...r.sections, { title: "Graphs", blocks }] };
+  }
+
+  async function saveGraph(g: ChartSource, kind: "png" | "svg") {
     open = false;
-    const r = buildReport();
-    if (!r) return;
+    message = "";
+    lastProject = null;
     busy = true;
     try {
+      const path = await saveChart(g, kind, name);
+      if (path) {
+        failed = false;
+        message = `Saved ${path.split(/[\\/]/).pop()}`;
+      }
+    } catch (e) {
+      failed = true;
+      message = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function choose(format: ReportFormat) {
+    open = false;
+    const built = buildReport();
+    if (!built) return;
+    busy = true;
+    try {
+      const r = await withGraphs(built);
       const path = await exportReport(r, format, name);
       if (path) {
         failed = false;
@@ -100,10 +154,11 @@
 
   async function addTo(projectId: string) {
     open = false;
-    const r = buildReport();
-    if (!r) return;
+    const built = buildReport();
+    if (!built) return;
     busy = true;
     try {
+      const r = await withGraphs(built);
       lastProject = await addToProject(projectId, r);
       failed = false;
       message = `Added to ${lastProject.name} (${lastProject.items} result${lastProject.items === 1 ? "" : "s"})`;
@@ -169,6 +224,25 @@
           <button role="menuitem" onclick={() => choose(f.id)}>{f.label}</button>
         {/each}
         <button role="menuitem" onclick={startRedacted}>Redacted...</button>
+        {#if graphs.length > 0}
+          <label class="check" title="Redacted copies never include graphs">
+            <input
+              type="checkbox"
+              checked={includeGraphs}
+              onchange={(e) => setIncludeGraphs(e.currentTarget.checked)}
+            />
+            Include graphs
+          </label>
+          <hr />
+          <span class="group">Save graph</span>
+          {#each graphs as g, i (i)}
+            <div class="graph">
+              <span class="gname" title={g.title}>{g.title}</span>
+              <button class="fmt" onclick={() => saveGraph(g, "png")}>PNG</button>
+              <button class="fmt" onclick={() => saveGraph(g, "svg")}>SVG</button>
+            </div>
+          {/each}
+        {/if}
         <hr />
         <span class="group">Add to project</span>
         {#each projects as p (p.id)}
@@ -292,6 +366,37 @@
 
   .menu button:hover {
     background: var(--hover);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    padding: 0.35rem 0.6rem;
+    cursor: pointer;
+  }
+
+  .graph {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0 0.3rem 0 0.6rem;
+  }
+
+  .gname {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menu button.fmt {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.4rem;
+    color: var(--accent);
   }
 
   .menu button.project {

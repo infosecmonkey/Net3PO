@@ -1,7 +1,7 @@
 //! GitHub-flavored Markdown report. Table cells escape pipes and fold
 //! newlines; code fences are chosen longer than any backtick run inside.
 
-use super::core::{Block, Report, footer};
+use super::core::{Block, Report, chart_file, chart_png, footer};
 
 /// Make text safe inside a table cell.
 fn cell(s: &str) -> String {
@@ -53,8 +53,16 @@ fn fence(text: &str) -> String {
     "`".repeat((longest + 1).max(3))
 }
 
-/// Render a report as Markdown.
+/// Render a report as Markdown, naming graph files as if saved as "report".
+#[cfg(test)]
 pub fn render(report: &Report) -> String {
+    render_named(report, "report")
+}
+
+/// Render a report as Markdown saved as `stem`. Graphs are linked as the
+/// PNG files [`chart_file`] names, saved next to the report.
+pub fn render_named(report: &Report, stem: &str) -> String {
+    let mut charts = 0;
     let mut o = format!("# {}\n\n", report.title.trim());
     if !report.subtitle.is_empty() {
         o.push_str(&format!("{}\n\n", report.subtitle.trim()));
@@ -79,6 +87,16 @@ pub fn render(report: &Report) -> String {
             o.push_str(&format!("{}\n\n", s.subtitle.trim()));
         }
         for b in &s.blocks {
+            if let Block::Chart { title, png, .. } = b {
+                let alt: String = title.chars().filter(|c| !"[]<>\n".contains(*c)).collect();
+                if chart_png(png).is_some() {
+                    o.push_str(&format!("![{alt}](<{}>)\n\n", chart_file(stem, charts)));
+                } else {
+                    o.push_str(&format!("_Graph: {}_\n\n", literal(&alt)));
+                }
+                charts += 1;
+                continue;
+            }
             render_block(&mut o, b);
         }
     }
@@ -153,6 +171,8 @@ fn render_block(o: &mut String, b: &Block) {
             let f = fence(&body);
             o.push_str(&format!("{f}diff\n{body}{f}\n\n"));
         }
+        // Handled in `render_named`, which knows the file names.
+        Block::Chart { .. } => {}
     }
 }
 
@@ -193,6 +213,19 @@ mod tests {
         assert!(md.contains(
             "```diff\n@@ -1,2 +1,2 @@\n-set action accept\n+set action deny\n next\n```"
         ));
+    }
+
+    #[test]
+    fn graphs_link_sidecar_files() {
+        let mut r = sample();
+        r.sections[0]
+            .blocks
+            .push(super::super::core::tests::chart("Signal [dBm]"));
+        let md = render_named(&r, "my survey");
+        assert!(
+            md.contains("![Signal dBm](<my survey-graph-1.png>)\n"),
+            "{md}"
+        );
     }
 
     #[test]

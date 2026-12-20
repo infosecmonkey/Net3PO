@@ -1,7 +1,7 @@
 //! Plain text report for terminals, tickets and email. Tables are aligned with
 //! wrapped cells; widths are counted in characters.
 
-use super::core::{Block, Report, footer};
+use super::core::{Block, Report, chart_file, chart_png, footer};
 
 /// Total line width the text layout aims for.
 const WIDTH: usize = 100;
@@ -66,8 +66,16 @@ fn heading(o: &mut String, text: &str, underline: char) {
     o.push('\n');
 }
 
-/// Render a report as plain text.
+/// Render a report as plain text, naming graph files as if saved as "report".
+#[cfg(test)]
 pub fn render(report: &Report) -> String {
+    render_named(report, "report")
+}
+
+/// Render a report as plain text saved as `stem`. Graphs are named by the
+/// PNG file [`chart_file`] saves next to the report.
+pub fn render_named(report: &Report, stem: &str) -> String {
+    let mut charts = 0;
     let mut o = String::new();
     heading(&mut o, &report.title, '=');
     if !report.subtitle.is_empty() {
@@ -100,6 +108,18 @@ pub fn render(report: &Report) -> String {
         }
         for b in &s.blocks {
             o.push('\n');
+            if let Block::Chart { title, png, .. } = b {
+                if chart_png(png).is_some() {
+                    o.push_str(&format!(
+                        "[Graph: {title}, see {}]\n",
+                        chart_file(stem, charts)
+                    ));
+                } else {
+                    o.push_str(&format!("[Graph: {title}]\n"));
+                }
+                charts += 1;
+                continue;
+            }
             render_block(&mut o, b);
         }
     }
@@ -174,6 +194,8 @@ fn render_block(o: &mut String, b: &Block) {
                 o.push_str(&format!("{}{}\n", l.marker(), l.text));
             }
         }
+        // Handled in `render_named`, which knows the file names.
+        Block::Chart { .. } => {}
     }
 }
 

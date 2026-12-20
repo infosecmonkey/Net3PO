@@ -63,4 +63,5 @@ pub mod vendor_builder;
 pub mod wake_on_lan;
 pub mod whois;
 pub mod wifi_scan;
+pub mod wifi_survey;
 pub mod wireless;

@@ -4,11 +4,66 @@
 //!
 //! Layout is a simple top-down flow: each block measures and wraps its text
 //! with Helvetica metrics, starts a new page when it runs out of room, and
-//! tables repeat their header row after a page break.
+//! tables repeat their header row after a page break. Graphs are embedded
+//! from their PNG copy as Flate-compressed RGB images.
 
-use pdf_writer::{Content, Name, Pdf, Rect, Ref, Str, TextStr};
+use std::io::{Cursor, Write};
 
-use super::core::{Block, DiffKind, Report, Severity, footer};
+use pdf_writer::{Content, Filter, Name, Pdf, Rect, Ref, Str, TextStr};
+
+use super::core::{Block, DiffKind, Report, Severity, chart_png, footer};
+
+/// Largest decoded graph accepted, in pixels per side.
+const MAX_IMAGE_SIDE: u32 = 6000;
+/// Memory the PNG decoder may allocate for one graph.
+const MAX_IMAGE_DECODE: usize = 160_000_000;
+/// Tallest a graph is drawn, so a caption fits on the same page.
+const MAX_CHART_H: f32 = PAGE_H - 2.0 * MARGIN - 60.0;
+
+/// A decoded graph: Flate-compressed 8-bit RGB pixels.
+struct Image {
+    page: usize,
+    width: u32,
+    height: u32,
+    data: Vec<u8>,
+}
+
+/// Decode a PNG to 8-bit RGB, compositing any transparency onto white, and
+/// compress it for the PDF. None for anything that is not a sane PNG.
+fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let mut dec = png::Decoder::new_with_limits(
+        Cursor::new(bytes),
+        png::Limits {
+            bytes: MAX_IMAGE_DECODE,
+        },
+    );
+    dec.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = dec.read_info().ok()?;
+    let (w, h) = reader.info().size();
+    if w == 0 || h == 0 || w > MAX_IMAGE_SIDE || h > MAX_IMAGE_SIDE {
+        return None;
+    }
+    let mut buf = vec![0; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let buf = &buf[..info.buffer_size()];
+    let channels = info.color_type.samples();
+    let mut rgb = Vec::with_capacity(w as usize * h as usize * 3);
+    let over_white = |c: u8, a: u8| ((c as u16 * a as u16 + 255 * (255 - a as u16)) / 255) as u8;
+    for row in buf.chunks_exact(info.line_size) {
+        for px in row[..w as usize * channels].chunks_exact(channels) {
+            let (r, g, b, a) = match channels {
+                1 => (px[0], px[0], px[0], 255),
+                2 => (px[0], px[0], px[0], px[1]),
+                3 => (px[0], px[1], px[2], 255),
+                _ => (px[0], px[1], px[2], px[3]),
+            };
+            rgb.extend([over_white(r, a), over_white(g, a), over_white(b, a)]);
+        }
+    }
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    z.write_all(&rgb).ok()?;
+    Some((w, h, z.finish().ok()?))
+}
 
 const PAGE_W: f32 = 612.0;
 const PAGE_H: f32 = 792.0;
@@ -153,6 +208,7 @@ fn wrap(text: &str, font: Font, size: f32, max_w: f32) -> Vec<String> {
 /// Page content under construction, with a top-down cursor.
 struct Layout {
     pages: Vec<Content>,
+    images: Vec<Image>,
     /// Current baseline position, measured from the bottom of the page.
     y: f32,
 }
@@ -161,6 +217,7 @@ impl Layout {
     fn new() -> Self {
         let mut l = Self {
             pages: Vec::new(),
+            images: Vec::new(),
             y: 0.0,
         };
         l.new_page();
@@ -383,6 +440,72 @@ fn block(l: &mut Layout, b: &Block) {
                 .collect();
             mono(l, &lines);
         }
+        Block::Chart {
+            title,
+            png,
+            width,
+            height,
+            ..
+        } => chart(l, title, png, *width, *height),
+    }
+}
+
+/// Draw a graph scaled to the content width (never upscaled past its
+/// on-screen size) with its title below.
+fn chart(l: &mut Layout, title: &str, png: &str, width: u32, height: u32) {
+    let Some((pw, ph, data)) = chart_png(png).and_then(|b| decode_png(&b)) else {
+        l.paragraph(
+            &format!("[Graph: {title}]"),
+            Font::Regular,
+            9.5,
+            13.0,
+            MARGIN,
+            MUTED,
+        );
+        return;
+    };
+    // CSS pixels are 0.75 pt; fall back to the bitmap size.
+    let (cw, ch) = if width > 0 && height > 0 {
+        (width as f32 * 0.75, height as f32 * 0.75)
+    } else {
+        (pw as f32 * 0.75, ph as f32 * 0.75)
+    };
+    let scale = (CONTENT_W / cw).min(MAX_CHART_H / ch).min(1.0);
+    let (w, h) = (cw * scale, ch * scale);
+    l.ensure(h + 16.0);
+    let x = MARGIN + (CONTENT_W - w) / 2.0;
+    let y = l.y - h;
+    let name = format!("Im{}", l.images.len() + 1);
+    let page = l.pages.len() - 1;
+    {
+        let c = l.page();
+        c.save_state();
+        c.transform([w, 0.0, 0.0, h, x, y]);
+        c.x_object(Name(name.as_bytes()));
+        c.restore_state();
+    }
+    l.images.push(Image {
+        page,
+        width: pw,
+        height: ph,
+        data,
+    });
+    l.y = y - 4.0;
+    let tw = text_width(title, Font::Regular, 8.5);
+    if tw < CONTENT_W {
+        l.ensure(12.0);
+        l.y -= 12.0;
+        let ty = l.y + 3.0;
+        l.text(
+            Font::Regular,
+            8.5,
+            MARGIN + (CONTENT_W - tw) / 2.0,
+            ty,
+            title,
+            MUTED,
+        );
+    } else {
+        l.paragraph(title, Font::Regular, 8.5, 12.0, MARGIN, MUTED);
     }
 }
 
@@ -532,6 +655,9 @@ fn finish(report: &Report, mut l: Layout) -> Vec<u8> {
     ];
     let first = 7;
     let page_ids: Vec<Ref> = (0..total).map(|i| Ref::new(first + 2 * i as i32)).collect();
+    let image_ids: Vec<Ref> = (0..l.images.len())
+        .map(|i| Ref::new(first + 2 * total as i32 + i as i32))
+        .collect();
 
     pdf.catalog(catalog).pages(tree);
     pdf.pages(tree)
@@ -556,13 +682,32 @@ fn finish(report: &Report, mut l: Layout) -> Vec<u8> {
         page.contents(content_id);
         {
             let mut res = page.resources();
-            let mut f = res.fonts();
-            for (font, id, _) in fonts {
-                f.pair(font.name(), id);
+            {
+                let mut f = res.fonts();
+                for (font, id, _) in fonts {
+                    f.pair(font.name(), id);
+                }
+            }
+            if l.images.iter().any(|im| im.page == i) {
+                let mut x = res.x_objects();
+                for (n, im) in l.images.iter().enumerate() {
+                    if im.page == i {
+                        x.pair(Name(format!("Im{}", n + 1).as_bytes()), image_ids[n]);
+                    }
+                }
             }
         }
         drop(page);
         pdf.stream(content_id, &content.finish());
+    }
+
+    for (im, id) in l.images.iter().zip(&image_ids) {
+        let mut x = pdf.image_xobject(*id, &im.data);
+        x.filter(Filter::FlateDecode);
+        x.width(im.width as i32);
+        x.height(im.height as i32);
+        x.color_space().device_rgb();
+        x.bits_per_component(8);
     }
 
     pdf.finish()

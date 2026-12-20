@@ -51,6 +51,7 @@ similar = "3"
 pdf-writer = "0.15"
 flate2 = "1"
 base64 = "0.22"
+png = "0.18"
 data-encoding = "2"
 lzma-rs = "0.3"
 russh = { version = "0.65", default-features = false, features = ["ring", "rsa", "flate2"] }

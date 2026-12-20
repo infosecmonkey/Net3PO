@@ -5,6 +5,11 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.2
+
+- New Wi-Fi Site Survey: open a floor plan, set its scale, click where you stand to scan, and see signal, SNR, noise, AP count, co-channel, roaming overlap and link rate heatmaps, with the share of the area that meets your requirement and estimated AP positions. Surveys save to a file and export as a report with the heatmap.
+- Export: Include graphs adds a tool's graphs to HTML, PDF, Markdown and text reports, and Save graph saves one as PNG or SVG (Wi-Fi Analyzer, Traceroute, Connectivity Monitor, iPerf, TCP timing, Event Log, SIP ladder).
+
 ## 0.4.1
 
 - New Wi-Fi Analyzer: live scan of nearby access points with signal history, a channel graph per band, and decoded beacons (real channel width, WPA2/WPA3 and PMF, Wi-Fi generation, max rate, clients and utilization, 802.11k/v/r). Uses CoreWLAN on macOS (needs location access for names), the Native Wifi API on Windows and NetworkManager on Linux. Sends APs to the Channel Planner overlap check.

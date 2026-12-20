@@ -32,7 +32,9 @@ export type Block =
   | { type: "findings"; items: Finding[] }
   | { type: "code"; text: string }
   | { type: "diff"; lines: DiffLine[] }
-  | { type: "notes"; items: NoteEntry[] };
+  | { type: "notes"; items: NoteEntry[] }
+  /** A graph: self-contained SVG (empty for raster pictures) and base64 PNG. */
+  | { type: "chart"; title: string; svg: string; png: string; width: number; height: number };
 
 export interface Section {
   title: string;

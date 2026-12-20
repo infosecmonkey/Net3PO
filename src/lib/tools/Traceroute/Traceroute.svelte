@@ -392,7 +392,7 @@
             <div class="finding serious inline"><span class="sev"><i class="sevdot"></i>Serious</span> ICMP unreachable code {selectedHop.unreachable} reported at this hop.</div>
           {/if}
           <h3>RTT history</h3>
-          <RttHistory history={selectedHop.history} top={Math.max(1, selectedHop.worstMs ?? 1)} height={180} axis label="Hop {selectedHop.ttl} RTT history" />
+          <RttHistory history={selectedHop.history} top={Math.max(1, selectedHop.worstMs ?? 1)} height={180} axis label="Hop {selectedHop.ttl} RTT history" chart="Hop {selectedHop.ttl} RTT history" />
           <h3>Responders</h3>
           {#if selectedHop.responders.length === 0}
             <p class="muted">No router answered at this TTL. It may not send ICMP Time Exceeded, which is common and harmless if later hops answer.</p>

@@ -1751,6 +1751,12 @@ impl<'a> Redactor<'a> {
                     n.text = self.text(&n.text);
                 }
             }
+            // Text drawn inside a picture cannot be redacted reliably.
+            Block::Chart { .. } => {
+                *b = Block::Paragraph {
+                    text: "Graph left out of the redacted copy.".to_string(),
+                };
+            }
         }
     }
 }
@@ -1838,6 +1844,22 @@ pub fn redact_text(
 mod tests {
     use super::*;
     use crate::report::core::{Finding, KeyValue, Section, Severity};
+
+    #[test]
+    fn graphs_are_left_out() {
+        let mut r = crate::report::core::sample();
+        r.sections[0]
+            .blocks
+            .push(crate::report::core::tests::chart("192.0.2.7 latency"));
+        let out = redact(&r, &all()).unwrap();
+        let last = out.report.sections[0].blocks.last().unwrap();
+        assert_eq!(
+            last,
+            &Block::Paragraph {
+                text: "Graph left out of the redacted copy.".to_string()
+            }
+        );
+    }
 
     fn all() -> RedactOptions {
         RedactOptions::default()

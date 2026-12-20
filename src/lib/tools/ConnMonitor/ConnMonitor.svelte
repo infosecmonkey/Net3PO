@@ -355,7 +355,7 @@
           <span class="spacer"></span>
           <span class="small">{last ? (last.ok ? "up" : "down") : ""}{last ? ` · ${last.status}` : ""}</span>
         </div>
-        <svg class="graph" viewBox="0 0 {g.n - 1} 40" preserveAspectRatio="none" role="img" aria-label="Latency">
+        <svg data-chart="Latency: {targetLabel(t)}" class="graph" viewBox="0 0 {g.n - 1} 40" preserveAspectRatio="none" role="img" aria-label="Latency">
           {#each g.fails as x (x)}<rect x={x - 0.4} y="0" width="0.8" height="40" class="fail" />{/each}
           {#if g.points}<polyline points={g.points} class="line" vector-effect="non-scaling-stroke" />{/if}
         </svg>

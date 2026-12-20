@@ -1,7 +1,10 @@
 //! Self-contained HTML report: one file, inline CSS, no scripts or external
-//! resources, print friendly. Every piece of report text is escaped.
+//! resources, print friendly. Every piece of report text is escaped. Graphs
+//! are embedded as `data:` images in `<img>`, where SVG cannot run scripts.
 
-use super::core::{Block, DiffKind, Report, Severity, footer};
+use base64::Engine;
+
+use super::core::{Block, DiffKind, Report, Severity, chart_png, footer};
 
 const CSS: &str = r#"
 :root { color-scheme: light; }
@@ -37,8 +40,11 @@ pre.diff span { display: block; padding: 0 12px; }
 pre.diff .add { background: #e9f7ee; }
 pre.diff .del { background: #fdecec; }
 pre.diff .hunk { background: #eef0f3; color: #6b7280; }
+.chart { margin: 12px 0; text-align: center; }
+.chart img { max-width: 100%; height: auto; border: 1px solid #e2e5e9; border-radius: 4px; }
+.chart figcaption { color: #6b7280; font-size: 12px; margin-top: 4px; }
 footer { margin-top: 40px; color: #6b7280; font-size: 12px; border-top: 1px solid #e2e5e9; padding-top: 8px; }
-@media print { main { padding: 0; } h2, h3 { break-after: avoid; } h2.part { break-before: page; } .finding, tr { break-inside: avoid; } }
+@media print { main { padding: 0; } h2, h3 { break-after: avoid; } h2.part { break-before: page; } .finding, tr, .chart { break-inside: avoid; } }
 "#;
 
 /// Escape text for HTML element content and attribute values.
@@ -193,6 +199,35 @@ fn render_block(o: &mut String, b: &Block) {
                 ));
             }
             o.push_str("</pre>\n");
+        }
+        Block::Chart {
+            title,
+            svg,
+            png,
+            width,
+            height,
+        } => {
+            let b64 = base64::engine::general_purpose::STANDARD;
+            // Prefer the vector copy; the PNG is decoded and re-encoded so
+            // only real PNG bytes reach the attribute.
+            let src = if svg.trim_start().starts_with("<svg") {
+                Some(format!("data:image/svg+xml;base64,{}", b64.encode(svg)))
+            } else {
+                chart_png(png).map(|p| format!("data:image/png;base64,{}", b64.encode(p)))
+            };
+            o.push_str("<figure class=\"chart\">");
+            if let Some(src) = src {
+                o.push_str(&format!(
+                    "<img src=\"{src}\" alt=\"{}\" width=\"{}\" height=\"{}\">",
+                    esc(title),
+                    (*width).clamp(1, 4000),
+                    (*height).clamp(1, 4000)
+                ));
+            }
+            o.push_str(&format!(
+                "<figcaption>{}</figcaption></figure>\n",
+                esc(title)
+            ));
         }
     }
 }

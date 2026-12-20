@@ -36,7 +36,7 @@
 </script>
 
 <div class="wrap">
-  <svg {width} {height} viewBox="0 0 {width} {height}" role="group" aria-label="SIP ladder diagram">
+  <svg data-chart="SIP ladder" {width} {height} viewBox="0 0 {width} {height}" role="group" aria-label="SIP ladder diagram">
     {#each endpoints as e, c (e)}
       <text class="ep" x={x(c)} y="16" text-anchor="middle">{e}</text>
       <line class="life" x1={x(c)} x2={x(c)} y1="26" y2={height - 6} />
