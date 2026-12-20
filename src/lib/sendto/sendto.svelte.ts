@@ -29,6 +29,7 @@ export const TARGETS: Target[] = [
   { tool: "tls-inspector", label: "TLS Inspector", accepts: HOST },
   { tool: "http-troubleshooter", label: "HTTP Troubleshooter", accepts: ["url", "domain", "ipv4", "ipv6"] },
   { tool: "subnet-calculator", label: "Subnet Calculator", accepts: ["cidr4", "cidr6", "ipv4", "ipv6"] },
+  { tool: "cidr-planner", label: "Cloud CIDR Planner", accepts: ["cidr4"] },
   { tool: "mac-vendor", label: "MAC Vendor Lookup", accepts: ["mac"] },
   { tool: "wake-on-lan", label: "Wake-on-LAN", accepts: ["mac"] },
   { tool: "timestamp-converter", label: "Timestamp Converter", accepts: ["epoch"] },

@@ -58,6 +58,7 @@ export const KEYWORDS: Record<string, string> = {
   "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard",
   "timestamp-converter": "timestamp epoch unix time date convert",
   "hash-calculator": "hash md5 sha1 sha256 sha512 checksum",
+  "cidr-planner": "cloud cidr planner vpc vnet vcn subnet subnetting aws azure gcp google oracle oci availability zone az ip address plan terraform reserved addresses ipam tier carve",
   "wifi-survey": "wifi wi-fi wlan site survey heatmap heat map floor plan coverage signal rssi snr noise roaming co-channel interference predictive walk",
   "wifi-analyzer": "wifi wi-fi wlan analyzer scanner scan access point ap ssid bssid rssi signal strength channel graph survey beacon security wpa3 interference neighbors",
   "wifi-channels": "wifi wi-fi wlan channel planner dfs psc 6ghz 5ghz 2.4ghz unii bonding 80mhz 160mhz 320mhz co-channel overlap regulatory fcc etsi",
