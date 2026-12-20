@@ -120,4 +120,10 @@ panic = "abort"
 strip = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_IO"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_WiFi", "Win32_Networking_WinSock", "Win32_System_IO"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSEnumerator", "NSError", "NSSet", "NSString"] }
+objc2-core-wlan = { version = "0.3", default-features = false, features = ["std", "CWChannel", "CWInterface", "CWNetwork", "CWWiFiClient", "CoreWLANTypes"] }
+objc2-core-location = { version = "0.3", default-features = false, features = ["std", "CLLocationManager"] }

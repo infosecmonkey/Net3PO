@@ -4,6 +4,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import type { Report } from "$lib/report/types";
+  import { receive } from "$lib/sendto/sendto.svelte";
   import "./wireless.css";
 
   type Band = "2.4" | "5" | "6";
@@ -58,6 +59,17 @@
       invoke<Check>("wifi_channel_check", { band: b, domain: d, input: t }).then((r) => (check = r));
     }, 200);
     return () => clearTimeout(timer);
+  });
+
+  // Send To from the Wi-Fi Analyzer: an optional "band: 5" line, then APs.
+  receive("wifi-channels", (v) => {
+    const lines = v.value.split("\n");
+    const m = /^band:\s*(2\.4|5|6)\s*$/.exec(lines[0] ?? "");
+    if (m) {
+      band = m[1] as Band;
+      lines.shift();
+    }
+    apText = lines.join("\n");
   });
 
   const blocks = $derived((plan?.bonded ?? []).filter((b) => !hideBlocked || b.allowed));

@@ -35,6 +35,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./SubnetCalculator/SubnetCalculator.svelte"),
   },
   {
+    id: "wifi-analyzer",
+    icon: "scan-line",
+    name: "Wi-Fi Analyzer",
+    category: "Wireless",
+    enabled: true,
+    load: () => import("./Wireless/WifiAnalyzer.svelte"),
+  },
+  {
     id: "wifi-channels",
     icon: "wifi",
     name: "Wi-Fi Channel Planner",
@@ -614,7 +622,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "mib-browser", "snmp-sweep", "trap-receiver", "port-mapper", "dhcp-monitor", "service-browser"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
   { category: "Voice", tools: ["call-analyzer", "sip-tester"] },
-  { category: "Wireless", tools: ["wifi-channels", "rf-link-budget", "wifi-rates", "wifi-codes"] },
+  { category: "Wireless", tools: ["wifi-analyzer", "wifi-channels", "rf-link-budget", "wifi-rates", "wifi-codes"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },
