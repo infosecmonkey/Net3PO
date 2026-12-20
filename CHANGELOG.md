@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.3
+
+- New Cloud CIDR Planner (new Cloud group): carve a VPC, VNet or VCN range into subnets per tier and zone, sized after the addresses AWS, Azure, Google Cloud or Oracle Cloud keep in each subnet, with each tier summarizing into one route. Plans around ranges already in use, lists every reserved address, and exports Terraform, FortiGate address objects or CSV.
+
 ## 0.4.2
 
 - New Wi-Fi Site Survey: open a floor plan, set its scale, click where you stand to scan, and see signal, SNR, noise, AP count, co-channel, roaming overlap and link rate heatmaps, with the share of the area that meets your requirement and estimated AP positions. Surveys save to a file and export as a report with the heatmap.

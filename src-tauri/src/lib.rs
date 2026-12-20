@@ -17,6 +17,7 @@ use tools::call_analyzer::commands::{
     CallRegistry, call_cancel, call_close, call_detail, call_message, call_open, call_save_audio,
 };
 use tools::cert_convert::commands::{cert_export, cert_inspect, cert_read_file};
+use tools::cidr_planner::commands::{cidr_export, cidr_plan, cidr_save_text};
 use tools::config_diff::commands::{diff_compare, diff_read_file, diff_save};
 use tools::conn_monitor::commands::{MonitorRegistry, mon_save, mon_start, mon_stop};
 use tools::debug_flow::commands::{flow_parse, flow_read_file};
@@ -355,6 +356,9 @@ pub fn run() {
             wifi_codes,
             wifi_scan,
             survey_scan,
+            cidr_plan,
+            cidr_export,
+            cidr_save_text,
             survey_heatmap,
             survey_aps,
             survey_read_image,
