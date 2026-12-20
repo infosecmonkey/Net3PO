@@ -3818,7 +3818,7 @@ dependencies = [
 
 [[package]]
 name = "omnipacket"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "aes 0.9.3",
  "base64 0.22.1",
