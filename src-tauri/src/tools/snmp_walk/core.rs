@@ -54,6 +54,24 @@ const BUILTIN: &[(&str, &[u32])] = &[
     ("udp", &[1, 3, 6, 1, 2, 1, 7]),
     ("snmp", &[1, 3, 6, 1, 2, 1, 11]),
     ("host", &[1, 3, 6, 1, 2, 1, 25]),
+    ("ifXTable", &[1, 3, 6, 1, 2, 1, 31, 1, 1]),
+    ("ifName", &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 1]),
+    ("ifAlias", &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 18]),
+    ("entPhysicalTable", &[1, 3, 6, 1, 2, 1, 47, 1, 1, 1]),
+    // SNMPv2-MIB notifications (RFC 3418), for the trap receiver.
+    ("snmpModules", &[1, 3, 6, 1, 6, 3]),
+    ("snmpMIB", &[1, 3, 6, 1, 6, 3, 1]),
+    ("snmpMIBObjects", &[1, 3, 6, 1, 6, 3, 1, 1]),
+    ("snmpTrap", &[1, 3, 6, 1, 6, 3, 1, 1, 4]),
+    ("snmpTrapOID", &[1, 3, 6, 1, 6, 3, 1, 1, 4, 1]),
+    ("snmpTrapEnterprise", &[1, 3, 6, 1, 6, 3, 1, 1, 4, 3]),
+    ("snmpTraps", &[1, 3, 6, 1, 6, 3, 1, 1, 5]),
+    ("coldStart", &[1, 3, 6, 1, 6, 3, 1, 1, 5, 1]),
+    ("warmStart", &[1, 3, 6, 1, 6, 3, 1, 1, 5, 2]),
+    ("linkDown", &[1, 3, 6, 1, 6, 3, 1, 1, 5, 3]),
+    ("linkUp", &[1, 3, 6, 1, 6, 3, 1, 1, 5, 4]),
+    ("authenticationFailure", &[1, 3, 6, 1, 6, 3, 1, 1, 5, 5]),
+    ("egpNeighborLoss", &[1, 3, 6, 1, 6, 3, 1, 1, 5, 6]),
 ];
 
 impl Mib {

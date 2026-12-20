@@ -36,6 +36,7 @@ export const KEYWORDS: Record<string, string> = {
   "wake-on-lan": "wake on lan wol magic packet",
   lldp: "lldp cdp neighbors switch discovery topology",
   "snmp-walk": "snmp walk mib oid get v1 v2c v3 community",
+  "trap-receiver": "snmp trap traps inform notification 162 snmptrapd receiver v1 v2c v3 usm linkdown coldstart",
   "snmp-sweep": "snmp sweep subnet discovery scan inventory",
   "port-mapper": "switch port mapper mac address table fdb bridge snmp",
   "dhcp-monitor": "dhcp rogue server offer discover monitor",

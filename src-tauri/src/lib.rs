@@ -98,6 +98,7 @@ use tools::sip_tester::commands::{
     sip_register, sip_resolve, sip_stop,
 };
 use tools::snmp_sweep::commands::{SweepRegistry, snmp_sweep, snmp_sweep_cancel};
+use tools::snmp_trap::commands::{TrapRegistry, snmp_trap_start, snmp_trap_stop, snmp_trap_test};
 use tools::snmp_walk::commands::{
     MibState, SnmpRegistry, snmp_load_mib, snmp_mib_info, snmp_walk, snmp_walk_cancel,
 };
@@ -160,6 +161,7 @@ pub fn run() {
         .manage(LldpRegistry::default())
         .manage(SocketRegistry::default())
         .manage(SyslogRegistry::default())
+        .manage(TrapRegistry::default())
         .manage(TftpRegistry::default())
         .manage(FtpRegistry::default())
         .manage(HttpRegistry::default())
@@ -322,6 +324,9 @@ pub fn run() {
             snmp_walk,
             snmp_walk_cancel,
             snmp_load_mib,
+            snmp_trap_start,
+            snmp_trap_stop,
+            snmp_trap_test,
             snmp_mib_info,
             snmp_sweep,
             snmp_sweep_cancel,
