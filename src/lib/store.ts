@@ -24,7 +24,8 @@ export type Collection =
   | "ldaps_settings"
   | "serial_settings"
   | "tool_results"
-  | "runbook_templates";
+  | "runbook_templates"
+  | "config_templates";
 
 export interface Loaded<T> {
   items: T[];

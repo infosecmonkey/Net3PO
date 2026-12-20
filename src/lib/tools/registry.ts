@@ -43,6 +43,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Wireless/WifiAnalyzer.svelte"),
   },
   {
+    id: "config-templates",
+    icon: "file-code",
+    name: "Config Templates",
+    category: "Automation",
+    enabled: true,
+    load: () => import("./Automation/ConfigTemplates.svelte"),
+  },
+  {
     id: "cidr-planner",
     icon: "cloud",
     name: "Cloud CIDR Planner",
@@ -640,6 +648,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Voice", tools: ["call-analyzer", "sip-tester"] },
   { category: "Wireless", tools: ["wifi-analyzer", "wifi-survey", "wifi-channels", "rf-link-budget", "wifi-rates", "wifi-codes"] },
   { category: "Cloud", tools: ["cidr-planner"] },
+  { category: "Automation", tools: ["config-templates"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },

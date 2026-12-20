@@ -9,4 +9,4 @@ mod ini;
 mod json;
 mod toml_fmt;
 mod xml;
-mod yaml;
+pub(crate) mod yaml;

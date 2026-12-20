@@ -30,6 +30,8 @@ Windows and Linux.
 
 **Cloud:** [Cloud CIDR Planner](tools/cidr-planner.md)
 
+**Automation:** [Config Templates](tools/config-templates.md)
+
 **Remote:** [SSH](tools/ssh.md) · [Serial Console](tools/serial-console.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
 
 **App:** [Settings](tools/settings.md)

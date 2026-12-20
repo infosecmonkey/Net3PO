@@ -34,6 +34,7 @@ pub const COLLECTIONS: &[&str] = &[
     "serial_settings",
     "tool_results",
     "runbook_templates",
+    "config_templates",
 ];
 
 /// Largest collection file accepted, on load and on save.

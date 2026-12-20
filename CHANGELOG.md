@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.4
+
+- New Config Templates (new Automation group): render a Jinja template once per row of CSV, YAML or JSON variables, with common variables for every row and network filters (netmask, wildcard, network, nthhost, Ansible-style ipaddr). Save one file per device or one combined file, keep templates in a library, and start from Cisco and FortiGate examples.
+
 ## 0.4.3
 
 - New Cloud CIDR Planner (new Cloud group): carve a VPC, VNet or VCN range into subnets per tier and zone, sized after the addresses AWS, Azure, Google Cloud or Oracle Cloud keep in each subnet, with each tier summarizing into one route. Plans around ranges already in use, lists every reserved address, and exports Terraform, FortiGate address objects or CSV.

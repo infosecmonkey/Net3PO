@@ -19,6 +19,9 @@ use tools::call_analyzer::commands::{
 use tools::cert_convert::commands::{cert_export, cert_inspect, cert_read_file};
 use tools::cidr_planner::commands::{cidr_export, cidr_plan, cidr_save_text};
 use tools::config_diff::commands::{diff_compare, diff_read_file, diff_save};
+use tools::config_templates::commands::{
+    templates_existing, templates_read_file, templates_render, templates_save_text, templates_write,
+};
 use tools::conn_monitor::commands::{MonitorRegistry, mon_save, mon_start, mon_stop};
 use tools::debug_flow::commands::{flow_parse, flow_read_file};
 use tools::dhcp_monitor::commands::{DhcpRegistry, dhcp_interfaces, dhcp_monitor, dhcp_stop};
@@ -356,6 +359,11 @@ pub fn run() {
             wifi_codes,
             wifi_scan,
             survey_scan,
+            templates_render,
+            templates_existing,
+            templates_write,
+            templates_read_file,
+            templates_save_text,
             cidr_plan,
             cidr_export,
             cidr_save_text,
