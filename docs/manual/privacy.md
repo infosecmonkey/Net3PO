@@ -28,6 +28,8 @@ nothing anywhere unless you click a button that does a network job.
   without the click, header analysis stays offline.
 - **WHOIS / RDAP** asks the registry's RDAP server (or WHOIS on port 43) about what you typed,
   and, with its routing check on, RIPEstat (`stat.ripe.net`). Only when you click **Look up**.
+- **mDNS / UPnP Browser** sends multicast queries on the local link and reads UPnP description
+  files from devices on the same segment, only when you click **Browse**. Nothing goes to the internet.
 - **Update checks** happen only when you click **Check for updates**, or at startup if you
   turned that on in Settings (off by default). The check downloads a small `latest.json` file
   from the project's GitHub releases; an update is downloaded only when you click **Install

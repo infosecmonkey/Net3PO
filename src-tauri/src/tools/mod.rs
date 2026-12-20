@@ -41,6 +41,7 @@ pub mod regex_builder;
 pub mod remote_launch;
 pub mod script_decoder;
 pub mod serial_console;
+pub mod service_browser;
 pub mod sftp;
 pub mod sftp_server;
 pub mod shell_explain;

@@ -39,7 +39,8 @@ thiserror = "2"
 regex = "1"
 fancy-regex = "0.14"
 hickory-net = "0.26.3"
-hickory-proto = "0.26.3"
+# "mdns": the QU bit and cache-flush class for the mDNS browser (no extra deps).
+hickory-proto = { version = "0.26.3", features = ["mdns"] }
 hickory-resolver = "0.26.3"
 snmp2 = { version = "0.5", features = ["crypto-rust"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros", "sync", "process", "io-util", "fs"] }

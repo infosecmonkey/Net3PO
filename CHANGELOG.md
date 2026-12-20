@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.3.8
+
+- New mDNS / UPnP Browser: lists Bonjour / DNS-SD services and SSDP / UPnP devices on the local segment, grouped by address, with model, admin page, and flags for remote access services and UPnP port mapping.
+
 ## 0.3.7
 
 - New WHOIS / RDAP tool: registration and abuse contacts for domains, IPs, prefixes and AS numbers, with WHOIS for TLDs without RDAP, plus RPKI, visibility, upstreams and AS paths from RIPEstat.

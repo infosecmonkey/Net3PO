@@ -39,6 +39,7 @@ export const KEYWORDS: Record<string, string> = {
   "snmp-sweep": "snmp sweep subnet discovery scan inventory",
   "port-mapper": "switch port mapper mac address table fdb bridge snmp",
   "dhcp-monitor": "dhcp rogue server offer discover monitor",
+  "service-browser": "mdns bonjour dns-sd zeroconf avahi upnp ssdp igd airplay chromecast printer homekit discovery",
   "syslog-server": "syslog server logs 514 collector udp tcp",
   "tftp-server": "tftp server 69 firmware upload download",
   "ftp-server": "ftp server 21 2121 file transfer upload download pasv passive active firmware backup",

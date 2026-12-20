@@ -83,6 +83,7 @@ use tools::serial_console::commands::{
     SerialRegistry, serial_break, serial_close, serial_list_ports, serial_log_start,
     serial_log_stop, serial_open, serial_set_lines, serial_write,
 };
+use tools::service_browser::commands::{BrowseRegistry, service_browse, service_browse_stop};
 use tools::sftp::commands::{
     SftpRegistry, sftp_cancel, sftp_close, sftp_connect, sftp_download, sftp_list, sftp_mkdir,
     sftp_remove, sftp_rename, sftp_save_activity, sftp_upload,
@@ -171,6 +172,7 @@ pub fn run() {
         .manage(DhcpRegistry::default())
         .manage(EventLogRegistry::default())
         .manage(WolRegistry::default())
+        .manage(BrowseRegistry::default())
         .manage(TraceRegistry::default())
         .manage(StoreLock::default())
         .manage(SshRegistry::default())
@@ -389,6 +391,8 @@ pub fn run() {
             email_open,
             email_blocklists,
             email_ip_owner,
+            service_browse,
+            service_browse_stop,
             whois_lookup,
             email_blocklist_check,
             wol_interfaces,
