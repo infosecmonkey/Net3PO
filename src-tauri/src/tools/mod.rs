@@ -47,6 +47,7 @@ pub mod sftp_server;
 pub mod shell_explain;
 pub mod sip_tester;
 pub mod snmp_sweep;
+pub mod snmp_trap;
 pub mod snmp_walk;
 pub mod socket_tools;
 pub mod ssh;
