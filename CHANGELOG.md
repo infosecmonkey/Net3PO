@@ -7,6 +7,8 @@ update dialog.
 
 ## 0.4.6
 
+- New Event ID Lookup (Systems): about 270 Windows event IDs by provider (Security, Active Directory, System, Application, Sysmon, PowerShell, Defender, Remote Desktop, Task Scheduler, Firewall, Group Policy, WMI, AppLocker) with the fields to read and what to watch for, logon types, NTSTATUS, Kerberos result codes and ticket encryption types, and Get-WinEvent and wevtutil commands.
+- Event Log Analyzer explains the same larger set of events, decodes Kerberos FailureCode and more NTSTATUS values, and links to Event ID Lookup.
 - New Certificate Expiry Watch (Systems): check a saved list of TLS endpoints (STARTTLS for SMTP, IMAP, POP3 and FTP by scheme or port), with warn and fail days, untrusted chains, name mismatches and intermediates that expire first, worst first, re-check while open, and CSV or report export.
 - New Permissions Calculator (Systems): chmod modes in octal, ls -l and symbolic form with a clickable grid and setuid, setgid and sticky, umask defaults for new files and directories, POSIX ACLs from getfacl with the rights left after the mask and setfacl commands, and Windows icacls output explained (rights, where they apply, inheritance, risky grants, orphaned SIDs).
 - New Cron and Timer Builder (new Systems group): build or paste a cron or systemd OnCalendar schedule, read it in plain English with the next runs in any time zone (DST skips and repeats marked), convert between the two, explain a whole crontab line by line, and write a crontab line, systemd timer and service, Kubernetes CronJob or Windows schtasks command.

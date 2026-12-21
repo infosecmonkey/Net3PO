@@ -195,6 +195,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./FormatValidator/FormatValidator.svelte"),
   },
   {
+    id: "event-ids",
+    icon: "list-tree",
+    name: "Event ID Lookup",
+    category: "Systems",
+    enabled: true,
+    load: () => import("./Systems/EventIds.svelte"),
+  },
+  {
     id: "event-log",
     icon: "logs",
     name: "Windows Event Log",
@@ -681,7 +689,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Wireless", tools: ["wifi-analyzer", "wifi-survey", "wifi-channels", "rf-link-budget", "wifi-rates", "wifi-codes"] },
   { category: "Cloud", tools: ["cidr-planner"] },
   { category: "Automation", tools: ["config-templates"] },
-  { category: "Systems", tools: ["cron-builder", "permissions", "cert-watch"] },
+  { category: "Systems", tools: ["cron-builder", "permissions", "cert-watch", "event-ids"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },

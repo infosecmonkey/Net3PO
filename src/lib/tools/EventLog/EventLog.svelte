@@ -3,6 +3,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
+  import { sendTo } from "$lib/sendto/sendto.svelte";
   import type {
     EvtFilter,
     EvtLoadSummary,
@@ -381,6 +382,7 @@
         {:else}
           <div class="small muted">No explanation for event {detail.record.eventId} from this provider.</div>
         {/if}
+        <button class="btn lookup" onclick={() => detail && sendTo("event-ids", { kind: "text", value: String(detail.record.eventId) })}>Look up {detail.record.eventId} in Event ID Lookup</button>
 
         {#if detail.decoded.length}
           <div class="small decoded">
@@ -420,6 +422,7 @@
 </div>
 
 <style>
+  .lookup { margin-top: 0.5rem; }
   .panel {
     --st-bad: #d1453b;
     --st-warn: #c69026;

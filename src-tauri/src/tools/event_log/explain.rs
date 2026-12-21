@@ -7,6 +7,7 @@
 use serde::Serialize;
 
 use super::model::EventRecord;
+use crate::tools::event_ids::codes;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -475,46 +476,24 @@ fn table(provider: &str, id: u32) -> Option<Explanation> {
     })
 }
 
-/// Explanation for a record, keyed on provider and event ID.
+/// This module's own table, for Event ID Lookup's catalog.
+pub(crate) fn analyzer_table(provider: &str, id: u32) -> Option<Explanation> {
+    table(provider, id)
+}
+
+/// Explanation for a record, keyed on provider and event ID. Falls back to
+/// Event ID Lookup's larger table.
 pub fn explain(r: &EventRecord) -> Option<Explanation> {
     table(&r.provider, r.event_id)
+        .or_else(|| crate::tools::event_ids::kb::table(&r.provider, r.event_id))
 }
 
 fn logon_type(t: &str) -> Option<&'static str> {
-    Some(match t.trim() {
-        "2" => "Interactive (console)",
-        "3" => "Network (file shares, many services)",
-        "4" => "Batch (scheduled task)",
-        "5" => "Service",
-        "7" => "Unlock",
-        "8" => "NetworkCleartext (password sent in clear, e.g. IIS basic auth)",
-        "9" => "NewCredentials (runas /netonly)",
-        "10" => "RemoteInteractive (Remote Desktop)",
-        "11" => "CachedInteractive (cached domain credentials)",
-        "12" => "CachedRemoteInteractive",
-        "13" => "CachedUnlock",
-        _ => return None,
-    })
+    codes::logon_type(t)
 }
 
 fn ntstatus(code: &str) -> Option<&'static str> {
-    Some(match code.trim().to_ascii_lowercase().as_str() {
-        "0xc000006a" => "wrong password",
-        "0xc0000064" => "user name does not exist",
-        "0xc000006d" => "bad user name or authentication information",
-        "0xc000006e" => "account restriction",
-        "0xc000006f" => "logon outside allowed hours",
-        "0xc0000070" => "logon from a workstation that is not allowed",
-        "0xc0000071" => "password expired",
-        "0xc0000072" => "account disabled",
-        "0xc0000133" => "clock skew between client and domain controller",
-        "0xc000015b" => "logon type not granted to this account",
-        "0xc0000193" => "account expired",
-        "0xc0000224" => "user must change password at next logon",
-        "0xc0000234" => "account locked out",
-        "0xc0000413" => "authentication firewall blocked the logon",
-        _ => return None,
-    })
+    codes::ntstatus(code)
 }
 
 /// Plain-language readings of coded fields in a record.
@@ -523,23 +502,22 @@ pub fn decode(r: &EventRecord) -> Vec<(String, String)> {
     if let Some(t) = r.field("LogonType").and_then(logon_type) {
         out.push(("LogonType".into(), t.into()));
     }
-    for name in ["Status", "SubStatus", "FailureReason"] {
-        if let Some(v) = r.field(name)
-            && let Some(m) = ntstatus(v)
-        {
+    // Kerberos events carry Kerberos result codes, not NTSTATUS.
+    let kerberos = r.provider.eq_ignore_ascii_case(SEC)
+        && matches!(r.event_id, 4768 | 4769 | 4771 | 4772 | 4773);
+    for name in ["Status", "SubStatus", "FailureReason", "FailureCode"] {
+        let Some(v) = r.field(name) else { continue };
+        let m = if kerberos {
+            codes::kerberos(v)
+        } else {
+            ntstatus(v)
+        };
+        if let Some(m) = m {
             out.push((name.into(), m.into()));
         }
     }
-    if let Some(e) = r.field("TicketEncryptionType") {
-        let m = match e.trim().to_ascii_lowercase().as_str() {
-            "0x17" => Some("RC4-HMAC (weak; common in Kerberoasting)"),
-            "0x12" => Some("AES256"),
-            "0x11" => Some("AES128"),
-            _ => None,
-        };
-        if let Some(m) = m {
-            out.push(("TicketEncryptionType".into(), m.into()));
-        }
+    if let Some(m) = r.field("TicketEncryptionType").and_then(codes::encryption) {
+        out.push(("TicketEncryptionType".into(), m.into()));
     }
     out
 }
@@ -603,6 +581,14 @@ mod tests {
             ],
         );
         let d = decode(&r);
+        let k = decode(&rec(
+            "Microsoft-Windows-Security-Auditing",
+            4771,
+            &[("FailureCode", "0x18")],
+        ));
+        assert!(k[0].1.starts_with("Wrong password"));
+        // Event ID Lookup's table fills gaps.
+        assert!(explain(&rec("Microsoft-Windows-Security-Auditing", 4662, &[])).is_some());
         assert!(d.contains(&(
             "LogonType".into(),
             "RemoteInteractive (Remote Desktop)".into()

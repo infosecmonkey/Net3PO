@@ -16,6 +16,7 @@ pub mod dns_analyzer;
 pub mod dns_bench;
 pub mod email_analyzer;
 pub mod encoder;
+pub mod event_ids;
 pub mod event_log;
 pub mod fgt_session;
 pub mod fgt_sniffer;
