@@ -25,7 +25,8 @@ export type Collection =
   | "serial_settings"
   | "tool_results"
   | "runbook_templates"
-  | "config_templates";
+  | "config_templates"
+  | "cert_watch_lists";
 
 export interface Loaded<T> {
   items: T[];
