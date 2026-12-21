@@ -31,6 +31,7 @@ pub mod http_client;
 pub mod http_server;
 pub mod ioc;
 pub mod iperf;
+pub mod ipsec_debug;
 pub mod jwt_saml;
 pub mod ldaps_tester;
 pub mod lldp;
