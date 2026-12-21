@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.7
+
+- Timestamp Converter does date math: type `90 days ago`, `in 6 months`, `2 weeks before <date>` or `<timestamp> + 30d`, or pick an amount, unit and direction. Calendar units follow the chosen zone (DST and month ends handled and noted). Every result shows how far it is from now.
+
 ## 0.4.6
 
 - New Event ID Lookup (Systems): about 270 Windows event IDs by provider (Security, Active Directory, System, Application, Sysmon, PowerShell, Defender, Remote Desktop, Task Scheduler, Firewall, Group Policy, WMI, AppLocker) with the fields to read and what to watch for, logon types, NTSTATUS, Kerberos result codes and ticket encryption types, and Get-WinEvent and wevtutil commands.
