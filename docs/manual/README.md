@@ -32,7 +32,7 @@ Windows and Linux.
 
 **Automation:** [Config Templates](tools/config-templates.md)
 
-**Systems:** [Cron and Timer Builder](tools/cron-builder.md)
+**Systems:** [Permissions Calculator](tools/permissions.md) · [Cron and Timer Builder](tools/cron-builder.md)
 
 **Remote:** [SSH](tools/ssh.md) · [Serial Console](tools/serial-console.md) · [SFTP](tools/sftp.md) · [RDP](tools/rdp.md) · [VNC](tools/vnc.md)
 
