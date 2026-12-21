@@ -82,6 +82,7 @@ use tools::pcap_inspector::commands::{
     PcapRegistry, pcap_cancel, pcap_close, pcap_extract, pcap_extract_save, pcap_open,
     pcap_open_external, pcap_packet, pcap_query, pcap_sanitize,
 };
+use tools::permissions::commands::{perm_acl, perm_icacls, perm_mode, perm_umask};
 use tools::ping_sweep::commands::{
     PingSweepRegistry, ping_broadcast, ping_sweep, ping_sweep_cancel, ping_sweep_count,
     ping_sweep_info,
@@ -365,6 +366,10 @@ pub fn run() {
             event_ids_search,
             event_ids_groups,
             event_ids_codes,
+            perm_mode,
+            perm_umask,
+            perm_acl,
+            perm_icacls,
             cron_analyze,
             cron_explain,
             cron_render,

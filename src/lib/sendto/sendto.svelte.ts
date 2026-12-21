@@ -39,6 +39,7 @@ export const TARGETS: Target[] = [
   { tool: "hash-calculator", label: "Hash Calculator", accepts: ["hash", "text"] },
   { tool: "event-ids", label: "Event ID Lookup", accepts: ["text"] },
   { tool: "regex-builder", label: "Regex Builder (as sample text)", accepts: ["text"] },
+  { tool: "permissions", label: "Permissions Calculator", accepts: ["text"] },
   { tool: "cron-builder", label: "Cron and Timer Builder", accepts: ["text"] },
 ];
 
