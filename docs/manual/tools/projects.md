@@ -43,19 +43,19 @@ Edits to names, titles and notes save automatically about half a second after yo
 
 ### Checklists and runbooks
 
-A checklist is a copy of a runbook template inside the project. Pick a template under **Add a checklist from a runbook...** and click **Add**.
+A checklist is a copy of a runbook template inside the project. Start one from [Runbooks](runbooks.md) with **Start in project...**, or pick a template here under **Add a checklist from a runbook...**, fill in any fields it asks for (such as the peer address) and click **Add**. The values fill in the steps and show under the checklist name.
 
 | Control | What it does |
 |---|---|
 | Checkbox | Marks the step done and stamps it with the local date and time. Unticking clears the time. |
-| Tool button (for example **Dig**) | Opens the tool that checks this step. The project stays as it was. |
+| Tool button (for example **Dig**) | Opens the tool that checks this step, with the runbook field value filled in where the tool takes one (hover to see it). The project stays as it was. |
 | Add note / Note | A note for the step, such as what you found. Printed in the export. |
 | x | Removes the step from this checklist only. |
 | Add step | Adds a step to this checklist only. |
 | Name | Renames the checklist. |
 | Save as template | Saves the checklist's steps (not ticks or notes) as a new template. |
 | Remove | Removes the checklist from the project after confirmation. |
-| Templates... | Create, edit, copy and delete your own templates. Built-in templates can be copied and edited, not changed. |
+| Runbooks... | Opens [Runbooks](runbooks.md) to browse, create, edit, copy and delete templates. Built-in templates can be copied and edited, not changed. |
 
 Built-in runbooks: Branch VPN down, VoIP one-way audio, Email landing in spam, Names do not resolve, No DHCP address or rogue DHCP, Website slow or not loading, SNMP monitoring not working. Each step names what to check, a hint with commands or what to look for, and the tool that verifies it.
 

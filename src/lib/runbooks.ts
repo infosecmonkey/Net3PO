@@ -11,21 +11,40 @@ export interface TemplateStep {
   hint: string;
   /** Tool id that verifies the step, or "" for a manual step. */
   tool: string;
+  /** Field key whose value the tool opens with, or "". */
+  send?: string;
+}
+
+/** A value asked for when a runbook starts. `{key}` in step text and hints is replaced by it. */
+export interface Field {
+  key: string;
+  label: string;
 }
 
 export interface Template {
   id: string;
   name: string;
   description: string;
+  fields?: Field[];
   steps: TemplateStep[];
   builtin?: boolean;
 }
 
-export interface Step extends TemplateStep {
+export interface Step {
   id: string;
+  text: string;
+  hint: string;
+  tool: string;
   done: boolean;
   doneLabel: string;
   note: string;
+  /** Value the tool opens with. */
+  send: string;
+}
+
+export interface FieldValue {
+  label: string;
+  value: string;
 }
 
 export interface Checklist {
@@ -33,7 +52,29 @@ export interface Checklist {
   name: string;
   template: string;
   addedLabel: string;
+  fields: FieldValue[];
   steps: Step[];
+}
+
+export const MAX_FIELDS = 20;
+
+/** A field key: lower case letters, digits and dashes. */
+export function fieldKey(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 32);
+}
+
+/** Replace `{key}` with its value; keys with no value become `<label>`. */
+export function fill(text: string, fields: Field[], values: Record<string, string>): string {
+  return text.replace(/\{([a-z0-9-]{1,32})\}/g, (m, k: string) => {
+    const v = values[k]?.trim();
+    if (v) return v;
+    const f = fields.find((x) => x.key === k);
+    return f ? `<${f.label.toLowerCase()}>` : m;
+  });
 }
 
 export const MAX_STEPS = 100;
@@ -45,7 +86,7 @@ export function newId(): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-const s = (text: string, tool = "", hint = ""): TemplateStep => ({ text, tool, hint });
+const s = (text: string, tool = "", hint = "", send = ""): TemplateStep => ({ text, tool, hint, send });
 
 export const BUILTIN: Template[] = [
   {
@@ -53,15 +94,20 @@ export const BUILTIN: Template[] = [
     name: "Branch VPN down",
     description: "Site-to-site IPsec tunnel will not come up or passes no traffic.",
     builtin: true,
+    fields: [
+      { key: "peer", label: "Peer address or FQDN" },
+      { key: "tunnel", label: "Phase 1 name" },
+      { key: "wan", label: "WAN interface" },
+    ],
     steps: [
-      s("Resolve the remote gateway name and confirm the address is the one configured", "dig", "Only needed when the peer is an FQDN or uses dynamic DNS. Resolve it from both sides if you can."),
-      s("Ping and trace to the peer's WAN address to see where the path stops", "traceroute", "No ICMP reply is not proof of a block; many WANs drop it. Look for the last responding hop."),
-      s("Check the tunnel state on the FortiGate", "forti-builder", "get vpn ipsec tunnel summary, then diagnose vpn ike gateway list name <tunnel>."),
-      s("Run the IKE debug and read the negotiation", "forti-builder", "diagnose debug application ike -1 with a filter on the peer. Look for no proposal chosen, PSK or ID mismatch, or no response."),
-      s("Sniff IKE on the WAN (UDP 500 and 4500) and convert to PCAP", "forti-sniffer", "diagnose sniffer packet <wan> 'host <peer> and (udp port 500 or udp port 4500)' 6 0 a. One-way packets point at the path or the far end."),
-      s("Compare phase 1 and phase 2 settings on both ends", "config-diff", "Proposals, DH groups, lifetimes, local and remote IDs, and phase 2 selectors must match."),
-      s("Confirm routes for the remote subnets point at the tunnel interface", "forti-builder", "get router info routing-table all, and check for a blackhole route if the tunnel is down."),
-      s("Trace a test flow from the branch LAN through the tunnel", "debug-flow", "diagnose debug flow for one source and destination. Check the policy match and the outgoing interface."),
+      s("Resolve {peer} and confirm it is the address configured as remote-gw", "dig", "Only needed when the peer is an FQDN or uses dynamic DNS. Resolve it from both sides if you can.", "peer"),
+      s("Trace to {peer} to see where the path stops", "traceroute", "No ICMP reply is not proof of a block; many WANs drop it. Look for the last responding hop.", "peer"),
+      s("Check the tunnel state on the FortiGate", "forti-builder", "get vpn ipsec tunnel summary, then diagnose vpn ike gateway list name {tunnel}."),
+      s("Run the IKE debug on both ends and analyze it", "ipsec-debug", "How to collect in the analyzer gives the commands. Filter on the address (diagnose vpn ike log filter rem-addr4 {peer}), not the name: on a dial-up hub the name filter hides the peer's instance. Paste both ends to see which side rejects the tunnel or which way packets are lost."),
+      s("If packets are lost, sniff IKE on the WAN and convert to PCAP", "forti-sniffer", "diagnose sniffer packet {wan} 'host {peer} and (udp port 500 or udp port 4500)' 6 0 a on both ends. Packets leaving one side and never arriving point at the path (ISP, upstream firewall)."),
+      s("If the analyzer shows a proposal, ID or selector difference, compare both configs", "config-diff", "show vpn ipsec phase1-interface {tunnel} and show vpn ipsec phase2-interface on both ends: proposals, DH groups, PFS, local ID / peer ID, and src-subnet / dst-subnet mirrored."),
+      s("Confirm routes for the remote subnets point at {tunnel}", "forti-builder", "get router info routing-table all. Add a blackhole route for the remote subnets so traffic does not leak to the internet while the tunnel is down."),
+      s("If IKE is up but traffic fails, trace a test flow from the branch LAN", "debug-flow", "A missing firewall policy does not show in the IKE debug. diagnose debug flow for one source and destination; check the policy match and the outgoing interface."),
       s("Check the clock on both ends when the tunnel uses certificates", "ntp-checker"),
     ],
   },
@@ -166,26 +212,29 @@ export const saveTemplates = (list: Template[]) =>
     list.map(({ builtin: _b, ...t }) => t),
   );
 
-/** A project checklist copied from a template. */
-export function fromTemplate(t: Template, addedLabel: string): Checklist {
+/** A project checklist copied from a template, with field values filled in. */
+export function fromTemplate(t: Template, addedLabel: string, values: Record<string, string> = {}, name = t.name): Checklist {
+  const fields = t.fields ?? [];
   return {
     id: newId(),
-    name: t.name,
+    name,
     template: t.name,
     addedLabel,
+    fields: fields.map((f) => ({ label: f.label, value: (values[f.key] ?? "").trim() })).filter((f) => f.value),
     steps: t.steps.slice(0, MAX_STEPS).map((st) => ({
       id: newId(),
-      text: st.text,
-      hint: st.hint,
+      text: fill(st.text, fields, values),
+      hint: fill(st.hint, fields, values),
       tool: st.tool,
       done: false,
       doneLabel: "",
       note: "",
+      send: st.send ? (values[st.send] ?? "").trim() : "",
     })),
   };
 }
 
-/** A template from a checklist (steps only, no ticks or notes). */
+/** A template from a checklist (steps only, no ticks, notes or values). */
 export function toTemplate(c: Checklist): Template {
   return {
     id: newId(),

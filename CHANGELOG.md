@@ -5,6 +5,11 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.7
+
+- New Runbooks tab (Workspace): browse, edit and copy runbook templates and start one in a project. Runbooks can ask for values such as the peer address or tunnel name, which fill in the steps and open the step's tool with the value.
+- The Branch VPN down runbook now centers on the IPsec Debug Analyzer (both ends), asks for the peer, phase 1 name and WAN interface, and makes the sniffer, config compare, route and flow steps conditional on what the analyzer finds.
+
 ## 0.4.6
 
 - New Event ID Lookup (Systems): about 270 Windows event IDs by provider (Security, Active Directory, System, Application, Sysmon, PowerShell, Defender, Remote Desktop, Task Scheduler, Firewall, Group Policy, WMI, AppLocker) with the fields to read and what to watch for, logon types, NTSTATUS, Kerberos result codes and ticket encryption types, and Get-WinEvent and wevtutil commands.
