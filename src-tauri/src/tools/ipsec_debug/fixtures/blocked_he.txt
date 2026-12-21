@@ -1,0 +1,29 @@
+FGT-EAST # diagnose debug disable
+
+FGT-EAST # diagnose debug reset
+
+FGT-EAST # diagnose vpn ike log filter clear
+
+FGT-EAST # diagnose vpn ike log filter name site-link
+
+FGT-EAST # diagnose vpn ike log filter rem-addr4 203.0.113.40
+
+FGT-EAST # diagnose vpn ike log filter loc-addr4 198.51.100.30
+
+FGT-EAST # diagnose debug console timestamp enable
+
+FGT-EAST # diagnose debug application ike -1
+Debug messages will be on for 30 minutes.
+
+FGT-EAST # diagnose debug enable
+
+FGT-EAST # 2026-12-21 14:07:44.216856 ike :change cfg 1 interface 0 router 0 certs 0 ha 0
+2026-12-21 14:07:49.221972 ike :shrank heap by 1175552 bytes
+2026-12-21 14:07:49.222015 ike :config update start
+2026-12-21 14:07:49.222083 ike :ike_embryonic_conn_limit = 1000
+2026-12-21 14:07:49.222167 ike :ikecrypt DH multi-process enabled
+2026-12-21 14:07:49.232732 ike :config clean start 66
+2026-12-21 14:07:49.232770 ike :config clean done 66
+2026-12-21 14:07:49.232780 ike :config update done
+2026-12-21 14:07:59.221605 ike :shrank heap by 1175552 bytes
+2026-12-21 14:08:09.234705 ike :shrank heap by 1175552 bytes

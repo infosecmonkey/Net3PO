@@ -64,6 +64,7 @@ use tools::http_server::commands::{
 };
 use tools::ioc::commands::{ioc_extract, ioc_transform};
 use tools::iperf::commands::{IperfRegistry, iperf_client, iperf_detect, iperf_server, iperf_stop};
+use tools::ipsec_debug::commands::{ipsec_debug_analyze, ipsec_debug_read_file};
 use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_scan};
 use tools::ldaps_tester::commands::{LdapsRegistry, ldaps_cancel, ldaps_test};
 use tools::lldp::commands::{LldpRegistry, lldp_listen, lldp_read_file, lldp_status, lldp_stop};
@@ -366,6 +367,8 @@ pub fn run() {
             wifi_codes,
             wifi_scan,
             survey_scan,
+            ipsec_debug_analyze,
+            ipsec_debug_read_file,
             event_ids_search,
             event_ids_groups,
             event_ids_codes,

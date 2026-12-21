@@ -1,0 +1,108 @@
+
+FGT-HQ # diagnose debug disable
+
+FGT-HQ # diagnose debug reset
+
+FGT-HQ # diagnose vpn ike log filter clear
+
+FGT-HQ # diagnose vpn ike log filter name to-branch
+
+FGT-HQ # diagnose vpn ike log filter rem-addr4 203.0.113.20
+
+FGT-HQ # diagnose vpn ike log filter loc-addr4 198.51.100.10
+
+FGT-HQ # diagnose debug console timestamp enable
+
+FGT-HQ # diagnose debug application ike -1
+Debug messages will be on for 30 minutes.
+
+FGT-HQ # diagnose debug enable
+
+FGT-HQ # 
+FGT-HQ # 
+FGT-HQ # 
+FGT-HQ # 2026-12-21 14:11:41.816087 ike :change cfg 1 interface 0 router 0 certs 0 ha 0
+2026-12-21 14:11:46.811984 ike :config update start
+2026-12-21 14:11:46.812097 ike :ike_embryonic_conn_limit = 1000
+2026-12-21 14:11:46.812153 ike :ikecrypt DH multi-process disabled
+2026-12-21 14:11:46.827844 ike :config clean start 133
+2026-12-21 14:11:46.827891 ike :config clean done 133
+2026-12-21 14:11:46.827906 ike :config update done
+2026-12-21 14:12:19.673083 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 14:12:19.673174 ike V=root:0: IKEv2 exchange=INFORMATIONAL id=d4504e5c3f08a977/8eddfb639da7512d:00000015 len=80
+2026-12-21 14:12:19.673185 ike 0: in 235B1417592A25CE89B03636A01CD5DE
+2026-12-21 14:12:19.673221 ike 0:to-branch:68991: dec 98BD70921E77D15AA34B9565EE6E46BE
+2026-12-21 14:12:19.673234 ike V=root:0:to-branch:68991: received informational request
+2026-12-21 14:12:19.673245 ike V=root:0:to-branch:68991: processing delete request (proto 3)
+2026-12-21 14:12:19.673255 ike V=root:0:to-branch: deleting IPsec SA with SPI e4a526f9
+2026-12-21 14:12:19.673280 ike V=root:0:to-branch:to-branch-p2: deleted IPsec SA with SPI e4a526f9, SA count: 0
+2026-12-21 14:12:19.673290 ike V=root:0:to-branch: sending SNMP tunnel DOWN trap for to-branch-p2
+2026-12-21 14:12:19.673316 ike V=root:0:to-branch: static tunnel down event 0.0.0.0 (dev=95)
+2026-12-21 14:12:19.673346 ike V=root:0:to-branch: static tunnel down event :: (dev=95)
+2026-12-21 14:12:19.673363 ike V=root:to-branch: delete ph2 handle (no error)
+2026-12-21 14:12:19.673379 ike V=root:0:to-branch:68991: sending delete ack
+2026-12-21 14:12:19.673394 ike 0:to-branch:68991: enc FDA429A4D019542473C7F014C32565CB
+2026-12-21 14:12:19.673414 ike 0:to-branch:68991: out CC3A27D404753FD794A4E821AA131D3C
+2026-12-21 14:12:19.673434 ike V=root:0:to-branch:68991: sent IKE msg (INFORMATIONAL_RESPONSE): 198.51.100.10:500->203.0.113.20:500, len=80, vrf=0, id=d4504e5c3
+f08a977/8eddfb639da7512d:00000015, oif=9
+2026-12-21 14:12:28.879659 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 14:12:28.879700 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 14:12:28.879761 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.11:22838
+2026-12-21 14:12:28.879773 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 14:12:28.879786 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 14:12:28.879810 ike V=root:0:to-branch:68991:64271 initiating CREATE_CHILD exchange
+2026-12-21 14:12:28.879823 ike V=root:0:to-branch:68991:to-branch-p2:64271: PFS enabled
+2026-12-21 14:12:28.879849 ike 0:to-branch:68991: enc C210C6698CF6282AA50E9F7D35744860
+2026-12-21 14:12:28.879899 ike 0:to-branch:68991: out 8858F74DCEB55673793BC1002EE88ECD
+2026-12-21 14:12:28.879930 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000035, oif=9
+2026-12-21 14:12:28.917896 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=304....
+2026-12-21 14:12:28.917915 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000035 len=304
+2026-12-21 14:12:28.917926 ike 0: in 728DA793D7C5BA73BF68AF27B864D352
+2026-12-21 14:12:28.917956 ike 0:to-branch:68991: dec D1B1FF3DF5B29B724746E0A9CE462221
+2026-12-21 14:12:28.917972 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 14:12:28.917982 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 14:12:28.917990 ike V=root:0:to-branch:68991:to-branch-p2:64271: found child SA SPI e711f02f state=3
+2026-12-21 14:12:28.918005 ike V=root:0:to-branch:68991:to-branch-p2:64271: PFS enabled, group=20
+2026-12-21 14:12:28.919055 ike V=root:0:to-branch:68991:64271: peer proposal:
+2026-12-21 14:12:28.919074 ike V=root:0:to-branch:68991:64271: TSr_0 0:0.0.0.0-255.255.255.255:0
+2026-12-21 14:12:28.919083 ike V=root:0:to-branch:68991:64271: TSi_0 0:0.0.0.0-255.255.255.255:0
+2026-12-21 14:12:28.919090 ike V=root:0:to-branch:68991:to-branch-p2:64271: comparing selectors
+2026-12-21 14:12:28.919098 ike V=root:0:to-branch:68991:to-branch-p2:64271: matched by rfc-rule-2
+2026-12-21 14:12:28.919105 ike V=root:0:to-branch:68991:to-branch-p2:64271: phase2 matched by subset
+2026-12-21 14:12:28.919113 ike V=root:0:to-branch:68991:to-branch-p2:64271: accepted proposal:
+2026-12-21 14:12:28.919120 ike V=root:0:to-branch:68991:to-branch-p2:64271: TSr_0 0:0.0.0.0-255.255.255.255:0
+2026-12-21 14:12:28.919127 ike V=root:0:to-branch:68991:to-branch-p2:64271: TSi_0 0:0.0.0.0-255.255.255.255:0
+2026-12-21 14:12:28.919135 ike V=root:0:to-branch:68991:to-branch-p2:64271: autokey
+2026-12-21 14:12:28.919142 ike V=root:0:to-branch:68991:to-branch-p2:64271: incoming child SA proposal:
+2026-12-21 14:12:28.919150 ike V=root:0:to-branch:68991:to-branch-p2:64271: proposal id = 1:
+2026-12-21 14:12:28.919157 ike V=root:0:to-branch:68991:to-branch-p2:64271:   protocol = ESP:
+2026-12-21 14:12:28.919164 ike V=root:0:to-branch:68991:to-branch-p2:64271:      encapsulation = TUNNEL
+2026-12-21 14:12:28.919171 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 14:12:28.919178 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=INTEGR, val=SHA256
+2026-12-21 14:12:28.919185 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=DH_GROUP, val=ECP384
+2026-12-21 14:12:28.919192 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=ESN, val=NO
+2026-12-21 14:12:28.919201 ike V=root:0:to-branch:68991:to-branch-p2:64271: matched proposal id 1
+2026-12-21 14:12:28.919207 ike V=root:0:to-branch:68991:to-branch-p2:64271: proposal id = 1:
+2026-12-21 14:12:28.919214 ike V=root:0:to-branch:68991:to-branch-p2:64271:   protocol = ESP:
+2026-12-21 14:12:28.919221 ike V=root:0:to-branch:68991:to-branch-p2:64271:      encapsulation = TUNNEL
+2026-12-21 14:12:28.919227 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 14:12:28.919234 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=INTEGR, val=SHA256
+2026-12-21 14:12:28.919241 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=DH_GROUP, val=ECP384
+2026-12-21 14:12:28.919247 ike V=root:0:to-branch:68991:to-branch-p2:64271:         type=ESN, val=NO
+2026-12-21 14:12:28.919254 ike V=root:0:to-branch:68991:to-branch-p2:64271: lifetime=43200
+2026-12-21 14:12:28.919277 ike V=root:0:to-branch:68991:to-branch-p2:64271: replay protection enabled
+2026-12-21 14:12:28.919285 ike V=root:0:to-branch:68991:to-branch-p2:64271: set sa life soft seconds=42897.
+2026-12-21 14:12:28.919292 ike V=root:0:to-branch:68991:to-branch-p2:64271: set sa life hard seconds=43200.
+2026-12-21 14:12:28.919309 ike V=root:0:to-branch:68991:to-branch-p2:64271: IPsec SA selectors #src=1 #dst=1
+2026-12-21 14:12:28.919317 ike V=root:0:to-branch:68991:to-branch-p2:64271: src 0 7 0:0.0.0.0-255.255.255.255:0
+2026-12-21 14:12:28.919324 ike V=root:0:to-branch:68991:to-branch-p2:64271: dst 0 7 0:0.0.0.0-255.255.255.255:0
+2026-12-21 14:12:28.919331 ike V=root:0:to-branch:68991:to-branch-p2:64271: add IPsec SA: SPIs=e711f02f/e4a526fa
+2026-12-21 14:12:28.919339 ike 0:to-branch:68991:to-branch-p2:64271: IPsec SA dec spi e711f02f key 32:0000000000000000000000000000000000000000000000000000000000
+000000 auth 32:0000000000000000000000000000000000000000000000000000000000000000
+2026-12-21 14:12:28.919346 ike 0:to-branch:68991:to-branch-p2:64271: IPsec SA enc spi e4a526fa key 32:0000000000000000000000000000000000000000000000000000000000
+000000 auth 32:0000000000000000000000000000000000000000000000000000000000000000
+2026-12-21 14:12:28.919370 ike V=root:0:to-branch:68991:to-branch-p2:64271: added IPsec SA: SPIs=e711f02f/e4a526fa
+2026-12-21 14:12:28.919386 ike V=root:0:to-branch:68991:to-branch-p2:64271: sending SNMP tunnel UP trap
+2026-12-21 14:12:28.919395 ike V=root:0:to-branch: static tunnel up event 0.0.0.0 (dev=95)
+2026-12-21 14:12:28.919415 ike V=root:0:to-branch: static tunnel up event :: (dev=95)

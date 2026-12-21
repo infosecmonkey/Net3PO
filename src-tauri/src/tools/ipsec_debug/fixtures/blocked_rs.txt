@@ -1,0 +1,118 @@
+FGT-WEST # diagnose debug disable
+
+FGT-WEST # diagnose debug reset
+
+FGT-WEST # diagnose vpn ike log filter clear
+
+FGT-WEST # diagnose vpn ike log filter name site-link
+
+FGT-WEST # diagnose vpn ike log filter rem-addr4 198.51.100.30
+
+FGT-WEST # diagnose vpn ike log filter loc-addr4 203.0.113.40
+
+FGT-WEST # diagnose debug console timestamp enable
+
+FGT-WEST # diagnose debug application ike -1
+Debug messages will be on for 30 minutes.
+
+FGT-WEST # diagnose debug enable
+
+FGT-WEST # 2026-12-21 12:08:23.296239 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:23.296285 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:23.296295 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:23.296302 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:23.296309 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:24.293117 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:24.293163 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:24.293173 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:24.293181 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:24.293187 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:25.233824 ike :change cfg 1 interface 0 router 0 certs 0 ha 0
+2026-12-21 12:08:25.793676 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:25.793725 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:25.793734 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:25.793743 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:25.793749 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:26.800566 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:26.800608 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:26.800618 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:26.800625 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:26.800632 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:27.797564 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:27.797606 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:27.797616 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:27.797623 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:27.797630 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:28.804544 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:28.804584 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:28.804593 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:28.804601 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:28.804607 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:29.801538 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:29.801583 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:29.801592 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:29.801600 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:29.801607 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:30.229166 ike :config update start
+2026-12-21 12:08:30.229248 ike :ike_embryonic_conn_limit = 1000
+2026-12-21 12:08:30.229336 ike :ikecrypt DH multi-process enabled
+2026-12-21 12:08:30.235521 ike :config clean start 55
+2026-12-21 12:08:30.235577 ike :config clean done 55
+2026-12-21 12:08:30.235585 ike :config update done
+2026-12-21 12:08:30.808836 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:30.808881 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:30.808890 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:30.808899 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:30.808905 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:31.815966 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:31.816008 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:31.816017 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:31.816025 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:31.816031 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:32.266513 ike 0:site-link:91325: out 95AE730B2F813FABF9AC41F4EB42E29D
+2026-12-21 12:08:32.266585 ike V=root:0:site-link:91325: sent IKE msg (RETRANSMIT_SA_INIT): 203.0.113.40:500->198.51.100.30:500, len=341, vrf=0, id=87b2d2c2a0d6
+6fe5/0000000000000000, oif=3
+2026-12-21 12:08:33.316162 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:33.316199 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:33.316208 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:33.316216 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:33.316222 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:34.313079 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:34.313119 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:34.313128 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:34.313136 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:34.313142 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:35.813848 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:35.813894 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:35.813903 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:35.813911 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:35.813917 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:36.820546 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:36.820585 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:36.820594 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:36.820602 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:36.820609 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:37.817596 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:37.817640 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:37.817650 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:37.817657 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:37.817664 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:38.824589 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:38.824630 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:38.824639 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:38.824647 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:38.824653 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:39.821630 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:39.821676 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:39.821684 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:39.821692 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:39.821698 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:40.828667 ike V=root:0:site-link:site-link: IPsec SA connect 3 203.0.113.40->198.51.100.30:0
+2026-12-21 12:08:40.828711 ike V=root:0:site-link:site-link: using existing connection
+2026-12-21 12:08:40.828720 ike V=root:0:site-link:site-link: traffic triggered, serial=1 1:10.30.1.4:2048->1:10.30.1.1:0
+2026-12-21 12:08:40.828727 ike V=root:0:site-link:site-link: config found
+2026-12-21 12:08:40.828734 ike V=root:0:site-link: request is on the queue
+2026-12-21 12:08:41.259059 ike V=root:0:site-link:91325: negotiation timeout, deleting
+2026-12-21 12:08:41.259106 ike V=root:site-link Negotiate SA Error: ike negotiation timeout
+2026-12-21 12:08:41.259148 ike V=root:0:site-link: connection expiring due to phase1 down
+2026-12-21 12:08:41.259156 ike V=root:0:site-link: going to be deleted
