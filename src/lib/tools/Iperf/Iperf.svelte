@@ -6,6 +6,7 @@
   import { onDestroy, onMount } from "svelte";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { selectOnFocus } from "$lib/actions/selectOnFocus";
+  import { receive } from "$lib/sendto/sendto.svelte";
   import {
     buildClientReport,
     buildServerReport,
@@ -54,6 +55,14 @@
   let serverRunning = $state(false);
 
   const MAX_LOG = 300;
+
+  // Send To (and the Speed Test's iperf3 servers): fill the client host.
+  receive("iperf", (v) => {
+    if (running) return;
+    mode = "client";
+    opts.host = v.value;
+    if (v.port) opts.port = v.port;
+  });
 
   function loadPath(): string {
     try {

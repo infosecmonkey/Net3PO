@@ -26,7 +26,10 @@ export type Collection =
   | "tool_results"
   | "runbook_templates"
   | "config_templates"
-  | "cert_watch_lists";
+  | "cert_watch_lists"
+  | "speedtest_servers"
+  | "speedtest_history"
+  | "speedtest_settings";
 
 export interface Loaded<T> {
   items: T[];
