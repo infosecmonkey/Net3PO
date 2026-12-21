@@ -59,6 +59,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Systems/CertWatch.svelte"),
   },
   {
+    id: "permissions",
+    icon: "folder-lock",
+    name: "Permissions Calculator",
+    category: "Systems",
+    enabled: true,
+    load: () => import("./Systems/Permissions.svelte"),
+  },
+  {
     id: "cron-builder",
     icon: "calendar-clock",
     name: "Cron and Timer Builder",
@@ -673,7 +681,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Wireless", tools: ["wifi-analyzer", "wifi-survey", "wifi-channels", "rf-link-budget", "wifi-rates", "wifi-codes"] },
   { category: "Cloud", tools: ["cidr-planner"] },
   { category: "Automation", tools: ["config-templates"] },
-  { category: "Systems", tools: ["cron-builder", "cert-watch"] },
+  { category: "Systems", tools: ["cron-builder", "cert-watch", "cron-builder", "permissions"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },
