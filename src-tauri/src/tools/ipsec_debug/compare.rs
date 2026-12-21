@@ -35,6 +35,9 @@ struct Flow {
     sent: usize,
     received: usize,
     first_sent: Option<usize>,
+    /// First line of any packet in this exchange.
+    first: Option<usize>,
+    src: Option<String>,
     kinds: BTreeSet<String>,
     ports: BTreeSet<u16>,
     gw: Option<String>,
@@ -46,10 +49,12 @@ fn flows(ps: &[Packet]) -> BTreeMap<String, Flow> {
     for p in ps {
         let Some(spi) = p.ispi.clone() else { continue };
         let f = m.entry(spi).or_default();
+        f.first.get_or_insert(p.line);
         match p.dir {
             Dir::Sent => {
                 f.sent += 1;
                 f.first_sent.get_or_insert(p.line);
+                f.src.get_or_insert_with(|| p.src.clone());
                 f.ports.insert(p.dport);
                 if !p.kind.is_empty() {
                     f.kinds.insert(p.kind.clone());
@@ -68,7 +73,7 @@ fn label(side: &str) -> &'static str {
     if side == "a" { "Side A" } else { "Side B" }
 }
 
-fn lost(from: &str, to: &str, spi: &str, f: &Flow, reply: bool) -> Finding {
+fn lost(from: &str, to: &str, spi: &str, f: &Flow, reply: bool, to_lines: usize) -> Finding {
     let ports: Vec<String> = f.ports.iter().map(|p| format!("UDP {p}")).collect();
     let what = if reply { "replies" } else { "IKE packets" };
     Finding {
@@ -76,7 +81,7 @@ fn lost(from: &str, to: &str, spi: &str, f: &Flow, reply: bool) -> Finding {
         severity: Severity::Error,
         title: format!("{}'s {what} never reached {}", label(from), label(to)),
         detail: format!(
-            "{} sent {} message(s) for exchange {spi} ({}) on {}. {} received none of them, although its debug was running (it logged other IKE traffic or this exchange in the other direction). Something between the two drops them: an ISP or upstream firewall, a NAT device, or a wrong peer address.",
+            "{} sent {} message(s) for exchange {spi} ({}) on {}. {} received none of them, although its debug was running ({to_lines} IKE lines logged). Something between the two drops them: an ISP or upstream firewall, a NAT device, or a wrong peer address.",
             label(from),
             f.sent,
             f.kinds.iter().cloned().collect::<Vec<_>>().join(", "),
@@ -108,7 +113,11 @@ fn ours<'a>(s: &'a SideResult, tunnel: &str, phase: u8) -> Vec<&'a Proposal> {
 /// explained by the other side's own findings.
 fn soften(side: &mut SideResult, other_error: Option<&str>, other: &BTreeMap<String, Flow>) {
     let packets = side.packets.clone();
-    for f in side.findings.iter_mut().filter(|f| f.rule == "no-reply") {
+    for f in side
+        .findings
+        .iter_mut()
+        .filter(|f| f.rule == "no-reply" || f.rule == "auth-unanswered")
+    {
         let reached = packets
             .iter()
             .filter(|p| p.dir == Dir::Sent && p.gw == f.tunnel)
@@ -116,7 +125,11 @@ fn soften(side: &mut SideResult, other_error: Option<&str>, other: &BTreeMap<Str
             .any(|s| other.get(s).is_some_and(|x| x.received > 0));
         if reached {
             f.severity = Severity::Info;
-            f.title = "The peer received these packets but did not answer".into();
+            f.title = if f.rule == "auth-unanswered" {
+                "The peer received AUTH and rejected it".into()
+            } else {
+                "The peer received these packets but did not answer".into()
+            };
             f.detail = match other_error {
                 Some(e) => format!("The other side's debug shows the packets arriving and gives the reason: {e}."),
                 None => "The other side's debug shows the packets arriving; its findings say why it did not answer.".into(),
@@ -182,32 +195,54 @@ pub fn analyze(a: &str, b: Option<&str>) -> Analysis {
         });
     }
     // Packets one side sent for an exchange the other side never saw at all.
-    // Only judged when the receiving side logged IKE traffic.
+    // Judged only when the receiving side's debug was running, within the
+    // span of exchanges both debugs share (clocks differ, so lines are used),
+    // and when the receiving side's address filter lets the sender through.
+    let window = |mine: &BTreeMap<String, Flow>| -> Option<(usize, usize)> {
+        let lines: Vec<usize> = shared
+            .iter()
+            .filter_map(|k| mine.get(*k).and_then(|f| f.first))
+            .collect();
+        Some((*lines.iter().min()?, *lines.iter().max()?))
+    };
     let check = |from: &str,
                  to: &str,
                  mine: &BTreeMap<String, Flow>,
                  theirs: &BTreeMap<String, Flow>,
-                 to_has: bool,
+                 to_side: &SideResult,
                  out: &mut Vec<Finding>| {
-        if !to_has || shared.is_empty() && !theirs.is_empty() {
+        if to_side.ike_lines == 0 || shared.is_empty() && !theirs.is_empty() {
             return;
         }
+        let win = window(mine);
         for (spi, f) in mine {
             if f.sent == 0 {
                 continue;
             }
+            if let (Some((lo, hi)), Some(first)) = (win, f.first)
+                && (first < lo || first > hi)
+            {
+                continue;
+            }
+            if let (Some(rem), Some(src)) = (&to_side.filter.rem_addr, &f.src)
+                && rem != src
+            {
+                continue;
+            }
             match theirs.get(spi) {
-                None if f.received == 0 => out.push(lost(from, to, spi, f, false)),
+                None if f.received == 0 => {
+                    out.push(lost(from, to, spi, f, false, to_side.ike_lines))
+                }
                 // They saw the exchange and answered, we never got it.
                 Some(t) if t.sent > 0 && f.received == 0 && t.received > 0 => {
-                    out.push(lost(to, from, spi, t, true))
+                    out.push(lost(to, from, spi, t, true, to_side.ike_lines))
                 }
                 _ => {}
             }
         }
     };
-    check("a", "b", &fa, &fb, b_has, &mut cross);
-    check("b", "a", &fb, &fa, a_has, &mut cross);
+    check("a", "b", &fa, &fb, &sb, &mut cross);
+    check("b", "a", &fb, &fa, &sa, &mut cross);
     // Replies lost: reported once from the answering side's point of view.
     cross.dedup_by(|x, y| x.rule == y.rule && x.title == y.title && x.detail == y.detail);
 
@@ -222,6 +257,8 @@ pub fn analyze(a: &str, b: Option<&str>) -> Analysis {
     let (ea, eb) = (first_error(&sa), first_error(&sb));
     soften(&mut sa, eb.as_deref(), &fb);
     soften(&mut sb, ea.as_deref(), &fa);
+    sa.headline = core::headline(&sa);
+    sb.headline = core::headline(&sb);
 
     // Each side's own proposal against the other's.
     let mut diff = Vec::new();
@@ -375,5 +412,158 @@ ike 0:to-a:4:         type=OAKLEY_GROUP, val=MODP1024.
         assert_eq!(bad[0].category, "DH group");
         assert_eq!(bad[0].left, vec!["MODP2048"]);
         assert!(r.cross.iter().any(|f| f.rule == "proposal-diff"));
+    }
+
+    fn rules(s: &SideResult, sev: Severity) -> Vec<&'static str> {
+        s.findings
+            .iter()
+            .filter(|f| f.severity == sev)
+            .map(|f| f.rule)
+            .collect()
+    }
+
+    fn tunnel<'a>(s: &'a SideResult, name: &str) -> &'a core::Tunnel {
+        s.tunnels.iter().find(|t| t.name == name).expect("tunnel")
+    }
+
+    #[test]
+    fn lab_good_tunnel() {
+        let (he, rs) = GOOD;
+        let r = analyze(he, Some(rs));
+        assert_eq!(r.a.headline, "to-branch: up");
+        assert_eq!(r.b.as_ref().unwrap().headline, "to-hq: up");
+        let t = tunnel(&r.a, "to-branch");
+        assert_eq!(t.outcome, core::Outcome::Up);
+        assert_eq!(t.role.as_deref(), Some("initiator"));
+        assert_eq!(t.phase2, vec!["to-branch-p2"]);
+        assert_eq!(t.pfs.as_deref(), Some("disabled"));
+        // The timeout before the tunnel came up was an earlier attempt.
+        assert!(rules(&r.a, Severity::Warning).is_empty());
+        assert!(
+            r.a.findings
+                .iter()
+                .any(|f| f.title.starts_with("Earlier attempt"))
+        );
+        assert!(r.a.findings.iter().any(|f| f.rule == "healthy"));
+        assert!(r.a.key_lines > 0);
+        // Keys never reach the timeline.
+        assert!(!t.events.iter().any(|e| e.text.contains("SK_e")));
+        let b = r.b.as_ref().unwrap();
+        let t = tunnel(b, "to-hq");
+        assert_eq!(t.instances, vec!["to-hq_0"]);
+        assert_eq!(t.peer_id.as_deref(), Some("@branch1"));
+        assert_eq!(t.role.as_deref(), Some("responder"));
+        // The two pastes were captured at different times.
+        assert!(r.cross.iter().any(|f| f.rule == "no-overlap"));
+    }
+
+    #[test]
+    fn lab_local_id() {
+        let (he, rs) = LOCAL_ID;
+        let a = core::analyze(he);
+        assert_eq!(rules(&a, Severity::Error), vec!["auth-unanswered"]);
+        assert_eq!(a.findings[0].count, 3);
+        let b = core::analyze(rs);
+        assert_eq!(rules(&b, Severity::Error), vec!["peer-id"]);
+        assert!(b.findings[0].detail.contains("@branch1"));
+        let r = analyze(he, Some(rs));
+        let f =
+            r.a.findings
+                .iter()
+                .find(|f| f.rule == "auth-unanswered")
+                .unwrap();
+        assert_eq!(f.severity, Severity::Info);
+        assert!(f.detail.contains("Peer ID does not match"));
+        assert!(r.a.headline.contains("see the other side"));
+        // Retransmits from before the remote debug started are not path loss.
+        assert!(
+            !r.cross.iter().any(|f| f.rule.starts_with("path")),
+            "{:?}",
+            r.cross
+        );
+    }
+
+    #[test]
+    fn lab_blocked_udp() {
+        let (he, rs) = BLOCKED;
+        let a = core::analyze(he);
+        assert!(a.tunnels.is_empty());
+        assert_eq!(rules(&a, Severity::Warning), vec!["no-traffic"]);
+        assert!(a.headline.contains("203.0.113.40"));
+        let b = core::analyze(rs);
+        assert_eq!(rules(&b, Severity::Error), vec!["no-reply"]);
+        let r = analyze(he, Some(rs));
+        assert_eq!(r.headline, "Side B's IKE packets never reached Side A");
+        assert_eq!(r.cross[0].rule, "path-forward");
+    }
+
+    #[test]
+    fn lab_no_policy_is_healthy_ike() {
+        let (he, rs) = NO_POLICY_LAB;
+        let a = core::analyze(he);
+        assert_eq!(a.headline, "to-branch: up");
+        assert!(a.findings.iter().any(|f| f.rule == "healthy"));
+        assert_eq!(tunnel(&a, "to-branch").peer_deletes, 1);
+        let b = core::analyze(rs);
+        assert_eq!(rules(&b, Severity::Warning), vec!["filter-hides"]);
+    }
+
+    #[test]
+    fn lab_p1_wrong_gateway() {
+        let (he, rs) = P1_LAB;
+        let a = core::analyze(he);
+        assert_eq!(rules(&a, Severity::Error), vec!["auth-unanswered"]);
+        let b = core::analyze(rs);
+        assert_eq!(rules(&b, Severity::Error), vec!["wrong-gateway"]);
+        let f = &b.findings[0];
+        assert_eq!(f.title, "The peer matched phase 1 dialup-ra, not to-hq");
+        assert!(f.detail.contains("ECP384"), "{}", f.detail);
+        assert_eq!(tunnel(&b, "dialup-ra").outcome, core::Outcome::Failed);
+        let r = analyze(he, Some(rs));
+        let f =
+            r.a.findings
+                .iter()
+                .find(|f| f.rule == "auth-unanswered")
+                .unwrap();
+        assert!(f.detail.contains("dialup-ra"));
+    }
+
+    #[test]
+    fn lab_p2_proposal() {
+        let (he, rs) = P2_PROPOSAL;
+        let a = core::analyze(he);
+        assert_eq!(
+            a.headline,
+            "to-branch: failed: no proposal chosen (phase 2)"
+        );
+        let f = &a.findings[0];
+        assert!(f.cli.as_deref().unwrap().contains("edit \"to-branch-p2\""));
+        assert!(f.detail.contains("PFS enabled"));
+        let b = core::analyze(rs);
+        assert_eq!(rules(&b, Severity::Warning), vec!["filter-hides"]);
+    }
+
+    #[test]
+    fn lab_p2_selectors_narrowed() {
+        let (he, _) = P2_SELECTORS;
+        let a = core::analyze(he);
+        assert!(
+            a.headline
+                .starts_with("to-branch: up, but the peer narrowed"),
+            "{}",
+            a.headline
+        );
+        let f = a.findings.iter().find(|f| f.rule == "p2-narrowed").unwrap();
+        assert_eq!(f.severity, Severity::Error);
+        assert!(
+            f.detail.contains("10.10.1.0/24 <-> TSr 10.20.1.0/24"),
+            "{}",
+            f.detail
+        );
+        assert!(
+            f.detail.contains("10.10.9.141 -> 10.20.1.11"),
+            "{}",
+            f.detail
+        );
     }
 }

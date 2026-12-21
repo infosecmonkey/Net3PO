@@ -6,7 +6,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { receive, sendTo } from "$lib/sendto/sendto.svelte";
-  import { buildReport, collectCommands, OUTCOME_LABEL, tunnelFacts, type Analysis, type DiffRow, type Finding, type SideResult } from "./model";
+  import { buildReport, collectCommands, OUTCOME_LABEL, stripKeys, tunnelFacts, type Analysis, type DiffRow, type Finding, type SideResult } from "./model";
   import "../Wireless/wireless.css";
 
   const KEY = "net3po.ipsecdebug.settings";
@@ -104,7 +104,7 @@
 
   function redact() {
     const t = both && textB.trim() ? `${textA}\n\n# ---- ${labelB} ----\n\n${textB}` : textA;
-    sendTo("obfuscator", { kind: "text", value: t });
+    sendTo("obfuscator", { kind: "text", value: stripKeys(t) });
   }
 </script>
 
@@ -129,7 +129,8 @@
       </div>
       <p class="small muted">
         Run on each FortiGate in its own SSH session, with the other side's address as the peer. On FortiOS 6.4 and earlier the filter
-        is <span class="mono">diagnose vpn ike log-filter dst-addr4 &lt;ip&gt;</span>. Save the session output to a file, or copy it from
+        is <span class="mono">diagnose vpn ike log-filter dst-addr4 &lt;ip&gt;</span>. Avoid the <span class="mono">name</span> filter on a
+        dial-up hub: it hides the per-peer instance (<span class="mono">name_0</span>). Save the session output to a file, or copy it from
         the terminal.
       </p>
     </div>

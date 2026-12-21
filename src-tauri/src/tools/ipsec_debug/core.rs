@@ -4,13 +4,14 @@
 //! reported when a line states it; inferences (for example "the peer never
 //! answered") say what they are based on.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::net::Ipv4Addr;
 use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::Serialize;
 
-use super::parse::{self, Dir, Line, Packet};
+use super::parse::{self, Dir, Filter, Line, Packet};
 
 /// Largest input accepted, per side.
 pub const MAX_INPUT: usize = 20 * 1024 * 1024;
@@ -34,6 +35,22 @@ static TRANS: LazyLock<Regex> = LazyLock::new(|| {
     re(r"(?i)\btrans_id\s*=\s*(?P<v>[A-Z0-9_]+)(?:\s*\(key_len\s*=\s*(?P<k>\d+)\))?")
 });
 static LIFETIME: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\blife(?:time)?\s*=\s*(\d+)"));
+/// `TSi_0 0:10.10.1.0-10.10.1.255:0`
+static TS: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"(?i)^TS(?P<w>[ir])_\d+\s+\d+:(?P<a>\d+\.\d+\.\d+\.\d+)-(?P<b>\d+\.\d+\.\d+\.\d+):\d+")
+});
+/// `traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.11:22530`
+static TRIGGER: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"(?i)traffic triggered, serial=\d+\s+\d+:(?P<s>\d+\.\d+\.\d+\.\d+):\d+->\d+:(?P<d>\d+\.\d+\.\d+\.\d+):\d+",
+    )
+});
+/// `received peer identifier RFC822_ADDR '@branch'`, `peer identifier IPV4_ADDR 203.0.113.20`
+static PEER_ID: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)peer identifier\s+\S+\s+'?(?P<v>[^'\s]+)'?"));
+static PFS_GROUP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)pfs enabled, group=(\d+)"));
+static MATCHED_GW: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)matched gateway\s+(?P<g>[^\s,]+)"));
+static INSTANCE: LazyLock<Regex> = LazyLock::new(|| re(r"^(?P<base>.+)_\d+$"));
 
 /// How bad a finding is.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -118,6 +135,16 @@ pub struct Tunnel {
     pub local: Option<String>,
     pub remote: Option<String>,
     pub nat: Option<String>,
+    /// ID the peer sent, or the dial-up peer ID from the line prefix.
+    pub peer_id: Option<String>,
+    /// Phase 2 names seen in line prefixes.
+    pub phase2: Vec<String>,
+    /// enabled, disabled or "group N".
+    pub pfs: Option<String>,
+    /// Dial-up instances (`name_0`) folded into this tunnel.
+    pub instances: Vec<String>,
+    /// INFORMATIONAL deletes the peer sent.
+    pub peer_deletes: usize,
     pub phase1_up: bool,
     pub phase2_up: bool,
     pub outcome: Outcome,
@@ -155,6 +182,10 @@ pub struct SideResult {
     pub other_lines: usize,
     pub ssl_vpn: bool,
     pub truncated: bool,
+    /// `diagnose vpn ike log filter` settings found in the paste.
+    pub filter: Filter,
+    /// Lines carrying IKE or ESP session keys (hidden from the timeline).
+    pub key_lines: usize,
     /// One sentence: what happened.
     pub headline: String,
 }
@@ -203,16 +234,31 @@ const RULES: &[Rule] = &[
         ),
     },
     Rule {
+        id: "peer-id",
+        severity: Severity::Error,
+        any: &[
+            "gw validation failed",
+            "gateway validation failed",
+            "peer id mismatch",
+            "peerid mismatch",
+            "peer identifier mismatch",
+            "peer id does not match",
+        ],
+        and: &[],
+        title: "Peer ID does not match",
+        detail: "The peer authenticated with an ID this phase 1 does not accept (FortiOS logs gw validation failed). The peer's localid differs from this side's peerid, or peertype limits the IDs accepted.",
+        fix: "Set the peer's localid to the ID this side expects, or change peertype and peerid here to accept the ID the peer sends.",
+        cli: Some(
+            "config vpn ipsec phase1-interface\n    edit \"{tunnel}\"\n        set peertype one\n        set peerid \"<ID the peer sends>\"\n    next\nend",
+        ),
+    },
+    Rule {
         id: "no-gateway",
         severity: Severity::Error,
         any: &[
             "no matching gateway",
             "no gw found",
             "no gateway found",
-            "peer id mismatch",
-            "peerid mismatch",
-            "peer identifier mismatch",
-            "peer id does not match",
             "unknown peer",
         ],
         and: &[],
@@ -326,6 +372,16 @@ const RULES: &[Rule] = &[
         cli: None,
     },
     Rule {
+        id: "invalid-spi",
+        severity: Severity::Warning,
+        any: &["invalid ike request spi"],
+        and: &[],
+        title: "A request for an unknown IKE SA was dropped",
+        detail: "The request carried IKE SPIs this FortiGate does not hold: the SA was already deleted here, belongs to a phase 1 the debug filter hides, or the peer is retrying an old exchange.",
+        fix: "Look for the earlier failure for the same SPI on this side. Run the debug with only the address filters to see every gateway.",
+        cli: None,
+    },
+    Rule {
         id: "invalid-ke",
         severity: Severity::Warning,
         any: &["invalid_ke_payload", "invalid ke payload", "invalid ke"],
@@ -380,6 +436,16 @@ const RULES: &[Rule] = &[
         fix: "See whether the peer received the packets; with only one side's debug, capture UDP 500 and 4500 on the WAN.",
         cli: None,
     },
+    Rule {
+        id: "peer-delete",
+        severity: Severity::Info,
+        any: &["processing delete request"],
+        and: &[],
+        title: "The peer deleted an SA",
+        detail: "The peer sent an INFORMATIONAL delete. Usual causes: a config change on the peer (phase 2, firewall policy, interface), a rekey, or the tunnel being brought down there.",
+        fix: "If it repeats, check the peer's event log at the time of each delete.",
+        cli: None,
+    },
 ];
 
 fn rule_hit(rule: &Rule, low: &str) -> bool {
@@ -409,11 +475,28 @@ fn has_word(s: &str, words: &[&str]) -> bool {
     words.iter().any(|w| s.contains(w))
 }
 
+/// Phase 1 and phase 2 words that mark a line as phase 2.
+const P2_WORDS: &[&str] = &[
+    "quick", "child", "ipsec sa", "phase2", "phase 2", "esp", "ph2",
+];
+
 #[derive(Default)]
 struct Build {
     t: Option<Tunnel>,
     current: Option<usize>,
     origin: Option<Origin>,
+    /// Exchange of the last packet seen for this tunnel.
+    last_kind: String,
+    /// A phase 2 proposal was accepted and its response not yet sent.
+    p2_accepted: bool,
+    /// Reading the TSi / TSr lines after `accepted proposal:`.
+    in_accepted: bool,
+    accepted: Vec<(char, Ipv4Addr, Ipv4Addr)>,
+    subset: bool,
+    dynamic: Vec<usize>,
+    triggers: Vec<(Ipv4Addr, Ipv4Addr)>,
+    /// Last line where phase 2 came up.
+    up_line: Option<usize>,
 }
 
 fn new_tunnel(name: &str) -> Tunnel {
@@ -425,6 +508,11 @@ fn new_tunnel(name: &str) -> Tunnel {
         local: None,
         remote: None,
         nat: None,
+        peer_id: None,
+        phase2: Vec::new(),
+        pfs: None,
+        instances: Vec::new(),
+        peer_deletes: 0,
         phase1_up: false,
         phase2_up: false,
         outcome: Outcome::Unknown,
@@ -456,6 +544,42 @@ fn push_event(t: &mut Tunnel, line: usize, text: &str, kind: &'static str) {
     });
 }
 
+/// Hex payload dumps (`out`, `in`, `enc`, `dec`).
+fn is_dump(msg: &str) -> bool {
+    let Some((word, rest)) = msg.split_once(' ') else {
+        return false;
+    };
+    matches!(word, "out" | "in" | "enc" | "dec")
+        && rest.len() >= 16
+        && rest.bytes().take(64).all(|b| b.is_ascii_hexdigit())
+}
+
+/// Lines carrying IKE (`SK_ei 32:...`) or ESP (`key 32:... auth 32:...`) keys.
+fn has_keys(low: &str) -> bool {
+    (low.contains(" sk_") && low.contains("ike sa "))
+        || (low.contains("ipsec sa ") && (low.contains(" key ") || low.contains(" auth ")))
+}
+
+fn ip(s: &str) -> Option<Ipv4Addr> {
+    s.parse().ok()
+}
+
+/// `10.10.1.0-10.10.1.255` as `10.10.1.0/24` when it is one prefix.
+fn range_text(a: Ipv4Addr, b: Ipv4Addr) -> String {
+    let (x, y) = (u32::from(a), u32::from(b));
+    if x <= y {
+        let size = u64::from(y - x) + 1;
+        if size.is_power_of_two() && u64::from(x) % size == 0 {
+            return format!("{a}/{}", 32 - size.trailing_zeros());
+        }
+    }
+    format!("{a}-{b}")
+}
+
+fn within(v: Ipv4Addr, a: Ipv4Addr, b: Ipv4Addr) -> bool {
+    a <= v && v <= b
+}
+
 /// Read one line's facts into its tunnel.
 fn absorb(b: &mut Build, l: &Line, low: &str) {
     let t = b.t.as_mut().expect("tunnel present");
@@ -475,21 +599,46 @@ fn absorb(b: &mut Build, l: &Line, low: &str) {
     } else if low.contains("aggressive mode") {
         t.mode.get_or_insert_with(|| "aggressive".into());
     }
-    if low.starts_with("initiator") || low.contains(" initiator:") {
+    if low.starts_with("initiator") || low.contains(" initiator:") || low.starts_with("initiating")
+    {
         set_role(t, "initiator");
     } else if low.starts_with("responder") || low.contains(" responder:") {
         set_role(t, "responder");
     }
-    if let Some(i) = low.find("nat detected") {
+    if let Some(i) = low.find("nat detected")
+        && !low.contains("not detected")
+    {
         t.nat = Some(l.msg[i..].trim_end_matches('.').to_string());
     }
-    if low.contains("established")
-        && !low.contains("not established")
+    if let Some(p) = &l.p2
+        && !t.phase2.contains(p)
+        && t.phase2.len() < 50
+    {
+        t.phase2.push(p.clone());
+    }
+    if let Some(c) = PEER_ID.captures(&l.msg) {
+        t.peer_id = Some(c["v"].to_string());
+    } else if t.peer_id.is_none() {
+        t.peer_id.clone_from(&l.peer_id);
+    }
+    if let Some(c) = PFS_GROUP.captures(low) {
+        t.pfs = Some(format!("group {}", &c[1]));
+    } else if low.contains("pfs enabled") && t.pfs.is_none() {
+        t.pfs = Some("enabled".into());
+    } else if low.contains("pfs is disabled") {
+        t.pfs.get_or_insert_with(|| "disabled".into());
+    }
+    if low.contains("processing delete request") {
+        t.peer_deletes += 1;
+    }
+    if (low.contains("established") && !low.contains("not established"))
         && !low.contains("establish ipsec sa")
+        || low.contains("authentication succeeded")
     {
         t.phase1_up = true;
         if l.child.is_some() && (low.contains("ipsec") || low.contains("child")) {
             t.phase2_up = true;
+            b.up_line = Some(l.n);
         }
     }
     if has_word(
@@ -501,24 +650,68 @@ fn absorb(b: &mut Build, l: &Line, low: &str) {
             "install ipsec sa",
             "set_sa: ipsec sa",
             "child sa established",
+            "static tunnel up event",
+            "sending snmp tunnel up trap",
         ],
     ) {
         t.phase2_up = true;
         t.phase1_up = true;
+        b.up_line = Some(l.n);
+    }
+    // Selectors: the accepted set, narrowing and traffic that triggered a negotiation.
+    if low.starts_with("accepted proposal") {
+        b.in_accepted = true;
+        b.p2_accepted = true;
+        b.accepted.clear();
+    } else if let Some(c) = TS.captures(&l.msg) {
+        if b.in_accepted
+            && let (Some(x), Some(y)) = (ip(&c["a"]), ip(&c["b"]))
+        {
+            let w = if c["w"].eq_ignore_ascii_case("i") {
+                'i'
+            } else {
+                'r'
+            };
+            b.accepted.retain(|(k, _, _)| *k != w);
+            b.accepted.push((w, x, y));
+        }
+    } else {
+        b.in_accepted = false;
+    }
+    if low.contains("matched by subset") {
+        b.subset = true;
+    }
+    if (low.contains("add dynamic ipsec sa selectors")
+        || low.contains("added dynamic ipsec sa proxyids"))
+        && b.dynamic.len() < MAX_REFS
+    {
+        b.dynamic.push(l.n);
+    }
+    if let Some(c) = TRIGGER.captures(&l.msg)
+        && let (Some(x), Some(y)) = (ip(&c["s"]), ip(&c["d"]))
+        && b.triggers.len() < 2000
+        && !b.triggers.contains(&(x, y))
+    {
+        b.triggers.push((x, y));
     }
     if has_word(
         low,
         &[
-            "tsi",
-            "tsr",
-            "selector",
+            "tsi_",
+            "tsr_",
+            "tsi ",
+            "tsr ",
             "proxy id",
             "proxyid",
             "src-subnet",
             "dst-subnet",
             "peer proposal is",
+            "src 0 ",
+            "dst 0 ",
         ],
     ) && !low.contains("ts_unacceptable")
+        && t.selectors.len() < 200
+        && !t.selectors.iter().any(|e| e.text == l.msg)
     {
         t.selectors.push(Event {
             line: l.n,
@@ -531,7 +724,7 @@ fn absorb(b: &mut Build, l: &Line, low: &str) {
         low,
         &[
             "incoming proposal",
-            "peer proposal",
+            "incoming child sa proposal",
             "received proposal",
             "proposal from peer",
         ],
@@ -560,7 +753,10 @@ fn absorb(b: &mut Build, l: &Line, low: &str) {
     } else {
         None
     };
-    let phase = if l.child.is_some() || has_word(low, &["esp", "ipsec", "quick mode", "child"]) {
+    let phase = if l.child.is_some()
+        || l.p2.is_some()
+        || has_word(low, &["esp", "ipsec", "quick mode", "child"])
+    {
         2
     } else {
         1
@@ -627,6 +823,17 @@ fn absorb(b: &mut Build, l: &Line, low: &str) {
             p.attrs.push(a);
         }
     }
+    // Repeated negotiations print the same proposal again; keep one copy.
+    if t.proposals.len() > 1 && b.current == Some(t.proposals.len() - 1) && header.is_none() {
+        let last = &t.proposals[t.proposals.len() - 1];
+        let dup = t.proposals[..t.proposals.len() - 1]
+            .iter()
+            .any(|p| p.origin == last.origin && p.phase == last.phase && p.attrs == last.attrs);
+        if dup && low.contains("lifetime") {
+            t.proposals.pop();
+            b.current = None;
+        }
+    }
 }
 
 /// Values of one category across a set of proposals.
@@ -679,26 +886,34 @@ pub fn diff_sets(tunnel: &str, phase: u8, left: &[&Proposal], right: &[&Proposal
         .collect()
 }
 
+/// "Encryption AES_CBC-256; DH group ECP384, ECP521" for a set of proposals.
+fn offer_text(ps: &[&Proposal]) -> String {
+    CATS.iter()
+        .filter(|c| **c != "Lifetime")
+        .filter_map(|c| {
+            let v = values(ps, c);
+            (!v.is_empty()).then(|| format!("{c} {}", v.join(", ")))
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+type Found = BTreeMap<(String, &'static str), Finding>;
+
 fn add_finding(
-    map: &mut BTreeMap<(String, &'static str), Finding>,
+    map: &mut Found,
     rule: &Rule,
     tunnel: &str,
     line: usize,
-    phase: Option<u8>,
+    phase: u8,
+    p2: Option<&str>,
 ) {
     let key = (tunnel.to_string(), rule.id);
     let f = map.entry(key).or_insert_with(|| {
-        let mut title = rule.title.to_string();
-        if rule.id == "no-proposal" {
-            title = match phase {
-                Some(2) => "No proposal chosen (phase 2)".into(),
-                _ => "No proposal chosen (phase 1)".into(),
-            };
-        }
-        Finding {
+        let mut f = Finding {
             rule: rule.id,
             severity: rule.severity,
-            title,
+            title: rule.title.to_string(),
             detail: rule.detail.to_string(),
             fix: rule.fix.to_string(),
             cli: rule.cli.map(|c| fill(c, tunnel)),
@@ -706,7 +921,21 @@ fn add_finding(
             side: None,
             lines: Vec::new(),
             count: 0,
+        };
+        if rule.id == "no-proposal" {
+            if phase == 2 {
+                f.title = "No proposal chosen (phase 2)".into();
+                f.detail = "The phase 2 proposals have nothing in common: encryption, integrity, PFS / DH group or ESN differ.".into();
+                f.fix = "Set the same phase 2 proposal, PFS setting and DH group on both sides.".into();
+                f.cli = Some(format!(
+                    "config vpn ipsec phase2-interface\n    edit \"{}\"\n        set proposal <same as the peer>\n        set pfs <enable|disable, same as the peer>\n        set dhgrp <same as the peer>\n    next\nend",
+                    p2.unwrap_or(tunnel)
+                ));
+            } else {
+                f.title = "No proposal chosen (phase 1)".into();
+            }
         }
+        f
     });
     f.count += 1;
     if f.lines.len() < MAX_REFS {
@@ -714,13 +943,31 @@ fn add_finding(
     }
 }
 
+fn new_finding(rule: &'static str, severity: Severity, tunnel: Option<&str>) -> Finding {
+    Finding {
+        rule,
+        severity,
+        title: String::new(),
+        detail: String::new(),
+        fix: String::new(),
+        cli: None,
+        tunnel: tunnel.map(str::to_string),
+        side: None,
+        lines: Vec::new(),
+        count: 1,
+    }
+}
+
 #[derive(Default)]
 struct Acc {
     tunnels: BTreeMap<String, Build>,
     order: Vec<String>,
-    found: BTreeMap<(String, &'static str), Finding>,
+    found: Found,
     last_gw: Option<String>,
     by_remote: BTreeMap<String, String>,
+    /// (line, gateway) for every `matched gateway X`.
+    matched: Vec<(usize, String)>,
+    key_lines: usize,
 }
 
 impl Acc {
@@ -735,16 +982,44 @@ impl Acc {
                 ..Default::default()
             }
         });
+        if let Some(g) = &l.gw
+            && g != gw
+        {
+            let t = b.t.as_mut().expect("tunnel present");
+            if !t.instances.contains(g) && t.instances.len() < 50 {
+                t.instances.push(g.clone());
+            }
+        }
+        if is_dump(&l.msg) {
+            return;
+        }
+        if has_keys(&low) {
+            self.key_lines += 1;
+            return;
+        }
+        if let Some(c) = MATCHED_GW.captures(&l.msg) {
+            self.matched.push((l.n, c["g"].to_string()));
+        }
         absorb(b, l, &low);
-        let t = b.t.as_mut().expect("tunnel present");
         let mut kind = "";
         if let Some(p) = packet_at.get(&l.n) {
             kind = "packet";
+            if !p.kind.is_empty() {
+                b.last_kind = p.kind.to_ascii_uppercase();
+            }
+            let t = b.t.as_mut().expect("tunnel present");
             match p.dir {
                 Dir::Sent => {
                     t.sent += 1;
                     t.local.get_or_insert_with(|| p.src.clone());
                     t.remote.get_or_insert_with(|| p.dst.clone());
+                    let k = p.kind.to_ascii_uppercase();
+                    if b.p2_accepted && (k == "AUTH_RESPONSE" || k == "CREATE_CHILD_RESPONSE") {
+                        t.phase1_up = true;
+                        t.phase2_up = true;
+                        b.up_line = Some(l.n);
+                        b.p2_accepted = false;
+                    }
                 }
                 Dir::Received => {
                     t.received += 1;
@@ -753,53 +1028,241 @@ impl Acc {
                 }
             }
         }
+        let t = b.t.as_mut().expect("tunnel present");
         for rule in RULES {
             if rule_hit(rule, &low) {
                 let phase = if l.child.is_some()
-                    || has_word(
-                        &low,
-                        &["quick", "child", "ipsec sa", "phase2", "phase 2", "esp"],
-                    )
+                    || l.p2.is_some()
+                    || has_word(&low, P2_WORDS)
+                    || b.last_kind.contains("CREATE_CHILD")
+                    || b.last_kind.contains("QUICK")
                     || t.phase1_up
                 {
                     2
                 } else {
                     1
                 };
-                add_finding(&mut self.found, rule, gw, l.n, Some(phase));
-                kind = if rule.severity == Severity::Error {
-                    "error"
-                } else {
-                    "warning"
+                let p2 = l.p2.as_deref().or(t.phase2.first().map(String::as_str));
+                add_finding(&mut self.found, rule, gw, l.n, phase, p2);
+                kind = match rule.severity {
+                    Severity::Error => "error",
+                    Severity::Warning => "warning",
+                    Severity::Info => "info",
                 };
                 break;
             }
         }
-        if kind.is_empty() && low.contains("established") && !low.contains("not established") {
+        if kind.is_empty()
+            && (low.contains("established") && !low.contains("not established")
+                || low.contains("added ipsec sa"))
+        {
             kind = "up";
         }
         push_event(t, l.n, &l.msg, kind);
     }
 }
 
+fn has_error(found: &Found, name: &str) -> bool {
+    found
+        .iter()
+        .any(|((g, _), f)| g == name && f.severity == Severity::Error)
+}
+
+fn last_line(f: &Finding) -> usize {
+    f.lines.iter().copied().max().unwrap_or(0)
+}
+
+/// Per IKE SA (initiator SPI): exchanges sent and received by one tunnel.
+#[derive(Default)]
+struct Sa {
+    sent: BTreeSet<String>,
+    received: BTreeSet<String>,
+    first: Option<usize>,
+    auth_line: Option<usize>,
+}
+
+fn sas(packets: &[Packet], name: &str, canon: &dyn Fn(&str) -> String) -> BTreeMap<String, Sa> {
+    let mut owner: BTreeMap<&str, String> = BTreeMap::new();
+    for p in packets {
+        if let (Some(s), Some(g)) = (&p.ispi, &p.gw) {
+            owner.entry(s.as_str()).or_insert_with(|| canon(g));
+        }
+    }
+    let mut out: BTreeMap<String, Sa> = BTreeMap::new();
+    for p in packets {
+        let Some(s) = &p.ispi else { continue };
+        if owner.get(s.as_str()).map(String::as_str) != Some(name) {
+            continue;
+        }
+        let sa = out.entry(s.clone()).or_default();
+        sa.first.get_or_insert(p.line);
+        let k = p.kind.to_ascii_uppercase();
+        if p.dir == Dir::Sent {
+            if k.ends_with("AUTH") && sa.auth_line.is_none() {
+                sa.auth_line = Some(p.line);
+            }
+            sa.sent.insert(k);
+        } else {
+            sa.received.insert(k);
+        }
+    }
+    out
+}
+
+/// Findings that need the whole tunnel: no answer, AUTH ignored, narrowed selectors.
+fn infer(t: &Tunnel, b: &Build, sa: &BTreeMap<String, Sa>, found: &mut Found, timeout: bool) {
+    let name = t.name.as_str();
+    let peer = t.remote.as_deref().unwrap_or("the peer");
+    if !t.phase2_up {
+        // SA_INIT answered, AUTH never answered.
+        let ignored: Vec<&Sa> = sa
+            .values()
+            .filter(|s| {
+                s.auth_line.is_some()
+                    && s.received.iter().any(|k| k.starts_with("SA_INIT"))
+                    && !s.received.iter().any(|k| k.starts_with("AUTH"))
+            })
+            .collect();
+        if !ignored.is_empty() && !has_error(found, name) {
+            let mut f = new_finding("auth-unanswered", Severity::Error, Some(name));
+            f.title = "The peer answered SA_INIT but never answered AUTH".into();
+            f.detail = format!(
+                "{} attempt(s): {peer} answered IKE_SA_INIT, then ignored this side's IKE_AUTH until the negotiation timed out. A FortiGate responder drops AUTH without a reply when it fails there: the peer ID / local ID does not match (gw validation failed), the pre-shared key differs, or the request matched a different phase 1 on the peer (often a dial-up gateway) because this side's proposal, DH groups or IKE settings do not fit the intended one.",
+                ignored.len()
+            );
+            f.fix = "Add the peer's debug for the same attempt as the second side: it names the reason. Meanwhile check the local ID this side sends, the pre-shared key, and the phase 1 proposal and DH groups against the peer's.".into();
+            f.cli = Some(fill(
+                "config vpn ipsec phase1-interface\n    edit \"{tunnel}\"\n        set localid \"<ID the peer expects>\"\n        set psksecret <same key as the peer>\n    next\nend",
+                name,
+            ));
+            f.lines = ignored
+                .iter()
+                .filter_map(|s| s.auth_line)
+                .take(MAX_REFS)
+                .collect();
+            f.count = ignored.len();
+            found.insert((name.to_string(), "auth-unanswered"), f);
+        }
+        // Nothing ever came back.
+        let retried = sa
+            .values()
+            .any(|s| s.sent.iter().any(|k| k.starts_with("RETRANSMIT")));
+        if t.sent > 0
+            && t.received == 0
+            && (retried || t.sent >= 2 || timeout)
+            && !has_error(found, name)
+        {
+            let mut f = new_finding("no-reply", Severity::Error, Some(name));
+            f.title = "The peer never answered".into();
+            f.detail = format!(
+                "This FortiGate sent {} IKE message(s) to {peer} and received none. Either the packets do not reach the peer (UDP 500/4500 blocked, wrong peer address, ISP or NAT device), the peer has no matching phase 1 and drops them, or its replies do not come back.",
+                t.sent
+            );
+            f.fix = "Add the other side's debug to see which way the packets are lost, or capture on the WAN: diagnose sniffer packet any 'host <peer> and (udp port 500 or udp port 4500)' 4".into();
+            f.lines = t
+                .events
+                .iter()
+                .filter(|e| e.kind == "packet")
+                .map(|e| e.line)
+                .take(MAX_REFS)
+                .collect();
+            f.count = t.sent;
+            found.insert((name.to_string(), "no-reply"), f);
+        }
+    }
+    // The peer narrowed the selectors and FortiOS installed dynamic ones.
+    if b.subset && !b.dynamic.is_empty() {
+        let tsi = b.accepted.iter().find(|(w, _, _)| *w == 'i');
+        let tsr = b.accepted.iter().find(|(w, _, _)| *w == 'r');
+        let (Some(&(_, ia, ib)), Some(&(_, ra, rb))) = (tsi, tsr) else {
+            return;
+        };
+        let outside: Vec<String> = b
+            .triggers
+            .iter()
+            .filter(|(s, d)| {
+                !(within(*s, ia, ib) && within(*d, ra, rb)
+                    || within(*s, ra, rb) && within(*d, ia, ib))
+            })
+            .map(|(s, d)| format!("{s} -> {d}"))
+            .collect();
+        let children = t
+            .events
+            .iter()
+            .filter(|e| e.kind == "packet" && e.text.contains("(CREATE_CHILD)"))
+            .count();
+        let sev = if outside.is_empty() {
+            Severity::Warning
+        } else {
+            Severity::Error
+        };
+        let mut f = new_finding("p2-narrowed", sev, Some(name));
+        f.title = "The peer narrowed phase 2 to a subset of the selectors".into();
+        let mut detail = format!(
+            "The negotiation settled on TSi {} <-> TSr {} only (FortiOS logged phase2 matched by subset and installed dynamic selectors). {children} child SA negotiation(s) followed in this debug.",
+            range_text(ia, ib),
+            range_text(ra, rb),
+        );
+        if !outside.is_empty() {
+            let shown: Vec<&str> = outside.iter().take(5).map(String::as_str).collect();
+            detail.push_str(&format!(
+                " {} traffic flow(s) outside that range triggered negotiations the SA cannot carry, for example {}.",
+                outside.len(),
+                shown.join(", ")
+            ));
+        }
+        f.detail = detail;
+        f.fix = "Make the selectors identical: this side's src-subnet must be the peer's dst-subnet and the other way round. If one side uses 0.0.0.0/0, use it on both, or set the exact subnets on both.".into();
+        f.cli = Some(format!(
+            "config vpn ipsec phase2-interface\n    edit \"{}\"\n        set src-subnet <local subnet, same as the peer's dst-subnet>\n        set dst-subnet <remote subnet, same as the peer's src-subnet>\n    next\nend",
+            t.phase2.first().map(String::as_str).unwrap_or(name)
+        ));
+        f.lines = b.dynamic.clone();
+        f.count = b.dynamic.len();
+        found.insert((name.to_string(), "p2-narrowed"), f);
+    }
+}
+
 /// Analyze one side's debug.
 pub fn analyze(text: &str) -> SideResult {
     let r = parse::read(text, MAX_LINES);
+    // Gateway names and their peer addresses, for folding dial-up instances.
+    let mut gw_remote: BTreeMap<String, String> = BTreeMap::new();
+    for p in r.packets.iter().filter(|p| p.dir == Dir::Sent) {
+        if let Some(g) = &p.gw {
+            gw_remote.entry(g.clone()).or_insert_with(|| p.dst.clone());
+        }
+    }
+    let names: BTreeSet<&str> = r.lines.iter().filter_map(|l| l.gw.as_deref()).collect();
+    let canon = |g: &str| -> String {
+        if let Some(c) = INSTANCE.captures(g) {
+            let base = &c["base"];
+            if names.contains(base) {
+                let same = match (gw_remote.get(base), gw_remote.get(g)) {
+                    (Some(a), Some(b)) => a == b,
+                    _ => true,
+                };
+                if same {
+                    return base.to_string();
+                }
+            }
+        }
+        g.to_string()
+    };
     let mut acc = Acc::default();
-    // Peer address to tunnel, learned from sent packets.
     for p in r.packets.iter().filter(|p| p.dir == Dir::Sent) {
         if let Some(g) = &p.gw {
             acc.by_remote
                 .entry(p.dst.clone())
-                .or_insert_with(|| g.clone());
+                .or_insert_with(|| canon(g));
         }
     }
     let packet_at: BTreeMap<usize, &Packet> = r.packets.iter().map(|p| (p.line, p)).collect();
-    // Global lines seen before any tunnel is named wait for the first one.
+    // Lines seen before any tunnel is named wait for the first one.
     let mut pending: Vec<&Line> = Vec::new();
-    for l in &r.lines {
+    for l in r.lines.iter().filter(|l| !l.is_daemon()) {
         let gw = match (&l.gw, packet_at.get(&l.n)) {
-            (Some(g), _) => Some(g.clone()),
+            (Some(g), _) => Some(canon(g)),
             (None, Some(p)) if p.dir == Dir::Received => acc
                 .by_remote
                 .get(&p.src)
@@ -819,10 +1282,30 @@ pub fn analyze(text: &str) -> SideResult {
         }
         acc.feed(l, &gw, &packet_at);
     }
+    if !pending.is_empty() {
+        // No line ever named a gateway: group under the peer address.
+        let name = pending
+            .iter()
+            .find_map(|l| packet_at.get(&l.n))
+            .map(|p| {
+                let peer = if p.dir == Dir::Received {
+                    &p.src
+                } else {
+                    &p.dst
+                };
+                format!("peer {peer}")
+            })
+            .unwrap_or_else(|| "unnamed".into());
+        for p in pending.drain(..) {
+            acc.feed(p, &name, &packet_at);
+        }
+    }
     let Acc {
         mut tunnels,
         order,
         mut found,
+        matched,
+        key_lines,
         ..
     } = acc;
 
@@ -833,42 +1316,40 @@ pub fn analyze(text: &str) -> SideResult {
         ssl_vpn: r.ssl_vpn,
         truncated: r.lines.len() >= MAX_LINES,
         packets: r.packets.clone(),
+        filter: r.filter.clone(),
+        key_lines,
         ..Default::default()
     };
 
     for name in &order {
-        let mut t = tunnels
-            .remove(name)
-            .and_then(|b| b.t)
-            .expect("tunnel built");
-        // Inferred: we kept sending and nothing came back.
-        if t.sent >= 2 && t.received == 0 && !found.keys().any(|(g, _)| g == name) {
-            found.insert(
-                (name.clone(), "no-reply"),
-                Finding {
-                    rule: "no-reply",
-                    severity: Severity::Error,
-                    title: "The peer never answered".into(),
-                    detail: format!(
-                        "This FortiGate sent {} IKE message(s) to {} and received none. Either the packets do not reach the peer (UDP 500/4500 blocked, wrong peer address, ISP or NAT device), the peer has no matching phase 1 and drops them silently, or its replies do not come back.",
-                        t.sent,
-                        t.remote.as_deref().unwrap_or("the peer")
-                    ),
-                    fix: "Add the other side's debug to see which way the packets are lost, or capture on the WAN: diagnose sniffer packet any 'host <peer> and (udp port 500 or udp port 4500)' 4".into(),
-                    cli: None,
-                    tunnel: Some(name.clone()),
-                    side: None,
-                    lines: t.events.iter().filter(|e| e.kind == "packet").map(|e| e.line).take(MAX_REFS).collect(),
-                    count: t.sent,
-                },
-            );
+        let mut b = tunnels.remove(name).expect("tunnel built");
+        let mut t = b.t.take().expect("tunnel built");
+        // Failures before the tunnel finally came up were earlier attempts.
+        if t.phase2_up
+            && let Some(up) = b.up_line
+        {
+            for ((g, id), f) in found.iter_mut() {
+                if g == name
+                    && f.severity != Severity::Info
+                    && RULES.iter().any(|r| r.id == *id)
+                    && last_line(f) < up
+                {
+                    f.severity = Severity::Info;
+                    f.title = format!("Earlier attempt: {}", lower_first(&f.title));
+                }
+            }
         }
-        let errors = found
-            .iter()
-            .any(|((g, _), f)| g == name && f.severity == Severity::Error);
-        t.outcome = if t.phase2_up && !errors {
+        let timeout = found.contains_key(&(name.clone(), "timeout"));
+        let flows = sas(&r.packets, name, &canon);
+        infer(&t, &b, &flows, &mut found, timeout);
+        let late_error = found.iter().any(|((g, _), f)| {
+            g == name
+                && f.severity == Severity::Error
+                && b.up_line.is_none_or(|up| last_line(f) > up)
+        });
+        t.outcome = if t.phase2_up && !late_error {
             Outcome::Up
-        } else if errors {
+        } else if has_error(&found, name) {
             Outcome::Failed
         } else if t.phase1_up {
             Outcome::Phase1Only
@@ -894,6 +1375,27 @@ pub fn analyze(text: &str) -> SideResult {
         out.tunnels.push(t);
     }
 
+    side_findings(&mut out, &mut found, &matched, &r.lines);
+    // Facts that make a rule's text specific.
+    for t in &mut out.tunnels {
+        if let Some(f) = found.get_mut(&(t.name.clone(), "peer-id"))
+            && let Some(id) = &t.peer_id
+        {
+            f.detail.push_str(&format!(" The peer sent ID {id}."));
+        }
+        if let Some(f) = found.get_mut(&(t.name.clone(), "no-proposal"))
+            && f.title.contains("phase 2")
+            && let Some(pfs) = &t.pfs
+        {
+            f.detail.push_str(&format!(
+                " This side has PFS {pfs}; check that the peer matches it."
+            ));
+        }
+        if t.outcome != Outcome::Up && has_error(&found, &t.name) {
+            t.outcome = Outcome::Failed;
+        }
+    }
+
     let mut findings: Vec<Finding> = found.into_values().collect();
     // Most severe first; within a severity, rule order (most specific first).
     let rank = |f: &Finding| {
@@ -909,6 +1411,176 @@ pub fn analyze(text: &str) -> SideResult {
     out.findings = findings;
     out.headline = headline(&out);
     out
+}
+
+fn lower_first(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) if !s.starts_with("IKE") && !s.starts_with("DH") => {
+            f.to_lowercase().chain(c).collect()
+        }
+        _ => s.to_string(),
+    }
+}
+
+/// Findings about the debug as a whole: filters, wrong gateway, keys, no traffic, healthy tunnels.
+fn side_findings(
+    out: &mut SideResult,
+    found: &mut Found,
+    matched: &[(usize, String)],
+    lines: &[Line],
+) {
+    let filter_name = out.filter.name.clone();
+    // A dial-up hub logs each peer as an instance `name_0`; a name filter hides it.
+    let mut hidden: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for l in lines {
+        let Some(g) = l.gw.as_deref() else { continue };
+        let Some(c) = INSTANCE.captures(g) else {
+            continue;
+        };
+        let base = c.name("base").map_or("", |m| m.as_str());
+        if filter_name.as_deref().is_some_and(|x| x != base) {
+            continue;
+        }
+        let e = hidden.entry(g).or_insert((l.n, 0));
+        if !l.msg.to_ascii_lowercase().starts_with("sent ike msg") && !is_dump(&l.msg) {
+            e.1 += 1;
+        }
+    }
+    for (inst, (first, detail_lines)) in hidden {
+        if detail_lines > 3 {
+            continue;
+        }
+        let owner = out
+            .tunnels
+            .iter()
+            .find(|t| t.name == inst || t.instances.iter().any(|i| i == inst));
+        let up = owner.is_some_and(|t| t.outcome == Outcome::Up);
+        let tunnel = owner.map_or_else(|| inst.to_string(), |t| t.name.clone());
+        let mut f = new_finding(
+            "filter-hides",
+            if up {
+                Severity::Info
+            } else {
+                Severity::Warning
+            },
+            Some(&tunnel),
+        );
+        let base = inst.rsplit_once('_').map_or(inst, |(b, _)| b);
+        match &filter_name {
+            Some(x) => {
+                f.title = format!("The name filter hides the dial-up instance {inst}");
+                f.detail = format!(
+                    "The debug was filtered with log filter name {x}, but this tunnel runs as the dial-up instance {inst}. Its lines show only the packets it sent, so proposals, selectors and errors for it are missing."
+                );
+            }
+            None => {
+                f.title = format!("Only packets are logged for the dial-up instance {inst}");
+                f.detail = format!(
+                    "{inst} is a dial-up instance of {base}. Its lines show only the packets it sent, so proposals, selectors and errors for it are missing. This happens when the debug is filtered with log filter name {base}."
+                );
+            }
+        }
+        f.fix = "Run the debug again with only the address filters (rem-addr4 and loc-addr4), not the name filter.".into();
+        f.cli = Some("diagnose vpn ike log filter clear\ndiagnose vpn ike log filter rem-addr4 <peer address>".into());
+        f.lines = vec![first];
+        found.insert((tunnel, "filter-hides"), f);
+    }
+    // The responder matched a different phase 1 than the one filtered on.
+    if let Some(x) = &filter_name {
+        let prefix = format!("{x}_");
+        for (line, y) in matched {
+            if y == x || y.starts_with(&prefix) || found.contains_key(&(y.clone(), "wrong-gateway"))
+            {
+                continue;
+            }
+            let offer = out
+                .tunnels
+                .iter()
+                .find(|t| &t.name == y)
+                .map(|t| {
+                    let ps: Vec<&Proposal> = t
+                        .proposals
+                        .iter()
+                        .filter(|p| p.phase == 1 && p.origin == Origin::Peer)
+                        .collect();
+                    offer_text(&ps)
+                })
+                .unwrap_or_default();
+            let mut f = new_finding("wrong-gateway", Severity::Error, Some(y));
+            f.title = format!("The peer matched phase 1 {y}, not {x}");
+            f.detail = format!(
+                "FortiOS takes the first phase 1 whose interface, peer address, IKE version, mode and proposal fit the request. {x} did not fit, so the peer landed on {y} and the negotiation failed there. The name filter ({x}) hides most of {y}'s lines.{}",
+                if offer.is_empty() {
+                    String::new()
+                } else {
+                    format!(" The peer offered: {offer}.")
+                }
+            );
+            f.fix = format!(
+                "Compare {x}'s proposal, DH groups, IKE version and mode with the peer's offer and make them match. To see the full reason, run the debug with only the address filters."
+            );
+            f.cli = Some(format!(
+                "config vpn ipsec phase1-interface\n    edit \"{x}\"\n        set proposal <a proposal the peer offers>\n        set dhgrp <a group the peer offers>\n    next\nend"
+            ));
+            f.lines = matched
+                .iter()
+                .filter(|(_, g)| g == y)
+                .map(|(n, _)| *n)
+                .take(MAX_REFS)
+                .collect();
+            f.count = f.lines.len();
+            if f.lines.is_empty() {
+                f.lines.push(*line);
+            }
+            found.insert((y.clone(), "wrong-gateway"), f);
+        }
+    }
+    if out.key_lines > 0 {
+        let mut f = new_finding("keys", Severity::Info, None);
+        f.title = "This debug contains session keys".into();
+        f.detail = format!(
+            "{} line(s) carry IKE or ESP keys (SK_ei, SK_er, key, auth). With a packet capture from the same time they decrypt the tunnel. They are left out of the timeline here.",
+            out.key_lines
+        );
+        f.fix =
+            "Use Redact for a ticket, which strips them, before sending the debug anywhere.".into();
+        f.count = out.key_lines;
+        found.insert((String::new(), "keys"), f);
+    }
+    if out.tunnels.is_empty() && out.ike_lines > 0 {
+        let mut f = new_finding("no-traffic", Severity::Warning, None);
+        f.title = "The debug ran but logged no IKE exchange".into();
+        let filt = match (&out.filter.rem_addr, &filter_name) {
+            (Some(a), _) => format!(" with the filter on peer {a}"),
+            (None, Some(n)) => format!(" with the filter on {n}"),
+            _ => String::new(),
+        };
+        f.detail = format!(
+            "{} IKE daemon line(s) show the debug was on{filt}, but no IKE packet was sent or received. If the peer is trying to connect, its packets are dropped before they reach this FortiGate (ISP, upstream firewall, wrong peer address), or the filter excludes them.",
+            out.ike_lines
+        );
+        f.fix = "Capture on this FortiGate's WAN while the peer retries, and check that the peer targets this interface's address.".into();
+        f.cli = Some(
+            "diagnose sniffer packet any 'host <peer> and (udp port 500 or udp port 4500)' 4"
+                .into(),
+        );
+        found.insert((String::new(), "no-traffic"), f);
+    }
+    for t in &out.tunnels {
+        let quiet = !found.iter().any(|((g, _), f)| {
+            g == &t.name && matches!(f.severity, Severity::Error | Severity::Warning)
+        });
+        if t.outcome == Outcome::Up && quiet {
+            let mut f = new_finding("healthy", Severity::Info, Some(&t.name));
+            f.title = "IKE is healthy".into();
+            f.detail = "Phase 1 and phase 2 came up in this debug. If traffic still fails, the cause is outside IKE: a missing or wrong firewall policy, a route, or the peer's policy. A missing policy does not show in the IKE debug.".into();
+            f.fix =
+                "Run a flow debug for the failing traffic and open it in Debug Flow Parser.".into();
+            f.cli = Some("diagnose debug reset\ndiagnose debug flow filter addr <host>\ndiagnose debug flow show function-name enable\ndiagnose debug flow trace start 20\ndiagnose debug enable".into());
+            found.insert((t.name.clone(), "healthy"), f);
+        }
+    }
 }
 
 fn findings_tunnels(fs: &[Finding], rule: &str) -> Vec<String> {
@@ -932,27 +1604,26 @@ pub fn headline(s: &SideResult) -> String {
                 .into()
         };
     }
+    if s.tunnels.is_empty() {
+        return match &s.filter.rem_addr {
+            Some(a) => format!("The debug ran, but no IKE packet to or from {a} was logged."),
+            None => "The debug ran, but no IKE exchange was logged.".into(),
+        };
+    }
     let mut parts = Vec::new();
     for t in &s.tunnels {
         let first = s.findings.iter().find(|f| {
             f.tunnel.as_deref() == Some(t.name.as_str()) && f.severity == Severity::Error
         });
         let state = match (t.outcome, first) {
-            (_, Some(f)) => format!(
-                "failed: {}",
-                f.title
-                    .to_ascii_lowercase()
-                    .replacen("ike", "IKE", 1)
-                    .replacen("dh ", "DH ", 1)
-            ),
+            (Outcome::Up, Some(f)) => format!("up, but {}", lower_first(&f.title)),
+            (_, Some(f)) => format!("failed: {}", lower_first(&f.title)),
             (Outcome::Up, None) => "up".into(),
             (Outcome::Phase1Only, None) => "phase 1 up, phase 2 not seen".into(),
-            _ => "no outcome in this debug".into(),
+            (Outcome::Failed, None) => "failed, see the other side".into(),
+            (Outcome::Unknown, None) => "no outcome in this debug".into(),
         };
         parts.push(format!("{}: {}", t.name, state));
-    }
-    if parts.is_empty() {
-        return "IKE lines found, but none name a tunnel.".into();
     }
     parts.join("; ")
 }
@@ -960,7 +1631,26 @@ pub fn headline(s: &SideResult) -> String {
 #[cfg(test)]
 pub(crate) mod fixtures {
     //! Synthetic debugs written to the FortiOS format with documentation
-    //! addresses. Real samples replace these as they arrive.
+    //! addresses. The IKEv1 samples are synthetic; the IKEv2 cases in
+    //! `fixtures/` come from FortiOS 7.x lab debugs rewritten with
+    //! documentation addresses, made-up names and SPIs, and zeroed keys.
+
+    /// One sanitized lab debug pair: (head end, remote site).
+    macro_rules! pair {
+        ($name:literal) => {
+            (
+                include_str!(concat!("fixtures/", $name, "_he.txt")),
+                include_str!(concat!("fixtures/", $name, "_rs.txt")),
+            )
+        };
+    }
+    pub const GOOD: (&str, &str) = pair!("good");
+    pub const LOCAL_ID: (&str, &str) = pair!("localid");
+    pub const BLOCKED: (&str, &str) = pair!("blocked");
+    pub const NO_POLICY_LAB: (&str, &str) = pair!("nopolicy");
+    pub const P1_LAB: (&str, &str) = pair!("p1");
+    pub const P2_PROPOSAL: (&str, &str) = pair!("p2prop");
+    pub const P2_SELECTORS: (&str, &str) = pair!("p2sel");
 
     pub const P1_MISMATCH_RESPONDER: &str = "\
 ike 0: comes 198.51.100.10:500->203.0.113.20:500,ifindex=5,vrf=0....
@@ -1114,7 +1804,7 @@ mod tests {
         assert_eq!(t.outcome, Outcome::Up);
         assert_eq!(t.nat.as_deref(), Some("NAT detected: ME"));
         assert_eq!((t.sent, t.received), (2, 2));
-        assert!(s.findings.is_empty());
+        assert_eq!(rules(&s), vec!["healthy"]);
         assert_eq!(s.headline, "to-dc: up");
     }
 

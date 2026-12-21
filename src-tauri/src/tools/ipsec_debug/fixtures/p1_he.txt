@@ -1,0 +1,228 @@
+FGT-HQ # diagnose debug disable
+
+FGT-HQ # diagnose debug reset
+
+FGT-HQ # diagnose vpn ike log filter clear
+
+FGT-HQ # diagnose vpn ike log filter name to-branch
+
+FGT-HQ # diagnose vpn ike log filter rem-addr4 203.0.113.20
+
+FGT-HQ # diagnose vpn ike log filter loc-addr4 198.51.100.10
+
+FGT-HQ # diagnose debug console timestamp enable
+
+FGT-HQ # diagnose debug application ike -1
+Debug messages will be on for 30 minutes.
+
+FGT-HQ # dia deb dis
+
+FGT-HQ # dia deb en
+
+FGT-HQ # 2026-12-21 13:37:12.442103 ike 0:to-branch:68981: out 0AE1BE2BCBE2CAA96ABF9B371C70FD8D
+2026-12-21 13:37:12.442140 ike V=root:0:to-branch:68981: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=bb3748d0e852515
+0/71b4da63f6d526f1:00000001, oif=9
+2026-12-21 13:37:18.443626 ike 0:to-branch:68981: out 0AE1BE2BCBE2CAA96ABF9B371C70FD8D
+2026-12-21 13:37:18.443679 ike V=root:0:to-branch:68981: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=bb3748d0e852515
+0/71b4da63f6d526f1:00000001, oif=9
+2026-12-21 13:37:30.438997 ike 0:to-branch:68981: out 0AE1BE2BCBE2CAA96ABF9B371C70FD8D
+2026-12-21 13:37:30.439099 ike V=root:0:to-branch:68981: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=bb3748d0e852515
+0/71b4da63f6d526f1:00000001, oif=9
+2026-12-21 13:37:39.423823 ike V=root:0:to-branch:68981: negotiation timeout, deleting
+2026-12-21 13:37:39.423868 ike V=root:to-branch Negotiate SA Error: ike negotiation timeout
+2026-12-21 13:37:39.423911 ike V=root:0:to-branch: delete ph1 handle (no error)
+2026-12-21 13:37:39.423920 ike V=root:to-branch: delete ph2 handle (no error)
+2026-12-21 13:37:39.423953 ike V=root:0:to-branch: connection expiring due to last phase1 SA down
+2026-12-21 13:37:39.423964 ike V=root:to-branch: delete connection (last phase1 SA down)
+2026-12-21 13:37:40.426107 ike V=root:0:to-branch:to-branch: created connection: 0x2b7af31ef120 9 198.51.100.10->203.0.113.20:500.
+2026-12-21 13:37:40.426141 ike V=root:0:to-branch:to-branch-p2: chosen to populate IKE_SA traffic-selectors
+2026-12-21 13:37:40.426195 ike V=root:0:to-branch:to-branch-p2: initialize health-check selector
+2026-12-21 13:37:40.426213 ike V=root:0:to-branch: no suitable IKE_SA, queuing CHILD_SA request and initiating IKE_SA negotiation
+2026-12-21 13:37:40.426235 ike V=root:0:to-branch:68983: create NAT-D hash local 198.51.100.10/500 remote 203.0.113.20/500
+2026-12-21 13:37:40.426253 ike 0:to-branch:68983: out 3AE2D67D4DC60B40EDEAC4EA6ADEB4ED
+2026-12-21 13:37:40.426280 ike V=root:0:to-branch:68983: sent IKE msg (SA_INIT): 198.51.100.10:500->203.0.113.20:500, len=360, vrf=0, id=2821fa8af993af55/000000
+0000000000, oif=9
+2026-12-21 13:37:40.447409 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=264....
+2026-12-21 13:37:40.447427 ike V=root:0: IKEv2 exchange=SA_INIT_RESPONSE id=2821fa8af993af55/04a6d61487f3b80f len=264
+2026-12-21 13:37:40.447437 ike 0: in 001809D20D02613F90AB8FB5A92215C3
+2026-12-21 13:37:40.447453 ike V=root:0:to-branch:68983: initiator received SA_INIT response
+2026-12-21 13:37:40.447463 ike V=root:0:to-branch:68983: processing notify type NAT_DETECTION_SOURCE_IP
+2026-12-21 13:37:40.447480 ike V=root:0:to-branch:68983: processing NAT-D payload
+2026-12-21 13:37:40.447491 ike V=root:0:to-branch:68983: NAT not detected
+2026-12-21 13:37:40.447500 ike V=root:0:to-branch:68983: process NAT-D
+2026-12-21 13:37:40.447508 ike V=root:0:to-branch:68983: processing notify type NAT_DETECTION_DESTINATION_IP
+2026-12-21 13:37:40.447522 ike V=root:0:to-branch:68983: processing NAT-D payload
+2026-12-21 13:37:40.447531 ike V=root:0:to-branch:68983: NAT not detected
+2026-12-21 13:37:40.447540 ike V=root:0:to-branch:68983: process NAT-D
+2026-12-21 13:37:40.447548 ike V=root:0:to-branch:68983: processing notify type FRAGMENTATION_SUPPORTED
+2026-12-21 13:37:40.447564 ike V=root:0:to-branch:68983: incoming proposal:
+2026-12-21 13:37:40.447573 ike V=root:0:to-branch:68983: proposal id = 1:
+2026-12-21 13:37:40.447582 ike V=root:0:to-branch:68983:   protocol = IKEv2:
+2026-12-21 13:37:40.447590 ike V=root:0:to-branch:68983:      encapsulation = IKEv2/none
+2026-12-21 13:37:40.447599 ike V=root:0:to-branch:68983:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 13:37:40.447608 ike V=root:0:to-branch:68983:         type=INTEGR, val=AUTH_HMAC_SHA2_256_128
+2026-12-21 13:37:40.447617 ike V=root:0:to-branch:68983:         type=PRF, val=PRF_HMAC_SHA2_256
+2026-12-21 13:37:40.447626 ike V=root:0:to-branch:68983:         type=DH_GROUP, val=ECP384.
+2026-12-21 13:37:40.447637 ike V=root:0:to-branch:68983: matched proposal id 1
+2026-12-21 13:37:40.447645 ike V=root:0:to-branch:68983: proposal id = 1:
+2026-12-21 13:37:40.447654 ike V=root:0:to-branch:68983:   protocol = IKEv2:
+2026-12-21 13:37:40.447662 ike V=root:0:to-branch:68983:      encapsulation = IKEv2/none
+2026-12-21 13:37:40.447670 ike V=root:0:to-branch:68983:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 13:37:40.447682 ike V=root:0:to-branch:68983:         type=INTEGR, val=AUTH_HMAC_SHA2_256_128
+2026-12-21 13:37:40.447689 ike V=root:0:to-branch:68983:         type=PRF, val=PRF_HMAC_SHA2_256
+2026-12-21 13:37:40.447696 ike V=root:0:to-branch:68983:         type=DH_GROUP, val=ECP384.
+2026-12-21 13:37:40.447703 ike V=root:0:to-branch:68983: lifetime=86400
+2026-12-21 13:37:40.448795 ike 0:to-branch:68983: IKE SA 2821fa8af993af55/04a6d61487f3b80f SK_ei 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:37:40.448815 ike 0:to-branch:68983: IKE SA 2821fa8af993af55/04a6d61487f3b80f SK_er 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:37:40.448824 ike 0:to-branch:68983: IKE SA 2821fa8af993af55/04a6d61487f3b80f SK_ai 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:37:40.448833 ike 0:to-branch:68983: IKE SA 2821fa8af993af55/04a6d61487f3b80f SK_ar 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:37:40.448853 ike V=root:0:to-branch:68983: initiator preparing AUTH msg
+2026-12-21 13:37:40.448917 ike V=root:0:to-branch:68983: sending INITIAL-CONTACT
+2026-12-21 13:37:40.448939 ike 0:to-branch:68983: enc 7EBA017391530D42E8C36C1F119FDF2C
+2026-12-21 13:37:40.448970 ike 0:to-branch:68983: out 56FDD79C0C33FCBBA56799DA7B571A9D
+2026-12-21 13:37:40.448992 ike V=root:0:to-branch:68983: sent IKE msg (AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=2821fa8af993af55/04a6d6148
+7f3b80f:00000001, oif=9
+2026-12-21 13:37:43.457887 ike 0:to-branch:68983: out 56FDD79C0C33FCBBA56799DA7B571A9D
+2026-12-21 13:37:43.457929 ike V=root:0:to-branch:68983: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=2821fa8af993af5
+5/04a6d61487f3b80f:00000001, oif=9
+2026-12-21 13:37:49.463848 ike 0:to-branch:68983: out 56FDD79C0C33FCBBA56799DA7B571A9D
+2026-12-21 13:37:49.463903 ike V=root:0:to-branch:68983: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=2821fa8af993af5
+5/04a6d61487f3b80f:00000001, oif=9
+2026-12-21 13:38:01.460013 ike 0:to-branch:68983: out 56FDD79C0C33FCBBA56799DA7B571A9D
+2026-12-21 13:38:01.460065 ike V=root:0:to-branch:68983: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=2821fa8af993af5
+5/04a6d61487f3b80f:00000001, oif=9
+2026-12-21 13:38:10.421843 ike V=root:0:to-branch:68983: negotiation timeout, deleting
+2026-12-21 13:38:10.421887 ike V=root:to-branch Negotiate SA Error: ike negotiation timeout
+2026-12-21 13:38:10.421928 ike V=root:0:to-branch: delete ph1 handle (no error)
+2026-12-21 13:38:10.421938 ike V=root:to-branch: delete ph2 handle (no error)
+2026-12-21 13:38:10.421973 ike V=root:0:to-branch: connection expiring due to last phase1 SA down
+2026-12-21 13:38:10.421984 ike V=root:to-branch: delete connection (last phase1 SA down)
+2026-12-21 13:38:11.424143 ike V=root:0:to-branch:to-branch: created connection: 0x2b7af5f0a100 9 198.51.100.10->203.0.113.20:500.
+2026-12-21 13:38:11.424178 ike V=root:0:to-branch:to-branch-p2: chosen to populate IKE_SA traffic-selectors
+2026-12-21 13:38:11.424231 ike V=root:0:to-branch:to-branch-p2: initialize health-check selector
+2026-12-21 13:38:11.424247 ike V=root:0:to-branch: no suitable IKE_SA, queuing CHILD_SA request and initiating IKE_SA negotiation
+2026-12-21 13:38:11.424269 ike V=root:0:to-branch:68985: create NAT-D hash local 198.51.100.10/500 remote 203.0.113.20/500
+2026-12-21 13:38:11.424287 ike 0:to-branch:68985: out 35F18101D88B7DE8DC2F20DBE3CD4903
+2026-12-21 13:38:11.424315 ike V=root:0:to-branch:68985: sent IKE msg (SA_INIT): 198.51.100.10:500->203.0.113.20:500, len=360, vrf=0, id=9d2983b2212ae324/000000
+0000000000, oif=9
+2026-12-21 13:38:11.443535 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=264....
+2026-12-21 13:38:11.443551 ike V=root:0: IKEv2 exchange=SA_INIT_RESPONSE id=9d2983b2212ae324/a3d48da7950b5a3e len=264
+2026-12-21 13:38:11.443561 ike 0: in 6E5EF8C35D296F6A45ABA159190983ED
+2026-12-21 13:38:11.443577 ike V=root:0:to-branch:68985: initiator received SA_INIT response
+2026-12-21 13:38:11.443586 ike V=root:0:to-branch:68985: processing notify type NAT_DETECTION_SOURCE_IP
+2026-12-21 13:38:11.443603 ike V=root:0:to-branch:68985: processing NAT-D payload
+2026-12-21 13:38:11.443613 ike V=root:0:to-branch:68985: NAT not detected
+2026-12-21 13:38:11.443622 ike V=root:0:to-branch:68985: process NAT-D
+2026-12-21 13:38:11.443630 ike V=root:0:to-branch:68985: processing notify type NAT_DETECTION_DESTINATION_IP
+2026-12-21 13:38:11.443644 ike V=root:0:to-branch:68985: processing NAT-D payload
+2026-12-21 13:38:11.443653 ike V=root:0:to-branch:68985: NAT not detected
+2026-12-21 13:38:11.443662 ike V=root:0:to-branch:68985: process NAT-D
+2026-12-21 13:38:11.443670 ike V=root:0:to-branch:68985: processing notify type FRAGMENTATION_SUPPORTED
+2026-12-21 13:38:11.443685 ike V=root:0:to-branch:68985: incoming proposal:
+2026-12-21 13:38:11.443695 ike V=root:0:to-branch:68985: proposal id = 1:
+2026-12-21 13:38:11.443703 ike V=root:0:to-branch:68985:   protocol = IKEv2:
+2026-12-21 13:38:11.443712 ike V=root:0:to-branch:68985:      encapsulation = IKEv2/none
+2026-12-21 13:38:11.443721 ike V=root:0:to-branch:68985:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 13:38:11.443730 ike V=root:0:to-branch:68985:         type=INTEGR, val=AUTH_HMAC_SHA2_256_128
+2026-12-21 13:38:11.443738 ike V=root:0:to-branch:68985:         type=PRF, val=PRF_HMAC_SHA2_256
+2026-12-21 13:38:11.443747 ike V=root:0:to-branch:68985:         type=DH_GROUP, val=ECP384.
+2026-12-21 13:38:11.443758 ike V=root:0:to-branch:68985: matched proposal id 1
+2026-12-21 13:38:11.443766 ike V=root:0:to-branch:68985: proposal id = 1:
+2026-12-21 13:38:11.443775 ike V=root:0:to-branch:68985:   protocol = IKEv2:
+2026-12-21 13:38:11.443783 ike V=root:0:to-branch:68985:      encapsulation = IKEv2/none
+2026-12-21 13:38:11.443792 ike V=root:0:to-branch:68985:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 13:38:11.443803 ike V=root:0:to-branch:68985:         type=INTEGR, val=AUTH_HMAC_SHA2_256_128
+2026-12-21 13:38:11.443811 ike V=root:0:to-branch:68985:         type=PRF, val=PRF_HMAC_SHA2_256
+2026-12-21 13:38:11.443817 ike V=root:0:to-branch:68985:         type=DH_GROUP, val=ECP384.
+2026-12-21 13:38:11.443824 ike V=root:0:to-branch:68985: lifetime=86400
+2026-12-21 13:38:11.444915 ike 0:to-branch:68985: IKE SA 9d2983b2212ae324/a3d48da7950b5a3e SK_ei 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:11.444933 ike 0:to-branch:68985: IKE SA 9d2983b2212ae324/a3d48da7950b5a3e SK_er 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:11.444943 ike 0:to-branch:68985: IKE SA 9d2983b2212ae324/a3d48da7950b5a3e SK_ai 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:11.444952 ike 0:to-branch:68985: IKE SA 9d2983b2212ae324/a3d48da7950b5a3e SK_ar 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:11.444972 ike V=root:0:to-branch:68985: initiator preparing AUTH msg
+2026-12-21 13:38:11.445080 ike V=root:0:to-branch:68985: sending INITIAL-CONTACT
+2026-12-21 13:38:11.445101 ike 0:to-branch:68985: enc DAC9E4C3EEFA12001FFB1B26369B8B12
+2026-12-21 13:38:11.445129 ike 0:to-branch:68985: out 4DBCC29B8806820E139AA829BD6A8EA2
+2026-12-21 13:38:11.445151 ike V=root:0:to-branch:68985: sent IKE msg (AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=9d2983b2212ae324/a3d48da79
+50b5a3e:00000001, oif=9
+2026-12-21 13:38:14.447033 ike 0:to-branch:68985: out 4DBCC29B8806820E139AA829BD6A8EA2
+2026-12-21 13:38:14.447074 ike V=root:0:to-branch:68985: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=9d2983b2212ae32
+4/a3d48da7950b5a3e:00000001, oif=9
+2026-12-21 13:38:20.441528 ike 0:to-branch:68985: out 4DBCC29B8806820E139AA829BD6A8EA2
+2026-12-21 13:38:20.441585 ike V=root:0:to-branch:68985: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=9d2983b2212ae32
+4/a3d48da7950b5a3e:00000001, oif=9
+2026-12-21 13:38:32.443385 ike 0:to-branch:68985: out 4DBCC29B8806820E139AA829BD6A8EA2
+2026-12-21 13:38:32.443437 ike V=root:0:to-branch:68985: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=9d2983b2212ae32
+4/a3d48da7950b5a3e:00000001, oif=9
+2026-12-21 13:38:41.418884 ike V=root:0:to-branch:68985: negotiation timeout, deleting
+2026-12-21 13:38:41.418929 ike V=root:to-branch Negotiate SA Error: ike negotiation timeout
+2026-12-21 13:38:41.418972 ike V=root:0:to-branch: delete ph1 handle (no error)
+2026-12-21 13:38:41.418981 ike V=root:to-branch: delete ph2 handle (no error)
+2026-12-21 13:38:41.419016 ike V=root:0:to-branch: connection expiring due to last phase1 SA down
+2026-12-21 13:38:41.419027 ike V=root:to-branch: delete connection (last phase1 SA down)
+2026-12-21 13:38:42.424554 ike V=root:0:to-branch:to-branch: created connection: 0x2b7af31ef120 9 198.51.100.10->203.0.113.20:500.
+2026-12-21 13:38:42.424639 ike V=root:0:to-branch:to-branch-p2: chosen to populate IKE_SA traffic-selectors
+2026-12-21 13:38:42.424650 ike V=root:0:to-branch:to-branch-p2: initialize health-check selector
+2026-12-21 13:38:42.424665 ike V=root:0:to-branch: no suitable IKE_SA, queuing CHILD_SA request and initiating IKE_SA negotiation
+2026-12-21 13:38:42.424687 ike V=root:0:to-branch:68987: create NAT-D hash local 198.51.100.10/500 remote 203.0.113.20/500
+2026-12-21 13:38:42.424705 ike 0:to-branch:68987: out 73EA0E75ADFA0DBA156222FC3E0FAC57
+2026-12-21 13:38:42.424734 ike V=root:0:to-branch:68987: sent IKE msg (SA_INIT): 198.51.100.10:500->203.0.113.20:500, len=360, vrf=0, id=a0e2392282dccd0a/000000
+0000000000, oif=9
+2026-12-21 13:38:42.453246 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=264....
+2026-12-21 13:38:42.453270 ike V=root:0: IKEv2 exchange=SA_INIT_RESPONSE id=a0e2392282dccd0a/7d2223a0e83220ad len=264
+2026-12-21 13:38:42.453284 ike 0: in DA16BEECAFCC7872052405E28A051B8F
+2026-12-21 13:38:42.453302 ike V=root:0:to-branch:68987: initiator received SA_INIT response
+2026-12-21 13:38:42.453312 ike V=root:0:to-branch:68987: processing notify type NAT_DETECTION_SOURCE_IP
+2026-12-21 13:38:42.453331 ike V=root:0:to-branch:68987: processing NAT-D payload
+2026-12-21 13:38:42.453343 ike V=root:0:to-branch:68987: NAT not detected
+2026-12-21 13:38:42.453352 ike V=root:0:to-branch:68987: process NAT-D
+2026-12-21 13:38:42.453360 ike V=root:0:to-branch:68987: processing notify type NAT_DETECTION_DESTINATION_IP
+2026-12-21 13:38:42.453374 ike V=root:0:to-branch:68987: processing NAT-D payload
+2026-12-21 13:38:42.453383 ike V=root:0:to-branch:68987: NAT not detected
+2026-12-21 13:38:42.453392 ike V=root:0:to-branch:68987: process NAT-D
+2026-12-21 13:38:42.453401 ike V=root:0:to-branch:68987: processing notify type FRAGMENTATION_SUPPORTED
+2026-12-21 13:38:42.453416 ike V=root:0:to-branch:68987: incoming proposal:
+2026-12-21 13:38:42.453425 ike V=root:0:to-branch:68987: proposal id = 1:
+2026-12-21 13:38:42.453434 ike V=root:0:to-branch:68987:   protocol = IKEv2:
+2026-12-21 13:38:42.453443 ike V=root:0:to-branch:68987:      encapsulation = IKEv2/none
+2026-12-21 13:38:42.453452 ike V=root:0:to-branch:68987:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 13:38:42.453461 ike V=root:0:to-branch:68987:         type=INTEGR, val=AUTH_HMAC_SHA2_256_128
+2026-12-21 13:38:42.453470 ike V=root:0:to-branch:68987:         type=PRF, val=PRF_HMAC_SHA2_256
+2026-12-21 13:38:42.453478 ike V=root:0:to-branch:68987:         type=DH_GROUP, val=ECP384.
+2026-12-21 13:38:42.453490 ike V=root:0:to-branch:68987: matched proposal id 1
+2026-12-21 13:38:42.453498 ike V=root:0:to-branch:68987: proposal id = 1:
+2026-12-21 13:38:42.453507 ike V=root:0:to-branch:68987:   protocol = IKEv2:
+2026-12-21 13:38:42.453515 ike V=root:0:to-branch:68987:      encapsulation = IKEv2/none
+2026-12-21 13:38:42.453523 ike V=root:0:to-branch:68987:         type=ENCR, val=AES_CBC (key_len = 256)
+2026-12-21 13:38:42.453535 ike V=root:0:to-branch:68987:         type=INTEGR, val=AUTH_HMAC_SHA2_256_128
+2026-12-21 13:38:42.453542 ike V=root:0:to-branch:68987:         type=PRF, val=PRF_HMAC_SHA2_256
+2026-12-21 13:38:42.453549 ike V=root:0:to-branch:68987:         type=DH_GROUP, val=ECP384.
+2026-12-21 13:38:42.453556 ike V=root:0:to-branch:68987: lifetime=86400
+2026-12-21 13:38:42.454637 ike 0:to-branch:68987: IKE SA a0e2392282dccd0a/7d2223a0e83220ad SK_ei 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:42.454654 ike 0:to-branch:68987: IKE SA a0e2392282dccd0a/7d2223a0e83220ad SK_er 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:42.454663 ike 0:to-branch:68987: IKE SA a0e2392282dccd0a/7d2223a0e83220ad SK_ai 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:42.454671 ike 0:to-branch:68987: IKE SA a0e2392282dccd0a/7d2223a0e83220ad SK_ar 32:000000000000000000000000000000000000000000000000000000000000
+0000
+2026-12-21 13:38:42.454691 ike V=root:0:to-branch:68987: initiator preparing AUTH msg
+2026-12-21 13:38:42.454792 ike V=root:0:to-branch:68987: sending INITIAL-CONTACT
+2026-12-21 13:38:42.454814 ike 0:to-branch:68987: enc A1837BB22FE30F9F80C5065C619432BC
+2026-12-21 13:38:42.454840 ike 0:to-branch:68987: out C9A03BD3022E9D3AF32D6463B6D3F9CD
+2026-12-21 13:38:42.454861 ike V=root:0:to-branch:68987: sent IKE msg (AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=a0e2392282dccd0a/7d2223a0e
+83220ad:00000001, oif=9
+2026-12-21 13:38:45.458085 ike 0:to-branch:68987: out C9A03BD3022E9D3AF32D6463B6D3F9CD
+2026-12-21 13:38:45.458126 ike V=root:0:to-branch:68987: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=a0e2392282dccd0
+a/7d2223a0e83220ad:00000001, oif=9
+2026-12-21 13:38:51.457996 ike 0:to-branch:68987: out C9A03BD3022E9D3AF32D6463B6D3F9CD
+2026-12-21 13:38:51.458050 ike V=root:0:to-branch:68987: sent IKE msg (RETRANSMIT_AUTH): 198.51.100.10:500->203.0.113.20:500, len=272, vrf=0, id=a0e2392282dccd0
+a/7d2223a0e83220ad:00000001, oif=9

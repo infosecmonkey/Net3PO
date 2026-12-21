@@ -29,6 +29,11 @@ export interface Tunnel {
   local: string | null;
   remote: string | null;
   nat: string | null;
+  peerId: string | null;
+  phase2: string[];
+  pfs: string | null;
+  instances: string[];
+  peerDeletes: number;
   phase1Up: boolean;
   phase2Up: boolean;
   outcome: Outcome;
@@ -49,6 +54,8 @@ export interface SideResult {
   otherLines: number;
   sslVpn: boolean;
   truncated: boolean;
+  filter: { name: string | null; remAddr: string | null; locAddr: string | null };
+  keyLines: number;
   headline: string;
 }
 export interface Analysis {
@@ -86,6 +93,29 @@ export function collectCommands(peer: string): string {
   ].join("\n");
 }
 
+/** Remove IKE and ESP session keys and payload dumps before a debug leaves the app. */
+export function stripKeys(text: string): string {
+  const start = /^\s*(?:\S+ # |\d{4}-\d{2}-\d{2} |ike )/;
+  const key = /\b(SK_[a-z]{2}|key|auth) (\d+):[0-9A-Fa-f]+/g;
+  const dump = /(\bike \S+ (?:out|in|enc|dec) )[0-9A-Fa-f]+/;
+  let secret = false;
+  return text
+    .split("\n")
+    .map((line) => {
+      let out = line;
+      if (secret && line.trim() && !start.test(line)) {
+        // Continuation of a console-wrapped key or dump line.
+        out = out.replace(/^[0-9A-Fa-f]+/, "<removed>");
+      } else {
+        secret = false;
+      }
+      out = out.replace(key, "$1 $2:<removed>").replace(dump, "$1<removed>");
+      if (out !== line) secret = true;
+      return out;
+    })
+    .join("\n");
+}
+
 export function tunnelFacts(t: Tunnel): string {
   const bits = [
     t.ikeVersion ? `IKEv${t.ikeVersion}` : "",
@@ -93,6 +123,10 @@ export function tunnelFacts(t: Tunnel): string {
     t.role ?? "",
     t.local && t.remote ? `${t.local} > ${t.remote}` : "",
     t.nat ?? "",
+    t.peerId ? `peer ID ${t.peerId}` : "",
+    t.phase2.length ? `phase 2 ${t.phase2.join(", ")}` : "",
+    t.pfs ? `PFS ${t.pfs}` : "",
+    t.instances.length ? `instance ${t.instances.join(", ")}` : "",
     `${t.sent} sent, ${t.received} received`,
   ];
   return bits.filter(Boolean).join(" · ");
