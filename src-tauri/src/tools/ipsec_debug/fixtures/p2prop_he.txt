@@ -1,0 +1,286 @@
+diagnose debug disable
+
+FGT-HQ # diagnose debug reset
+
+FGT-HQ # diagnose vpn ike log filter clear
+
+FGT-HQ # diagnose vpn ike log filter name to-branch
+
+FGT-HQ # diagnose vpn ike log filter rem-addr4 203.0.113.20
+
+FGT-HQ # diagnose vpn ike log filter loc-addr4 198.51.100.10
+
+FGT-HQ # diagnose debug console timestamp enable
+
+FGT-HQ # diagnose debug application ike -1
+Debug messages will be on for 30 minutes.
+
+FGT-HQ # diagnose debug enable
+
+FGT-HQ # 2026-12-21 13:41:26.507874 ike :change cfg 1 interface 0 router 0 certs 0 ha 0
+2026-12-21 13:41:31.509295 ike :config update start
+2026-12-21 13:41:31.509408 ike :ike_embryonic_conn_limit = 1000
+2026-12-21 13:41:31.509466 ike :ikecrypt DH multi-process disabled
+2026-12-21 13:41:31.525191 ike :config clean start 128
+2026-12-21 13:41:31.525235 ike :config clean done 128
+2026-12-21 13:41:31.525249 ike :config update done
+2026-12-21 13:42:53.544466 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:42:53.544501 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:42:53.544574 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.11:22530
+2026-12-21 13:42:53.544584 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:42:53.544603 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:42:53.544625 ike V=root:0:to-branch:68991:64164 initiating CREATE_CHILD exchange
+2026-12-21 13:42:53.544635 ike V=root:0:to-branch:68991:to-branch-p2:64164: PFS enabled
+2026-12-21 13:42:53.544657 ike 0:to-branch:68991: enc 344887C4B515D52F24AC3ADEDC74D645
+2026-12-21 13:42:53.544709 ike 0:to-branch:68991: out D51BE66406193DB1E4CA36789FCA9101
+2026-12-21 13:42:53.544739 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000003, oif=9
+2026-12-21 13:42:53.569557 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:42:53.569576 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000003 len=80
+2026-12-21 13:42:53.569586 ike 0: in EB328342AF808219F75D410DF70B9700
+2026-12-21 13:42:53.569608 ike 0:to-branch:68991: dec 755FC0D8EF704091852ED57FB2D4BAC5
+2026-12-21 13:42:53.569620 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:42:53.569629 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:42:53.569638 ike V=root:0:to-branch:68991:to-branch-p2:64164: found child SA SPI e711efcc state=3
+2026-12-21 13:42:53.569647 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:42:53.569673 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:42:55.231249 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:42:55.231280 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:42:55.231291 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.11:22530
+2026-12-21 13:42:55.231301 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:42:55.231312 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:42:55.231335 ike V=root:0:to-branch:68991:64165 initiating CREATE_CHILD exchange
+2026-12-21 13:42:55.231345 ike V=root:0:to-branch:68991:to-branch-p2:64165: PFS enabled
+2026-12-21 13:42:55.231366 ike 0:to-branch:68991: enc 5D4A40C546D9A621D5448394D5450B6E
+2026-12-21 13:42:55.231407 ike 0:to-branch:68991: out E957055BC6AC68ED5897604A47FA8CBA
+2026-12-21 13:42:55.231438 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000004, oif=9
+2026-12-21 13:42:55.254395 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:42:55.254410 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000004 len=80
+2026-12-21 13:42:55.254418 ike 0: in 38B9ADBE075220980BDDC168AC82E56C
+2026-12-21 13:42:55.254438 ike 0:to-branch:68991: dec A387376ECD032073EFC83981D1BCDE4D
+2026-12-21 13:42:55.254447 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:42:55.254454 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:42:55.254461 ike V=root:0:to-branch:68991:to-branch-p2:64165: found child SA SPI e711efcd state=3
+2026-12-21 13:42:55.254469 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:42:55.254493 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:42:57.055272 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:42:57.055298 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:42:57.055307 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.1:8645
+2026-12-21 13:42:57.055315 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:42:57.055325 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:42:57.055342 ike V=root:0:to-branch:68991:64166 initiating CREATE_CHILD exchange
+2026-12-21 13:42:57.055351 ike V=root:0:to-branch:68991:to-branch-p2:64166: PFS enabled
+2026-12-21 13:42:57.055371 ike 0:to-branch:68991: enc A0BA55515EFB817E7758F9D1DBDA0FC1
+2026-12-21 13:42:57.055411 ike 0:to-branch:68991: out E11413BC258231974DF199C029505643
+2026-12-21 13:42:57.055438 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000005, oif=9
+2026-12-21 13:42:57.070873 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:42:57.070895 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000005 len=80
+2026-12-21 13:42:57.070904 ike 0: in 1EA5DD2B92D94EF5512FDF711EC19807
+2026-12-21 13:42:57.070927 ike 0:to-branch:68991: dec EB5EDA72AF19F96E91F7F12DC481C208
+2026-12-21 13:42:57.070937 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:42:57.070946 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:42:57.070953 ike V=root:0:to-branch:68991:to-branch-p2:64166: found child SA SPI e711efce state=3
+2026-12-21 13:42:57.070961 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:42:57.070989 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:00.671333 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:00.671359 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:00.671368 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.1:8645
+2026-12-21 13:43:00.671376 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:00.671385 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:00.671406 ike V=root:0:to-branch:68991:64167 initiating CREATE_CHILD exchange
+2026-12-21 13:43:00.671415 ike V=root:0:to-branch:68991:to-branch-p2:64167: PFS enabled
+2026-12-21 13:43:00.672467 ike 0:to-branch:68991: enc 71B9DBA7B52D196D59E4862243E53F8B
+2026-12-21 13:43:00.672509 ike 0:to-branch:68991: out 17356536D6F0057D9A3E4F224E001BCA
+2026-12-21 13:43:00.672534 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000006, oif=9
+2026-12-21 13:43:00.694845 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:00.694864 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000006 len=80
+2026-12-21 13:43:00.694873 ike 0: in 2A01866EDCE4E412DC80B6A4320625B5
+2026-12-21 13:43:00.694896 ike 0:to-branch:68991: dec E4B3FEBC5ECA3A5202C60B76A3A947C2
+2026-12-21 13:43:00.694905 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:00.694913 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:00.694920 ike V=root:0:to-branch:68991:to-branch-p2:64167: found child SA SPI e711efcf state=3
+2026-12-21 13:43:00.694928 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:00.694955 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:08.095485 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:08.095572 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:08.095583 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.1:8645
+2026-12-21 13:43:08.095593 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:08.095603 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:08.095626 ike V=root:0:to-branch:68991:64168 initiating CREATE_CHILD exchange
+2026-12-21 13:43:08.095636 ike V=root:0:to-branch:68991:to-branch-p2:64168: PFS enabled
+2026-12-21 13:43:08.096708 ike 0:to-branch:68991: enc 5D6C76728D832A3189BF2F7D5CC5E906
+2026-12-21 13:43:08.096753 ike 0:to-branch:68991: out 2DA45742B709FD3E9E933F0442F71D8F
+2026-12-21 13:43:08.096781 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000007, oif=9
+2026-12-21 13:43:08.116371 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:08.116397 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000007 len=80
+2026-12-21 13:43:08.116408 ike 0: in E45F035BEA06CE3A45F7C1F92824BA5C
+2026-12-21 13:43:08.116433 ike 0:to-branch:68991: dec 7457D33E70D732407E7475468F4DA4EE
+2026-12-21 13:43:08.116445 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:08.116455 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:08.116463 ike V=root:0:to-branch:68991:to-branch-p2:64168: found child SA SPI e711efd0 state=3
+2026-12-21 13:43:08.116473 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:08.116502 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:15.859657 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:15.859695 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:15.859745 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.100:541->6:10.20.1.11:6681
+2026-12-21 13:43:15.859755 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:15.859766 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:15.859787 ike V=root:0:to-branch:68991:64169 initiating CREATE_CHILD exchange
+2026-12-21 13:43:15.859797 ike V=root:0:to-branch:68991:to-branch-p2:64169: PFS enabled
+2026-12-21 13:43:15.860874 ike 0:to-branch:68991: enc 9B04A9EAA8978C7ABA7B446CD052260C
+2026-12-21 13:43:15.860922 ike 0:to-branch:68991: out 8DBE79642ED1C17E96335AB0717E3475
+2026-12-21 13:43:15.860950 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000008, oif=9
+2026-12-21 13:43:15.883683 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:15.883699 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000008 len=80
+2026-12-21 13:43:15.883709 ike 0: in 9243E7CA94E11432CA406E04132805EE
+2026-12-21 13:43:15.883730 ike 0:to-branch:68991: dec 8F864B9AC68057DB2D698929EDFD5735
+2026-12-21 13:43:15.883741 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:15.883751 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:15.883759 ike V=root:0:to-branch:68991:to-branch-p2:64169: found child SA SPI e711efd1 state=3
+2026-12-21 13:43:15.883769 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:15.883795 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:17.772582 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:17.772615 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:17.772626 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.100:541->6:10.20.1.11:6681
+2026-12-21 13:43:17.772636 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:17.772647 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:17.772667 ike V=root:0:to-branch:68991:64170 initiating CREATE_CHILD exchange
+2026-12-21 13:43:17.772677 ike V=root:0:to-branch:68991:to-branch-p2:64170: PFS enabled
+2026-12-21 13:43:17.773769 ike 0:to-branch:68991: enc 1ACF411C536F4A22CBB01ACCDC705104
+2026-12-21 13:43:17.773821 ike 0:to-branch:68991: out A2EBBA6253001A12699E119A89F2B0DA
+2026-12-21 13:43:17.773850 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:00000009, oif=9
+2026-12-21 13:43:17.797827 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:17.797846 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:00000009 len=80
+2026-12-21 13:43:17.797855 ike 0: in D0E1C931B087B5839940188559679845
+2026-12-21 13:43:17.797877 ike 0:to-branch:68991: dec 97BDD20FE3FC0EC94D99A22650F53CDD
+2026-12-21 13:43:17.797886 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:17.797894 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:17.797901 ike V=root:0:to-branch:68991:to-branch-p2:64170: found child SA SPI e711efd2 state=3
+2026-12-21 13:43:17.797909 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:17.797933 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:19.691676 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:19.691702 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:19.691711 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.100:541->6:10.20.1.11:6681
+2026-12-21 13:43:19.691719 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:19.691728 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:19.691749 ike V=root:0:to-branch:68991:64171 initiating CREATE_CHILD exchange
+2026-12-21 13:43:19.691758 ike V=root:0:to-branch:68991:to-branch-p2:64171: PFS enabled
+2026-12-21 13:43:19.692834 ike 0:to-branch:68991: enc 369CE659A24CA2099A378950865BC2BF
+2026-12-21 13:43:19.692883 ike 0:to-branch:68991: out A098CF3562830B5AC74E032EF77F45E3
+2026-12-21 13:43:19.692908 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:0000000a, oif=9
+2026-12-21 13:43:19.711395 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:19.711408 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:0000000a len=80
+2026-12-21 13:43:19.711415 ike 0: in CA53C3DAD7F9901978A98BC26C9A2E32
+2026-12-21 13:43:19.711433 ike 0:to-branch:68991: dec CB2D83E26DEEB2941DBD546DE1BC95C0
+2026-12-21 13:43:19.711442 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:19.711449 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:19.711456 ike V=root:0:to-branch:68991:to-branch-p2:64171: found child SA SPI e711efd3 state=3
+2026-12-21 13:43:19.711464 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:19.711487 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:22.681408 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:22.681435 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:22.681445 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.1:8645
+2026-12-21 13:43:22.681453 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:22.681462 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:22.681481 ike V=root:0:to-branch:68991:64173 initiating CREATE_CHILD exchange
+2026-12-21 13:43:22.681490 ike V=root:0:to-branch:68991:to-branch-p2:64173: PFS enabled
+2026-12-21 13:43:22.682549 ike 0:to-branch:68991: enc C55ED068DD060008CDA3306F01A2E296
+2026-12-21 13:43:22.682593 ike 0:to-branch:68991: out 94031FE75C9CBDF20C891D07822BFD3E
+2026-12-21 13:43:22.682620 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:0000000b, oif=9
+2026-12-21 13:43:22.701034 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:22.701054 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:0000000b len=80
+2026-12-21 13:43:22.701063 ike 0: in B8C62DBFFBE7258E3F17504075FEF5CA
+2026-12-21 13:43:22.701086 ike 0:to-branch:68991: dec EA43DDFE641102CC1FE108459B7BB3A0
+2026-12-21 13:43:22.701096 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:22.701103 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:22.701111 ike V=root:0:to-branch:68991:to-branch-p2:64173: found child SA SPI e711efd5 state=3
+2026-12-21 13:43:22.701119 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:22.701146 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:31.334128 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:31.334163 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:31.334215 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.100:541->6:10.20.1.11:6681
+2026-12-21 13:43:31.334225 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:31.334236 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:31.334257 ike V=root:0:to-branch:68991:64174 initiating CREATE_CHILD exchange
+2026-12-21 13:43:31.334267 ike V=root:0:to-branch:68991:to-branch-p2:64174: PFS enabled
+2026-12-21 13:43:31.335333 ike 0:to-branch:68991: enc 36C08F11FB05B7602E2BBB8247FE6AC9
+2026-12-21 13:43:31.335386 ike 0:to-branch:68991: out B51ECD05025C21FA7276CA64486B254F
+2026-12-21 13:43:31.335414 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:0000000c, oif=9
+2026-12-21 13:43:31.352558 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:31.352574 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:0000000c len=80
+2026-12-21 13:43:31.352584 ike 0: in F484DD15BF25320306BB9AC62FB9787A
+2026-12-21 13:43:31.352605 ike 0:to-branch:68991: dec 7A4E1A83D97EE41BCEEADE85419915EA
+2026-12-21 13:43:31.352616 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:31.352626 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:31.352635 ike V=root:0:to-branch:68991:to-branch-p2:64174: found child SA SPI e711efd6 state=3
+2026-12-21 13:43:31.352644 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:31.352670 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:46.688981 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:46.689018 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:46.689071 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.100:541->6:10.20.1.11:6681
+2026-12-21 13:43:46.689081 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:46.689091 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:46.689112 ike V=root:0:to-branch:68991:64175 initiating CREATE_CHILD exchange
+2026-12-21 13:43:46.689123 ike V=root:0:to-branch:68991:to-branch-p2:64175: PFS enabled
+2026-12-21 13:43:46.690201 ike 0:to-branch:68991: enc D6D439E0BA52284C177D33F7FBCC60FA
+2026-12-21 13:43:46.690251 ike 0:to-branch:68991: out FCA9370ECF6150E41EEE3FFDB24EF8E5
+2026-12-21 13:43:46.690279 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:0000000d, oif=9
+2026-12-21 13:43:46.715513 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:46.715532 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:0000000d len=80
+2026-12-21 13:43:46.715542 ike 0: in EEE18F528264658854B6E6977DA11132
+2026-12-21 13:43:46.715564 ike 0:to-branch:68991: dec 08094CBE2CE0ED5D9C902179F5682811
+2026-12-21 13:43:46.715576 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:46.715585 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:46.715594 ike V=root:0:to-branch:68991:to-branch-p2:64175: found child SA SPI e711efd7 state=3
+2026-12-21 13:43:46.715604 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:46.715630 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:52.368231 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:52.368319 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:52.368330 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.1:8645
+2026-12-21 13:43:52.368340 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:52.368351 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:52.368376 ike V=root:0:to-branch:68991:64176 initiating CREATE_CHILD exchange
+2026-12-21 13:43:52.368386 ike V=root:0:to-branch:68991:to-branch-p2:64176: PFS enabled
+2026-12-21 13:43:52.369455 ike 0:to-branch:68991: enc B8F5FFFCE9F294B41AA55A75346338D6
+2026-12-21 13:43:52.369499 ike 0:to-branch:68991: out AA7817D19C188EF8EBAE117F64A20F3D
+2026-12-21 13:43:52.369527 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:0000000e, oif=9
+2026-12-21 13:43:52.392410 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:52.392434 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:0000000e len=80
+2026-12-21 13:43:52.392445 ike 0: in 6FBAE54B46C46E82CF60433139CCF86D
+2026-12-21 13:43:52.392471 ike 0:to-branch:68991: dec D34EF85255E8B2E6DB16BF551918436F
+2026-12-21 13:43:52.392484 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:52.392494 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:52.392502 ike V=root:0:to-branch:68991:to-branch-p2:64176: found child SA SPI e711efd8 state=3
+2026-12-21 13:43:52.392512 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:52.392541 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
+2026-12-21 13:43:54.416270 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:0
+2026-12-21 13:43:54.416302 ike V=root:0:to-branch:to-branch-p2: using existing connection
+2026-12-21 13:43:54.416313 ike V=root:0:to-branch:to-branch-p2: traffic triggered, serial=1 6:10.10.9.141:514->6:10.20.1.11:22528
+2026-12-21 13:43:54.416323 ike V=root:0:to-branch:to-branch-p2: config found
+2026-12-21 13:43:54.416333 ike V=root:0:to-branch:to-branch-p2: IPsec SA connect 9 198.51.100.10->203.0.113.20:500 negotiating
+2026-12-21 13:43:54.416358 ike V=root:0:to-branch:68991:64178 initiating CREATE_CHILD exchange
+2026-12-21 13:43:54.416368 ike V=root:0:to-branch:68991:to-branch-p2:64178: PFS enabled
+2026-12-21 13:43:54.417441 ike 0:to-branch:68991: enc 3B0CABB79AABA2B22632D3A25EF8B704
+2026-12-21 13:43:54.417492 ike 0:to-branch:68991: out 5BD53DC31C2CFF508B1A166CBE7A10EF
+2026-12-21 13:43:54.417520 ike V=root:0:to-branch:68991: sent IKE msg (CREATE_CHILD): 198.51.100.10:500->203.0.113.20:500, len=400, vrf=0, id=d4504e5c3f08a977/8
+eddfb639da7512d:0000000f, oif=9
+2026-12-21 13:43:54.434803 ike V=root:0: udp comes 203.0.113.20:500->198.51.100.10:500,ifindex=9,vrf=0,len=80....
+2026-12-21 13:43:54.434819 ike V=root:0: IKEv2 exchange=CREATE_CHILD_RESPONSE id=d4504e5c3f08a977/8eddfb639da7512d:0000000f len=80
+2026-12-21 13:43:54.434832 ike 0: in 00CF57739E39CCE6365580D01F9A038E
+2026-12-21 13:43:54.434851 ike 0:to-branch:68991: dec 94DF49448AAB1D9CA6C7172902FF4DF8
+2026-12-21 13:43:54.434860 ike V=root:0:to-branch:68991: received create-child response
+2026-12-21 13:43:54.434868 ike V=root:0:to-branch:68991: initiator received CREATE_CHILD msg
+2026-12-21 13:43:54.434875 ike V=root:0:to-branch:68991:to-branch-p2:64178: found child SA SPI e711efda state=3
+2026-12-21 13:43:54.434882 ike V=root:0:to-branch:68991: processing notify type NO_PROPOSAL_CHOSEN
+2026-12-21 13:43:54.434908 ike V=root:to-branch: delete ph2 handle (NO_PROPOSAL_CHOSEN notify received)
