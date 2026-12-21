@@ -12,6 +12,8 @@ export interface TsFormats {
   filetime: string;
   ldap: string;
   rfc2822: string;
+  /** Distance from the current time. */
+  relative: string;
 }
 
 export interface TsReading {
@@ -29,6 +31,7 @@ export interface TsConversion {
 type RowKey = Exclude<keyof TsFormats, "zone" | "localZone">;
 
 export const FORMAT_ROWS: { key: RowKey; label: string }[] = [
+  { key: "relative", label: "From now" },
   { key: "isoUtc", label: "UTC (ISO 8601)" },
   { key: "zoned", label: "Selected zone" },
   { key: "local", label: "This computer" },

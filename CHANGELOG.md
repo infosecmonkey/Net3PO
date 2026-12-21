@@ -8,6 +8,7 @@ update dialog.
 ## 0.4.7
 
 - New IPsec Debug Analyzer (Fortinet): paste `diagnose debug application ike -1` output from one FortiGate, or from both ends of the tunnel, and get the cause: proposal mismatch with a side-by-side comparison, pre-shared key, peer ID, phase 2 selectors, missing firewall policy, IKE version, certificates, XAUTH/EAP, DPD and no reply. Built and tested against FortiOS 7.x lab debugs: AUTH ignored by the responder, gw validation failed with the peer ID sent, a request that fell through to another phase 1 (dial-up), phase 2 NO_PROPOSAL_CHOSEN, selectors narrowed to a subset with the traffic left outside, a name filter hiding the dial-up instance, and a debug that saw no IKE traffic at all. With both debugs, exchanges are matched by SPI to show packets lost in one direction and which side rejected the tunnel. Session keys are left out of the timeline and removed by Redact for a ticket. Includes the collection commands and redaction through the Obfuscator.
+- Timestamp Converter does date math: type `90 days ago`, `in 6 months`, `2 weeks before <date>` or `<timestamp> + 30d`, or pick an amount, unit and direction. Calendar units follow the chosen zone (DST and month ends handled and noted). Every result shows how far it is from now.
 
 ## 0.4.6
 

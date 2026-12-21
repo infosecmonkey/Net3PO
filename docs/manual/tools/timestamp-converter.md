@@ -10,6 +10,7 @@
 - Decode Active Directory attributes such as `lastLogonTimestamp`, `pwdLastSet` or `accountExpires` (Windows FILETIME) and LDAP generalized time (`whenCreated`).
 - Line up events from devices that log in different zones, or in syslog format with no year.
 - Check what a local time means around a daylight saving change.
+- Work out a date some days, weeks or months from now or from a given time: a certificate or password expiry, a retention cut-off, a change window.
 
 ## Quick start
 
@@ -19,6 +20,7 @@
 4. Read the main card, headed "Read as ...". Check any notes under the heading.
 5. Click **Copy** next to the format you need.
 6. Click **Now** at any time to load the current time.
+7. For date math, type an amount, pick a unit and a direction (**from now**, **before now**, or **after** / **before the timestamp above**) and click **Calculate**. The tool writes the expression into the box, so you can edit it.
 
 ## Inputs and options
 
@@ -38,6 +40,7 @@ Accepted input formats:
 - **LDAP generalized time**: `YYYYMMDDHHMMSS`, optional `.f` or `,f` fraction, then `Z`, `+HHMM`, `-HHMM` or nothing.
 - **ISO 8601 / RFC 3339**: with `Z`, with an offset, with a `[Zone/Name]` annotation, or with no zone.
 - **RFC 2822** (email headers): `Sat, 14 Nov 2026 15:00:00 +0000`.
+- **Date math**: `now`, `90 days ago`, `in 3 months`, `6 weeks from now`, `2 years before now`, `now - 36h`, `+1y2mo`, `2 weeks before 2026-12-01`, `<any timestamp above> + 30 days`. Several terms can be combined (`1 year 2 weeks ago`), and an expression can be the base of another (`1794614400 + 1d + 2h`). Units: `s`/seconds, `m`/`min`/minutes, `h`/hours, `d`/days, `w`/weeks, `mo`/months, `y`/years (`m` is minutes; months are `mo`). Days, weeks, months and years are calendar units in the **Show in** zone: one day later is the same wall-clock time even across a DST change, and a month after January 31 is the last day of February (noted). Hours, minutes and seconds are exact.
 - **Syslog dates**: RFC 3164 `Nov 14 09:34:50` (no year) and device style `Nov 14 2026 09:34:50.123`, optionally followed by `UTC`, `GMT`, `Z` or an offset like `+01:00`.
 
 ## Reading the results
@@ -46,6 +49,7 @@ Each likely reading is a card headed **Read as** followed by how the input was i
 
 | Row | Content |
 |---|---|
+| From now | Distance from the current time, such as `in 2 months 3 days (64 days)` or `5 hours 12 minutes ago`, counted in the **Show in** zone |
 | UTC (ISO 8601) | `2026-11-14T15:00:00Z`, with fractional seconds only if present |
 | Selected zone (name) | Local time in the chosen zone with abbreviation and offset |
 | This computer (name) | The same in this computer's zone. Hidden when **Show in** is already this computer's zone. |
