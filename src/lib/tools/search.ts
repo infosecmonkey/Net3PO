@@ -79,6 +79,7 @@ export const KEYWORDS: Record<string, string> = {
   obfuscator: "obfuscate redact sanitize anonymize scrub config ip",
   "forti-builder": "fortinet fortigate fortios command cli builder",
   "forti-sniffer": "fortinet fortigate sniffer diagnose pcap convert",
+  "ipsec-debug": "fortinet fortigate ipsec vpn ike debug tunnel phase1 phase2 proposal psk dpd nat-t diagnose",
   "debug-flow": "fortinet fortigate debug flow diagnose policy trace",
   "session-list": "fortinet fortigate session list diagnose sys session",
   "cisco-ios-builder": "cisco ios ios-xe iosxe xe catalyst cat9k c9k isr asr c8000 router switch command cli builder epc monitor capture packet-trace hsrp vrrp crypto",

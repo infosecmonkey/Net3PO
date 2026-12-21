@@ -555,6 +555,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./SessionList/SessionList.svelte"),
   },
   {
+    id: "ipsec-debug",
+    icon: "lock",
+    name: "IPsec Debug Analyzer",
+    category: "Fortinet",
+    enabled: true,
+    load: () => import("./IpsecDebug/IpsecDebug.svelte"),
+  },
+  {
     id: "debug-flow",
     icon: "workflow",
     name: "Debug Flow Parser",
@@ -692,7 +700,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Systems", tools: ["cron-builder", "permissions", "cert-watch", "event-ids"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
-  { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "session-list"] },
+  { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "ipsec-debug", "session-list"] },
   { category: "Cisco", tools: ["cisco-ios-builder", "cisco-ftd-builder"] },
   { category: "Palo Alto Networks", tools: ["panos-builder"] },
 ];

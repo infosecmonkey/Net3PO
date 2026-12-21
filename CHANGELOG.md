@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.7
+
+- New IPsec Debug Analyzer (Fortinet): paste `diagnose debug application ike -1` output from one FortiGate, or from both ends of the tunnel, and get the cause: proposal mismatch with a side-by-side comparison, pre-shared key, peer ID, phase 2 selectors, missing firewall policy, IKE version, certificates, XAUTH/EAP, DPD and no reply. With both debugs, exchanges are matched by SPI to show packets lost in one direction and which side rejected the tunnel. Includes the collection commands and redaction through the Obfuscator.
+
 ## 0.4.6
 
 - New Event ID Lookup (Systems): about 270 Windows event IDs by provider (Security, Active Directory, System, Application, Sysmon, PowerShell, Defender, Remote Desktop, Task Scheduler, Firewall, Group Policy, WMI, AppLocker) with the fields to read and what to watch for, logon types, NTSTATUS, Kerberos result codes and ticket encryption types, and Get-WinEvent and wevtutil commands.
