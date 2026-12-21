@@ -5,6 +5,8 @@
   import { onMount } from "svelte";
   import { confirm } from "@tauri-apps/plugin-dialog";
   import { openTool } from "$lib/nav.svelte";
+  import { classify } from "$lib/sendto/classify";
+  import { sendTo, TARGETS, valueFor } from "$lib/sendto/sendto.svelte";
   import { stampNow } from "$lib/projects";
   import { findTool } from "$lib/tools/registry";
   import {
@@ -17,11 +19,11 @@
     saveChecklist,
     saveTemplates,
     toTemplate,
+    type Field,
     type Checklist,
     type Step,
     type Template,
   } from "$lib/runbooks";
-  import TemplateDialog from "./TemplateDialog.svelte";
 
   let {
     projectId,
@@ -33,7 +35,7 @@
   let pick = $state("");
   let error = $state("");
   let message = $state("");
-  let managing = $state(false);
+  let values = $state<Record<string, string>>({});
   let collapsed = $state<Record<string, boolean>>({});
   let newStep = $state<Record<string, string>>({});
   let openNote = $state<Record<string, boolean>>({});
@@ -76,12 +78,13 @@
   async function add() {
     const t = all.find((x) => x.id === pick);
     if (!t) return;
-    const c = fromTemplate(t, stampNow());
+    const c = fromTemplate(t, stampNow(), $state.snapshot(values));
     error = "";
     try {
       const saved = await saveChecklist(projectId, c);
       checklists = [...checklists, saved];
       pick = "";
+      values = {};
       onchange?.();
     } catch (e) {
       error = String(e);
@@ -113,7 +116,7 @@
   function addStep(c: Checklist) {
     const text = (newStep[c.id] ?? "").trim();
     if (!text || c.steps.length >= MAX_STEPS) return;
-    c.steps.push({ id: newId(), text, hint: "", tool: "", done: false, doneLabel: "", note: "" });
+    c.steps.push({ id: newId(), text, hint: "", tool: "", done: false, doneLabel: "", note: "", send: "" });
     newStep[c.id] = "";
     void persist(c);
   }
@@ -136,14 +139,15 @@
     }
   }
 
-  async function storeTemplates(list: Template[]) {
-    try {
-      await saveTemplates(list);
-      custom = list;
-    } catch (e) {
-      error = String(e);
-    }
+  /** Open the step's tool, with the step's value filled in when the tool takes it. */
+  function openStep(st: Step) {
+    const target = st.send ? TARGETS.find((t) => t.tool === st.tool) : undefined;
+    const v = target ? valueFor(target, classify(st.send)) : null;
+    if (v) sendTo(st.tool, v);
+    else openTool(st.tool);
   }
+
+  const pickFields = $derived<Field[]>(all.find((x) => x.id === pick)?.fields ?? []);
 
   function toolName(id: string): string {
     return findTool(id)?.name ?? "";
@@ -166,12 +170,19 @@
     {/if}
   </select>
   <button class="small primary" onclick={add} disabled={!pick}>Add</button>
-  <button class="small" onclick={() => (managing = true)}>Templates...</button>
+  <button class="small" onclick={() => openTool("runbooks")}>Runbooks...</button>
   {#if message}<span class="muted">{message}</span>{/if}
 </div>
 {#if pick}
   {@const t = all.find((x) => x.id === pick)}
   {#if t?.description}<p class="hint">{t.description} {t.steps.length} steps.</p>{/if}
+  {#if pickFields.length}
+    <div class="addrow">
+      {#each pickFields as f (f.key)}
+        <input bind:value={values[f.key]} placeholder={f.label} aria-label={f.label} maxlength="200" />
+      {/each}
+    </div>
+  {/if}
 {/if}
 
 {#each checklists as c (c.id)}
@@ -192,6 +203,9 @@
         {c.template && c.template !== c.name ? `From ${c.template} | ` : ""}Added {c.addedLabel}
       </div>
     {/if}
+    {#if c.fields?.length}
+      <div class="item-meta muted">{c.fields.map((f) => `${f.label}: ${f.value}`).join(" | ")}</div>
+    {/if}
     {#if !collapsed[c.id]}
       <ol class="steps">
         {#each c.steps as st, i (st.id)}
@@ -201,7 +215,7 @@
               <div class="step-line">
                 <span class="step-text">{st.text}</span>
                 {#if st.tool && toolName(st.tool)}
-                  <button class="small tool" onclick={() => openTool(st.tool)} title="Open {toolName(st.tool)}">{toolName(st.tool)}</button>
+                  <button class="small tool" onclick={() => openStep(st)} title={st.send ? `Open ${toolName(st.tool)} with ${st.send}` : `Open ${toolName(st.tool)}`}>{toolName(st.tool)}</button>
                 {/if}
                 <button class="link" onclick={() => (openNote[st.id] = !openNote[st.id])}>{st.note ? "Note" : "Add note"}</button>
                 <button class="link dim" onclick={() => removeStep(c, i)} aria-label="Remove step" title="Remove step">x</button>
@@ -236,9 +250,6 @@
   </div>
 {/each}
 
-{#if managing}
-  <TemplateDialog templates={custom} onsave={storeTemplates} onclose={() => (managing = false)} />
-{/if}
 
 <style>
   h2 {

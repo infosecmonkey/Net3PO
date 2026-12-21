@@ -97,7 +97,21 @@ pub struct Step {
     pub done_label: String,
     #[serde(default)]
     pub note: String,
+    /// Value the step's tool opens with (a field value such as the peer address).
+    #[serde(default)]
+    pub send: String,
 }
+
+/// A value given when the checklist was started from a template.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldValue {
+    pub label: String,
+    pub value: String,
+}
+
+/// Most field values kept per checklist.
+pub const MAX_FIELDS: usize = 20;
 
 /// A checklist in a project, copied from a runbook template.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -110,6 +124,9 @@ pub struct Checklist {
     pub template: String,
     #[serde(default)]
     pub added_label: String,
+    /// Values given at start (peer address, tunnel name ...).
+    #[serde(default)]
+    pub fields: Vec<FieldValue>,
     pub steps: Vec<Step>,
 }
 
@@ -135,6 +152,14 @@ fn clean_checklist(mut c: Checklist) -> Result<Checklist, ProjectError> {
     if c.steps.len() > MAX_STEPS {
         return Err(ProjectError::TooManySteps);
     }
+    c.fields.truncate(MAX_FIELDS);
+    for f in &mut c.fields {
+        if too_long(&f.label, MAX_NAME) || too_long(&f.value, MAX_NAME) {
+            return Err(ProjectError::NameTooLong);
+        }
+        f.value = f.value.trim().to_string();
+    }
+    c.fields.retain(|f| !f.value.is_empty());
     for st in &mut c.steps {
         if !valid_id(&st.id) {
             return Err(ProjectError::InvalidId);
@@ -157,9 +182,10 @@ fn clean_checklist(mut c: Checklist) -> Result<Checklist, ProjectError> {
         if !tool_ok {
             st.tool.clear();
         }
-        if too_long(&st.done_label, MAX_NAME) {
+        if too_long(&st.done_label, MAX_NAME) || too_long(&st.send, MAX_NAME) {
             return Err(ProjectError::NameTooLong);
         }
+        st.send = st.send.trim().to_string();
         if !st.done {
             st.done_label.clear();
         }
@@ -793,19 +819,33 @@ fn checklist_section(c: &Checklist) -> Section {
             ]
         })
         .collect();
+    let mut blocks = Vec::new();
+    if !c.fields.is_empty() {
+        blocks.push(Block::KeyValues {
+            items: c
+                .fields
+                .iter()
+                .map(|f| KeyValue {
+                    key: f.label.clone(),
+                    value: f.value.clone(),
+                })
+                .collect(),
+        });
+    }
+    blocks.push(Block::Table {
+        headers: vec![
+            "#".into(),
+            "Status".into(),
+            "Step".into(),
+            "Done at".into(),
+            "Note".into(),
+        ],
+        rows,
+    });
     Section {
         title: format!("Checklist: {}", c.name),
         subtitle: sub.join(" | "),
-        blocks: vec![Block::Table {
-            headers: vec![
-                "#".into(),
-                "Status".into(),
-                "Step".into(),
-                "Done at".into(),
-                "Note".into(),
-            ],
-            rows,
-        }],
+        blocks,
         part: false,
     }
 }
@@ -1017,6 +1057,10 @@ mod tests {
             name: " Branch VPN down ".into(),
             template: "Branch VPN down".into(),
             added_label: "Dec 20, 2026, 9:00 AM EST".into(),
+            fields: vec![FieldValue {
+                label: "Peer address".into(),
+                value: " 203.0.113.20 ".into(),
+            }],
             steps: steps
                 .iter()
                 .enumerate()
@@ -1032,6 +1076,11 @@ mod tests {
                         "stale".into()
                     },
                     note: String::new(),
+                    send: if tool.is_empty() {
+                        String::new()
+                    } else {
+                        "203.0.113.20".into()
+                    },
                 })
                 .collect(),
         }
@@ -1071,7 +1120,12 @@ mod tests {
             .find(|s| s.title == "Checklist: Branch VPN down")
             .unwrap();
         assert!(sec.subtitle.starts_with("2 of 2 steps done"));
-        let Block::Table { rows, .. } = &sec.blocks[0] else {
+        let Block::KeyValues { items } = &sec.blocks[0] else {
+            panic!()
+        };
+        assert_eq!(items[0].value, "203.0.113.20");
+        assert_eq!(v.checklists[0].steps[0].send, "203.0.113.20");
+        let Block::Table { rows, .. } = &sec.blocks[1] else {
             panic!()
         };
         assert_eq!(

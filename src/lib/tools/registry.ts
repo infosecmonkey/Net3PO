@@ -671,6 +671,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Projects/Projects.svelte"),
   },
   {
+    id: "runbooks",
+    icon: "list-checks",
+    name: "Runbooks",
+    category: "Workspace",
+    enabled: true,
+    load: () => import("./Runbooks/Runbooks.svelte"),
+  },
+  {
     // Opened from the gear button at the top of the sidebar.
     id: "settings",
     icon: "settings",
@@ -688,7 +696,7 @@ const TOOLS: ToolDef[] = [
  * tool missing from this list still shows, at the end of its group.
  */
 const LAYOUT: { category: string; tools: string[] }[] = [
-  { category: "Workspace", tools: ["projects"] },
+  { category: "Workspace", tools: ["projects", "runbooks"] },
   { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
   { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "iperf", "health-report", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "mib-browser", "snmp-sweep", "trap-receiver", "port-mapper", "dhcp-monitor", "service-browser"] },

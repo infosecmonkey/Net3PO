@@ -5,7 +5,8 @@ import type { ToolDef, ToolGroup } from "./registry";
 
 /** Search terms per tool id. Protocols, commands and jobs people type. */
 export const KEYWORDS: Record<string, string> = {
-  projects: "workspace notes case ticket evidence reports runbook runbooks checklist checklists troubleshooting playbook",
+  projects: "workspace notes case ticket evidence reports checklist checklists",
+  runbooks: "runbook runbooks template templates checklist playbook troubleshooting procedure steps sop workflow",
   "dns-analyzer": "dns audit spf dmarc dkim mx dnssec ns email domain mail",
   "email-analyzer": "email mail header headers spf dkim dmarc received phishing smtp",
   "tls-inspector": "tls ssl certificate cert https chain cipher expiry handshake x509",
