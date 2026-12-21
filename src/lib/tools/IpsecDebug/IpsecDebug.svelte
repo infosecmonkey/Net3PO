@@ -102,6 +102,17 @@
     setTimeout(() => document.getElementById(`ln-${f.side}-${line}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 40);
   }
 
+  /** Empty both debugs and the results; names, peer and the two-sides setting stay. */
+  function clearAll() {
+    textA = "";
+    textB = "";
+    result = null;
+    error = "";
+    openTunnel = null;
+    highlight = null;
+    notableOnly = true;
+  }
+
   function redact() {
     const t = both && textB.trim() ? `${textA}\n\n# ---- ${labelB} ----\n\n${textB}` : textA;
     sendTo("obfuscator", { kind: "text", value: stripKeys(t) });
@@ -153,6 +164,7 @@
 
   <div class="wl-row">
     <button class="btn go" onclick={analyze} disabled={busy || !textA.trim()}>{busy ? "Analyzing..." : "Analyze"}</button>
+    <button class="btn" onclick={clearAll} disabled={busy || (!textA && !textB && !result && !error)}>Clear all</button>
     {#if result}
       <button class="btn" onclick={redact}>Redact for a ticket...</button>
       <span class="grow"></span>
