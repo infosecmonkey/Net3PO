@@ -17,6 +17,9 @@ use tools::call_analyzer::commands::{
     CallRegistry, call_cancel, call_close, call_detail, call_message, call_open, call_save_audio,
 };
 use tools::cert_convert::commands::{cert_export, cert_inspect, cert_read_file};
+use tools::cert_watch::commands::{
+    cert_watch_cancel, cert_watch_csv, cert_watch_run, cert_watch_save_text,
+};
 use tools::cidr_planner::commands::{cidr_export, cidr_plan, cidr_save_text};
 use tools::config_diff::commands::{diff_compare, diff_read_file, diff_save};
 use tools::config_templates::commands::{
@@ -362,6 +365,10 @@ pub fn run() {
             wifi_codes,
             wifi_scan,
             survey_scan,
+            cert_watch_run,
+            cert_watch_cancel,
+            cert_watch_csv,
+            cert_watch_save_text,
             perm_mode,
             perm_umask,
             perm_acl,
