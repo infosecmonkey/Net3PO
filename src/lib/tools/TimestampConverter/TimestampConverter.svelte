@@ -35,6 +35,26 @@
   let copied = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  // Date math: builds an expression the converter reads, so it can be edited.
+  const UNITS = ["minutes", "hours", "days", "weeks", "months", "years"];
+  let amount = $state("");
+  let unit = $state("days");
+  let dir = $state<"after-now" | "before-now" | "after-ts" | "before-ts">("after-now");
+  const amountOk = $derived(/^\d{1,6}$/.test(amount.trim()));
+
+  function applyMath() {
+    if (!amountOk) return;
+    const n = amount.trim();
+    const u = n === "1" ? unit.replace(/s$/, "") : unit;
+    const base = input.trim();
+    if (dir === "after-now") input = `${n} ${u} from now`;
+    else if (dir === "before-now") input = `${n} ${u} ago`;
+    else if (!base) return;
+    else if (dir === "after-ts") input = `${base} + ${n} ${u}`;
+    else input = `${base} - ${n} ${u}`;
+    void convert();
+  }
+
   async function convert() {
     if (!input.trim()) {
       result = null;
@@ -86,13 +106,27 @@
     <h1>Timestamp Converter</h1>
     <p class="sub">
       Unix seconds, milliseconds, microseconds or nanoseconds, Windows FILETIME and AD timestamps,
-      LDAP generalized time, ISO 8601, RFC 2822 and syslog dates. Offline.
+      LDAP generalized time, ISO 8601, RFC 2822 and syslog dates, and date math from now or from a timestamp. Offline.
     </p>
   </header>
 
   <div class="row">
     <input class="mono grow" bind:value={input} oninput={changed} spellcheck="false" autocapitalize="off" placeholder="paste a timestamp" aria-label="Timestamp" />
     <button class="second" onclick={now}>Now</button>
+  </div>
+  <div class="row math">
+    <input class="mono amount" bind:value={amount} inputmode="numeric" placeholder="30" aria-label="Amount" onkeydown={(e) => e.key === "Enter" && applyMath()} />
+    <select bind:value={unit} aria-label="Unit">
+      {#each UNITS as u (u)}<option value={u}>{u}</option>{/each}
+    </select>
+    <select bind:value={dir} aria-label="Direction">
+      <option value="after-now">from now</option>
+      <option value="before-now">before now</option>
+      <option value="after-ts" disabled={!input.trim()}>after the timestamp above</option>
+      <option value="before-ts" disabled={!input.trim()}>before the timestamp above</option>
+    </select>
+    <button class="second" onclick={applyMath} disabled={!amountOk || ((dir === "after-ts" || dir === "before-ts") && !input.trim())}>Calculate</button>
+    <span class="hint">or type <span class="mono">90 days ago</span>, <span class="mono">in 6 months</span>, <span class="mono">&lt;timestamp&gt; + 30d</span></span>
   </div>
   <div class="row">
     <label class="zone">Show in
@@ -220,6 +254,20 @@
 
   .spacer {
     flex: 1;
+  }
+
+  .math select {
+    font-size: 0.85rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .amount {
+    width: 6rem;
+  }
+
+  .hint {
+    font-size: 0.76rem;
+    color: var(--muted);
   }
 
   .second {
