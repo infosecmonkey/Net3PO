@@ -30,6 +30,8 @@ pub struct HealthRequest {
     pub wifi: bool,
     /// Public IP, ISP and captive portal checks (outside services).
     pub internet: bool,
+    /// A quick speed test against Cloudflare (uses data, takes about 20 s).
+    pub speed: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,6 +147,45 @@ pub struct CaptiveFacts {
     pub detail: String,
 }
 
+/// Quick speed test result.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SpeedFacts {
+    pub server: String,
+    pub down_mbps: f64,
+    pub up_mbps: Option<f64>,
+    pub idle_ms: f64,
+    pub jitter_ms: f64,
+    /// Worst median latency while loaded.
+    pub loaded_ms: Option<f64>,
+    /// Bufferbloat grade (A+ to F).
+    pub grade: String,
+    pub data_mb: f64,
+}
+
+impl SpeedFacts {
+    /// Summarize a speed test result.
+    pub fn from_result(r: &crate::tools::speed_test::core::SpeedResult) -> SpeedFacts {
+        use crate::tools::speed_test::core as st;
+        let loaded = [&r.download, &r.upload]
+            .iter()
+            .filter_map(|t| t.as_ref()?.loaded.as_ref())
+            .filter(|l| l.samples > 0)
+            .map(|l| l.median_ms)
+            .fold(None, |a: Option<f64>, m| Some(a.map_or(m, |a| a.max(m))));
+        SpeedFacts {
+            server: r.server.name.clone(),
+            down_mbps: r.download.as_ref().map(|d| d.mbps).unwrap_or(0.0),
+            up_mbps: r.upload.as_ref().map(|u| u.mbps),
+            idle_ms: r.idle.median_ms,
+            jitter_ms: r.idle.jitter_ms,
+            loaded_ms: loaded,
+            grade: st::result_grade(r).unwrap_or("").to_string(),
+            data_mb: r.data_bytes as f64 / 1_000_000.0,
+        }
+    }
+}
+
 /// Everything gathered in one run.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -168,6 +209,8 @@ pub struct Facts {
     pub isp: Option<String>,
     pub internet_error: String,
     pub captive: Option<CaptiveFacts>,
+    pub speed: Option<SpeedFacts>,
+    pub speed_error: String,
     /// Sections that could not be read, with the reason.
     pub problems: Vec<String>,
 }
@@ -974,6 +1017,47 @@ pub fn evaluate(f: &Facts) -> Vec<Check> {
         }
     }
 
+    if let Some(s) = &f.speed {
+        use crate::tools::speed_test::core::fmt_mbps;
+        let bloated = matches!(s.grade.as_str(), "C" | "D" | "F");
+        let up = s.up_mbps.map(fmt_mbps).unwrap_or_else(|| "-".into());
+        let mut detail = format!(
+            "Download {}, upload {up}, latency {} idle (jitter {})",
+            fmt_mbps(s.down_mbps),
+            ms(s.idle_ms),
+            ms(s.jitter_ms)
+        );
+        if let Some(l) = s.loaded_ms {
+            detail.push_str(&format!(
+                ", {} under load, bufferbloat grade {}",
+                ms(l),
+                s.grade
+            ));
+        }
+        detail.push_str(&format!(
+            ". Quick test to {}, {:.0} MB used.",
+            s.server, s.data_mb
+        ));
+        if bloated {
+            detail.push_str(" Latency rises a lot under load: calls and video will stutter while the link is busy. Look at SQM / smart queue on the router or the ISP link.");
+        }
+        c.push(check(
+            "Internet",
+            "Speed test",
+            if bloated { Status::Warn } else { Status::Info },
+            format!("{} / {up}", fmt_mbps(s.down_mbps)),
+            detail,
+        ));
+    } else if !f.speed_error.is_empty() {
+        c.push(check(
+            "Internet",
+            "Speed test",
+            Status::Warn,
+            "not run",
+            f.speed_error.clone(),
+        ));
+    }
+
     for p in &f.problems {
         c.push(check("Collection", "Not read", Status::Skip, "", p.clone()));
     }
@@ -1172,6 +1256,42 @@ mod tests {
         assert_eq!(find(&c, "VPN").value, "none seen");
         assert_eq!(find(&c, "Proxy settings").value, "direct");
         assert_eq!(find(&c, "Interface en0").value, "192.0.2.20/24");
+    }
+
+    #[test]
+    fn speed_test_check() {
+        use crate::tools::speed_test::core::{SpeedResult, Transfer, latency};
+        let r = SpeedResult {
+            idle: latency(&[10.0, 12.0], 0),
+            download: Some(Transfer {
+                mbps: 412.3,
+                loaded: Some(latency(&[25.0], 0)),
+                ..Default::default()
+            }),
+            upload: Some(Transfer {
+                mbps: 38.04,
+                loaded: Some(latency(&[250.0], 0)),
+                ..Default::default()
+            }),
+            data_bytes: 180_000_000,
+            ..Default::default()
+        };
+        let mut f = healthy();
+        f.speed = Some(SpeedFacts::from_result(&r));
+        let c = evaluate(&f);
+        let s = find(&c, "Speed test");
+        assert_eq!(s.value, "412 Mbps / 38.0 Mbps");
+        assert_eq!(s.status, Status::Warn);
+        assert!(
+            s.detail.contains("grade D") && s.detail.contains("250 ms under load"),
+            "{}",
+            s.detail
+        );
+        f.speed = None;
+        f.speed_error = "speed.cloudflare.com did not answer".into();
+        assert_eq!(find(&evaluate(&f), "Speed test").value, "not run");
+        f.speed_error.clear();
+        assert!(evaluate(&f).iter().all(|c| c.title != "Speed test"));
     }
 
     #[test]

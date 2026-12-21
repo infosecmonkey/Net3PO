@@ -477,12 +477,29 @@ async fn captive() -> CaptiveFacts {
     c
 }
 
+/// 5 s each way to Cloudflare, 4 streams, at most 250 MB.
+fn quick_speed() -> Result<crate::tools::speed_test::core::SpeedResult, String> {
+    use crate::tools::speed_test::{core::RunRequest, net, servers};
+    let cf = servers::builtin()
+        .into_iter()
+        .find(|s| s.id == "cloudflare")
+        .ok_or("no Cloudflare server")?;
+    let req = RunRequest {
+        servers: vec![cf],
+        seconds: 5,
+        streams: 4,
+        cap_mb: 250,
+        ..Default::default()
+    };
+    net::run(&req, &CANCEL, &|_| {})
+}
+
 /// Progress callback: (step label, steps done, total steps).
 pub type OnStep<'a> = dyn Fn(&str, usize, usize) + Send + Sync + 'a;
 
 /// Gather everything. Stops early (with what it has) when cancelled.
 pub async fn gather(req: &HealthRequest, on_step: &OnStep<'_>) -> Facts {
-    let total = 8;
+    let total = if req.speed { 9 } else { 8 };
     let mut f = Facts::default();
 
     on_step("Reading network configuration", 0, total);
@@ -598,6 +615,15 @@ pub async fn gather(req: &HealthRequest, on_step: &OnStep<'_>) -> Facts {
             Err(e) => f.internet_error = clip(&e),
         }
         f.captive = Some(cp);
+    }
+    if req.speed && !cancelled() {
+        on_step("Running a quick speed test", 8, total);
+        match tokio::task::spawn_blocking(quick_speed).await {
+            Ok(Ok(r)) if !r.cancelled => f.speed = Some(super::core::SpeedFacts::from_result(&r)),
+            Ok(Ok(_)) => {}
+            Ok(Err(e)) => f.speed_error = clip(&e),
+            Err(e) => f.speed_error = clip(&e.to_string()),
+        }
     }
     on_step("Done", total, total);
     f

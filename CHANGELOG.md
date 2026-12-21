@@ -5,6 +5,12 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.8
+
+- New Speed Test (Troubleshooting): download, upload, latency, jitter and bufferbloat grade against Cloudflare, OVHcloud and Vultr files, LibreSpeed public servers or M-Lab (with its open-data warning), or your own LibreSpeed, OpenSpeedTest or download URL. Automatic server choice by lowest latency, send-from address, expected speed flags (below 70%), saved history with chart and CSV/JSON export, and repeat schedules.
+- Client Health Report can run a quick speed test (off by default).
+- The Throughput Tester takes addresses from Send To, and the Speed Test hands iperf3 servers to it.
+
 ## 0.4.7
 
 - New IPsec Debug Analyzer (Fortinet): paste `diagnose debug application ike -1` output from one FortiGate, or from both ends of the tunnel, and get the cause: proposal mismatch with a side-by-side comparison, pre-shared key, peer ID, phase 2 selectors, missing firewall policy, IKE version, certificates, XAUTH/EAP, DPD and no reply. Built and tested against FortiOS 7.x lab debugs: AUTH ignored by the responder, gw validation failed with the peer ID sent, a request that fell through to another phase 1 (dial-up), phase 2 NO_PROPOSAL_CHOSEN, selectors narrowed to a subset with the traffic left outside, a name filter hiding the dial-up instance, and a debug that saw no IKE traffic at all. With both debugs, exchanges are matched by SPI to show packets lost in one direction and which side rejected the tunnel. Session keys are left out of the timeline and removed by Redact for a ticket. Includes the collection commands and redaction through the Obfuscator.

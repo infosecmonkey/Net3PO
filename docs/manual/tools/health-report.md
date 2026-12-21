@@ -29,6 +29,7 @@
 | NTP server | Measures this computer's clock offset. | `pool.ntp.org`; empty skips the check |
 | Read the Wi-Fi link | SSID, BSSID, band, channel, width, signal, noise, SNR, link rate and security of the current connection. | On |
 | Public IP, ISP and captive portal | Asks outside services; see Online activity. | Off |
+| Quick speed test | 5 s each way to Cloudflare with 4 streams, up to 250 MB. Adds a Speed test line with download, upload, latency and the bufferbloat grade (a warning at C or worse). See [Speed Test](speed-test.md). | Off |
 | Ticket, Location, Notes | Added to the summary and the report. | Empty |
 
 Settings other than the ticket fields are saved for next time.
@@ -68,7 +69,7 @@ Other rows are information: interfaces and their addresses, VPN tunnel interface
 
 Local checks run the OS's own commands (the same ones as [Network Snapshot](net-snapshot.md)) plus `scutil --proxy` on macOS, `reg query` and `netsh winhttp show proxy` on Windows, and `gsettings` on Linux. Proxy passwords in URLs or environment variables are replaced with `***` before they reach the screen.
 
-Traffic sent: ICMP echo to the default gateway, DNS queries to each configured server, connections to your targets, and NTP to the server you set. With **Public IP, ISP and captive portal** ticked, it also asks `https://1.1.1.1/cdn-cgi/trace` (Cloudflare) for the public IP, RIPEstat for the ISP name, and `http://captive.apple.com/hotspot-detect.html` for a captive portal. Nothing else is sent, and nothing is stored except the settings.
+Traffic sent: ICMP echo to the default gateway, DNS queries to each configured server, connections to your targets, and NTP to the server you set. With **Public IP, ISP and captive portal** ticked, it also asks `https://1.1.1.1/cdn-cgi/trace` (Cloudflare) for the public IP, RIPEstat for the ISP name, and `http://captive.apple.com/hotspot-detect.html` for a captive portal. With **Quick speed test** ticked, it downloads from and uploads to `speed.cloudflare.com` for about 10 s, up to 250 MB. Nothing else is sent, and nothing is stored except the settings.
 
 The report contains the host name, addresses, MAC addresses, SSID and public IP. Use **Export > Redacted** before sharing it outside your team. See [Export and redaction](../export-and-redaction.md).
 

@@ -36,6 +36,9 @@ pub const COLLECTIONS: &[&str] = &[
     "runbook_templates",
     "config_templates",
     "cert_watch_lists",
+    "speedtest_servers",
+    "speedtest_history",
+    "speedtest_settings",
 ];
 
 /// Largest collection file accepted, on load and on save.

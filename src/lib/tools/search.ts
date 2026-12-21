@@ -34,6 +34,7 @@ export const KEYWORDS: Record<string, string> = {
   "socket-tools": "socket tcp udp netcat nc telnet listen send banner",
   "conn-monitor": "connectivity monitor ping continuous log file failures timestamp uptime outage latency loss",
   iperf: "iperf iperf3 throughput bandwidth speed test",
+  "speed-test": "speed test speedtest internet bandwidth download upload latency jitter bufferbloat cloudflare librespeed openspeedtest m-lab ndt isp",
   "health-report": "client health check ticket helpdesk dhcp apipa gateway dns wifi proxy pac wpad captive portal public ip isp clock ntp vpn pdf",
   "cert-watch": "certificate expiry expiration ssl tls cert monitor watch list days left starttls smtp ldaps renew",
   "permissions": "chmod chown umask octal rwx setuid setgid sticky acl getfacl setfacl icacls ntfs windows permissions",

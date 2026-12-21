@@ -122,6 +122,9 @@ use tools::snmp_walk::commands::{
 use tools::socket_tools::commands::{
     SocketRegistry, sock_listen, sock_send, sock_stop, sock_timing,
 };
+use tools::speed_test::commands::{
+    speed_builtin, speed_cancel, speed_custom, speed_librespeed, speed_run, speed_save,
+};
 use tools::ssh::commands::{
     SshRegistry, ssh_close, ssh_connect, ssh_forget_host, ssh_key_generate, ssh_keys_list,
     ssh_resize, ssh_secret_delete, ssh_secret_has, ssh_secret_set, ssh_write,
@@ -437,6 +440,12 @@ pub fn run() {
             mon_start,
             mon_stop,
             mon_save,
+            speed_builtin,
+            speed_librespeed,
+            speed_custom,
+            speed_run,
+            speed_cancel,
+            speed_save,
             iperf_detect,
             iperf_client,
             iperf_server,

@@ -19,9 +19,9 @@
   const DEFAULT_TARGETS = "https://www.google.com\nhttps://www.cloudflare.com";
   const STATUS_LABEL: Record<Status, string> = { fail: "FAIL", warn: "WARN", pass: "PASS", info: "INFO", skip: "SKIPPED" };
 
-  interface Settings { targets: string; internalName: string; externalName: string; ntpServer: string; wifi: boolean; internet: boolean }
+  interface Settings { targets: string; internalName: string; externalName: string; ntpServer: string; wifi: boolean; internet: boolean; speed: boolean }
   function load(): Settings {
-    const d: Settings = { targets: DEFAULT_TARGETS, internalName: "", externalName: "", ntpServer: "pool.ntp.org", wifi: true, internet: false };
+    const d: Settings = { targets: DEFAULT_TARGETS, internalName: "", externalName: "", ntpServer: "pool.ntp.org", wifi: true, internet: false, speed: false };
     try {
       return { ...d, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
     } catch {
@@ -36,6 +36,7 @@
   let ntpServer = $state(saved.ntpServer);
   let wifi = $state(saved.wifi);
   let internet = $state(saved.internet);
+  let speed = $state(saved.speed ?? false);
   let ticket = $state("");
   let location = $state("");
   let notes = $state("");
@@ -53,7 +54,7 @@
   invoke<Location>("wifi_location").then((l) => (wifiLocation = l)).catch(() => {});
 
   $effect(() => {
-    const s: Settings = { targets, internalName, externalName, ntpServer, wifi, internet };
+    const s: Settings = { targets, internalName, externalName, ntpServer, wifi, internet, speed };
     localStorage.setItem(KEY, JSON.stringify(s));
   });
 
@@ -83,7 +84,7 @@
     ch.onmessage = (p) => (progress = p);
     try {
       report = await invoke<HealthReport>("health_run", {
-        req: { targets: targetList, internalName, externalName, ntpServer, wifi, internet },
+        req: { targets: targetList, internalName, externalName, ntpServer, wifi, internet, speed },
         onProgress: ch,
       });
     } catch (e) {
@@ -178,6 +179,7 @@
   <div class="wl-row">
     <label class="wl-check"><input type="checkbox" bind:checked={wifi} /> Read the Wi-Fi link</label>
     <label class="wl-check" title={services.join("\n")}><input type="checkbox" bind:checked={internet} /> Public IP, ISP and captive portal (asks Cloudflare, Apple and RIPEstat)</label>
+    <label class="wl-check" title="5 s each way to speed.cloudflare.com, 4 streams, up to 250 MB"><input type="checkbox" bind:checked={speed} /> Quick speed test (about 20 s, up to 250 MB of data)</label>
   </div>
 
   {#if needsLocation}

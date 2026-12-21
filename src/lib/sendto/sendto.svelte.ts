@@ -26,6 +26,7 @@ export const TARGETS: Target[] = [
   { tool: "ping-sweep", label: "Ping Sweep", accepts: ["cidr4", "ipv4", "ipv6"] },
   { tool: "snmp-walk", label: "SNMP Walk", accepts: HOST },
   { tool: "conn-monitor", label: "Connectivity Monitor", accepts: HOST },
+  { tool: "iperf", label: "Throughput Tester (iperf3)", accepts: HOST },
   { tool: "tls-inspector", label: "TLS Inspector", accepts: HOST },
   { tool: "cert-watch", label: "Certificate Expiry Watch (add)", accepts: ["domain", "ipv4", "ipv6"] },
   { tool: "http-troubleshooter", label: "HTTP Troubleshooter", accepts: ["url", "domain", "ipv4", "ipv6"] },

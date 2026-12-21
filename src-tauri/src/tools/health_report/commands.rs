@@ -43,6 +43,7 @@ pub fn health_services() -> Vec<String> {
         collect::PUBLIC_IP_URL.into(),
         collect::CAPTIVE_URL.into(),
         "RIPEstat (ISP name for the public IP)".into(),
+        "speed.cloudflare.com (speed test, when turned on)".into(),
     ]
 }
 

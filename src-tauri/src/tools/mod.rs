@@ -59,6 +59,7 @@ pub mod snmp_sweep;
 pub mod snmp_trap;
 pub mod snmp_walk;
 pub mod socket_tools;
+pub mod speed_test;
 pub mod ssh;
 pub mod subnet_calculator;
 pub mod syslog_server;
