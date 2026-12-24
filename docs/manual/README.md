@@ -16,7 +16,7 @@ Windows and Linux.
 
 **Workspace:** [Projects](tools/projects.md) · [Runbooks](tools/runbooks.md)
 
-**Analysis:** [DNS Analyzer](tools/dns-analyzer.md) · [Email Header Analyzer](tools/email-analyzer.md) · [TLS Inspector](tools/tls-inspector.md) · [LDAPS Tester](tools/ldaps-tester.md) · [Certificate Converter](tools/cert-converter.md) · [JWT / SAML Inspector](tools/jwt-saml.md) · [Windows Event Log](tools/event-log.md) · [PCAP Inspector](tools/pcap-inspector.md) · [IOC Extractor](tools/ioc-extractor.md) · [Config Diff](tools/config-diff.md) · [Format Validator](tools/format-validator.md) · [Script Decoder](tools/script-decoder.md) · [Encoder Workbench](tools/encoder-workbench.md)
+**Analysis:** [DNS Analyzer](tools/dns-analyzer.md) · [Email Header Analyzer](tools/email-analyzer.md) · [TLS Inspector](tools/tls-inspector.md) · [LDAPS Tester](tools/ldaps-tester.md) · [Certificate Converter](tools/cert-converter.md) · [JWT / SAML Inspector](tools/jwt-saml.md) · [Windows Event Log](tools/event-log.md) · [PCAP Inspector](tools/pcap-inspector.md) · [IOC Extractor](tools/ioc-extractor.md) · [User-Agent Parser](tools/ua-parser.md) · [Config Diff](tools/config-diff.md) · [Format Validator](tools/format-validator.md) · [Script Decoder](tools/script-decoder.md) · [Encoder Workbench](tools/encoder-workbench.md)
 
 **Troubleshooting:** [Dig](tools/dig.md) · [WHOIS / RDAP](tools/whois.md) · [DNS Benchmark](tools/dns-benchmark.md) · [NTP Checker](tools/ntp-checker.md) · [Ping Sweep](tools/ping-sweep.md) · [Port Scanner](tools/port-scanner.md) · [Visual Traceroute](tools/traceroute.md) · [HTTP Troubleshooter](tools/http-troubleshooter.md) · [Traffic Generator](tools/traffic-generator.md) · [Socket Tools](tools/socket-tools.md) · [Connectivity Monitor](tools/conn-monitor.md) · [Speed Test](tools/speed-test.md) · [Throughput Tester](tools/iperf.md) · [Client Health Report](tools/health-report.md) · [Network Snapshot](tools/net-snapshot.md) · [Wake-on-LAN](tools/wake-on-lan.md)
 
@@ -38,7 +38,7 @@ Windows and Linux.
 
 **App:** [Settings](tools/settings.md)
 
-**Text:** [Lorem Ipsum](tools/lorem-ipsum.md) · [List Tools](tools/list-tools.md)
+**Text:** [List Tools](tools/list-tools.md) · [Lorem Ipsum](tools/lorem-ipsum.md)
 
 **Utilities:** [Subnet Calculator](tools/subnet-calculator.md) · [Timestamp Converter](tools/timestamp-converter.md) · [Hash Calculator](tools/hash-calculator.md) · [MTU Calculator](tools/mtu-calculator.md) · [Regex Builder](tools/regex-builder.md) · [Grep Builder](tools/grep-builder.md) · [Packet Filter Builder](tools/filter-builder.md) · [MAC Vendor Lookup](tools/mac-vendor.md) · [Obfuscator](tools/obfuscator.md)
 

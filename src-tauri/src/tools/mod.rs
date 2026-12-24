@@ -70,6 +70,7 @@ pub mod timestamp;
 pub mod tls_inspector;
 pub mod traceroute;
 pub mod traffic_gen;
+pub mod ua_parser;
 pub mod vendor_builder;
 pub mod wake_on_lan;
 pub mod whois;

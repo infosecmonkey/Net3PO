@@ -293,6 +293,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./IocExtractor/IocExtractor.svelte"),
   },
   {
+    id: "ua-parser",
+    icon: "monitor-smartphone",
+    name: "User-Agent Parser",
+    category: "Analysis",
+    enabled: true,
+    load: () => import("./UaParser/UaParser.svelte"),
+  },
+  {
     id: "tls-inspector",
     icon: "lock",
     name: "TLS Inspector",
@@ -721,7 +729,7 @@ const TOOLS: ToolDef[] = [
  */
 const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Workspace", tools: ["projects", "runbooks"] },
-  { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
+  { category: "Analysis", tools: ["dns-analyzer", "email-analyzer", "tls-inspector", "ldaps-tester", "cert-converter", "jwt-saml", "event-log", "pcap-inspector", "ioc-extractor", "ua-parser", "config-diff", "format-validator", "script-decoder", "encoder-workbench"] },
   { category: "Troubleshooting", tools: ["dig", "whois", "dns-benchmark", "ntp-checker", "ping-sweep", "port-scanner", "traceroute", "http-troubleshooter", "traffic-generator", "socket-tools", "conn-monitor", "speed-test", "iperf", "health-report", "net-snapshot", "wake-on-lan"] },
   { category: "Discovery and SNMP", tools: ["lldp", "snmp-walk", "mib-browser", "snmp-sweep", "trap-receiver", "port-mapper", "dhcp-monitor", "service-browser"] },
   { category: "Servers", tools: ["syslog-server", "tftp-server", "sftp-server", "ftp-server", "http-server"] },
