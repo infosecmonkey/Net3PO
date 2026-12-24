@@ -19,7 +19,7 @@ export const KEYWORDS: Record<string, string> = {
   "ioc-extractor": "ioc indicators threat ip domain hash url defang",
   "config-diff": "config diff compare configuration changes code html python json yaml syntax highlight",
   "format-validator":
-    "yaml yml json jsonc toml xml csv tsv ini env dotenv lint linter validate validator syntax format pretty print beautify minify check convert docker compose kubernetes ansible",
+    "yaml yml json jsonc toml xml csv tsv ini env dotenv lint linter validate validator syntax format pretty print beautify minify check convert converter conversion transform to from yaml2json json2yaml csv2json json2csv xml2json spreadsheet docker compose kubernetes ansible",
   "script-decoder": "script powershell base64 obfuscated decode malware deobfuscate",
   "encoder-workbench": "encode decode base64 hex url rot13 gzip cyberchef",
   dig: "dns dig nslookup lookup records resolve a aaaa mx txt ns cname soa ptr srv caa",

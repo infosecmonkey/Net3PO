@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.9
+
+- Format Validator converts CSV, TSV and XML to JSON or YAML, and JSON or YAML to CSV or TSV (nested values as JSON text, formula-safe cells), on top of YAML, JSON and TOML. Searching "convert", "yaml to json", "csv to json" and similar now finds it.
+
 ## 0.4.8
 
 - New Speed Test (Troubleshooting): download, upload, latency, jitter and bufferbloat grade against Cloudflare, OVHcloud and Vultr files, LibreSpeed public servers or M-Lab (with its open-data warning), or your own LibreSpeed, OpenSpeedTest or download URL. Automatic server choice by lowest latency, send-from address, expected speed flags (below 70%), saved history with chart and CSV/JSON export, and repeat schedules.
