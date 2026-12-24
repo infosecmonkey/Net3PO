@@ -73,6 +73,7 @@ export const KEYWORDS: Record<string, string> = {
   "rf-link-budget": "rf link budget fspl free space path loss eirp fresnel fade margin snr dbm mw dbi dbd antenna point to point bridge wall attenuation",
   "wifi-rates": "wifi 802.11 mcs data rate phy throughput spatial streams guard interval wifi 6 wifi 7 ax be ac airtime beacon overhead",
   "wifi-codes": "802.11 reason code status code deauth disassoc deauthentication association eap tls alert nps radius 4-way handshake pmkid",
+  "list-tools": "list sort dedupe dedup duplicates unique uniq count occurrences natural sort ip sort compare diff two lists missing trim blank lines prefix suffix quote join split delimiter csv shuffle reverse case convert",
   "mtu-calculator": "mtu mss overhead ipsec gre vxlan tunnel fragmentation",
   "regex-builder": "regex regular expression pattern match",
   "grep-builder": "grep command search regex findstr select-string",
