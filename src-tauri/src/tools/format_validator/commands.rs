@@ -41,15 +41,20 @@ pub async fn fv_minify(text: String, format: Format) -> Result<Transformed, Stri
     blocking(move || core::minify(&text, format).map_err(|e| e.to_string())).await
 }
 
-/// Convert between YAML, JSON and TOML.
+/// Convert between YAML, JSON and TOML, from CSV, TSV and XML, and to CSV
+/// and TSV. `arrays` keeps CSV rows as arrays instead of objects.
 #[tauri::command]
 pub async fn fv_convert(
     text: String,
     from: Format,
     to: Format,
     indent: u8,
+    arrays: Option<bool>,
 ) -> Result<Transformed, String> {
-    blocking(move || core::convert(&text, from, to, indent).map_err(|e| e.to_string())).await
+    blocking(move || {
+        core::convert(&text, from, to, indent, arrays.unwrap_or(false)).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// A file read for validation.

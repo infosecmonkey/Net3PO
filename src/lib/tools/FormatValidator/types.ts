@@ -69,8 +69,11 @@ export const PRETTY: Format[] = ["yaml", "json", "jsonc", "toml", "xml"];
 export const MINIFY: Format[] = ["json", "jsonc", "xml"];
 /** Conversion sources and their targets. */
 export const CONVERT: Partial<Record<Format, Format[]>> = {
-  yaml: ["json", "toml"],
-  json: ["yaml", "toml"],
-  jsonc: ["yaml", "toml", "json"],
+  yaml: ["json", "toml", "csv", "tsv"],
+  json: ["yaml", "toml", "csv", "tsv"],
+  jsonc: ["yaml", "toml", "json", "csv", "tsv"],
   toml: ["json", "yaml"],
+  csv: ["json", "yaml"],
+  tsv: ["json", "yaml"],
+  xml: ["json", "yaml"],
 };

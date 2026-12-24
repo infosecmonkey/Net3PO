@@ -2,8 +2,9 @@
 //! attribute syntax and duplicates, entity references and stray text. No DTD
 //! or schema validation, and external entities are never fetched.
 
-use quick_xml::events::Event;
-use quick_xml::{Reader, Writer};
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::{Reader, Writer, XmlVersion};
+use serde_json::{Map, Value};
 
 use super::core::{Collector, FvError, LineIndex, MAX_DEPTH};
 
@@ -204,6 +205,157 @@ pub fn reformat(text: &str, indent: Option<u8>) -> Result<String, FvError> {
     Ok(out)
 }
 
+/// An element being built during XML to JSON conversion.
+struct Frame {
+    name: String,
+    map: Map<String, Value>,
+    text: String,
+}
+
+impl Frame {
+    fn open(e: &BytesStart) -> Result<Self, FvError> {
+        let name = AsRef::<str>::as_ref(&e.name()).to_string();
+        let mut map = Map::new();
+        for attr in e.attributes().with_checks(true) {
+            let a = attr.map_err(|err| FvError::Invalid(format!("in <{name}>: {err}")))?;
+            let key = AsRef::<str>::as_ref(&a.key).to_string();
+            let val = a
+                .normalized_value(XmlVersion::Implicit1_0)
+                .map_err(|err| FvError::Invalid(format!("in <{name}> attribute: {err}")))?;
+            map.insert(format!("@{key}"), Value::String(val.into_owned()));
+        }
+        Ok(Frame {
+            name,
+            map,
+            text: String::new(),
+        })
+    }
+
+    /// Text only: a string (null when empty). Otherwise an object with the
+    /// attributes, children and `#text`.
+    fn into_value(mut self) -> (String, Value) {
+        let text = self.text.trim();
+        let v = if self.map.is_empty() {
+            if text.is_empty() {
+                Value::Null
+            } else {
+                Value::String(text.to_string())
+            }
+        } else {
+            if !text.is_empty() {
+                self.map
+                    .insert("#text".into(), Value::String(text.to_string()));
+            }
+            Value::Object(self.map)
+        };
+        (self.name, v)
+    }
+}
+
+/// Add a child to its parent; a repeated name turns into an array.
+fn add_child(map: &mut Map<String, Value>, name: String, v: Value) {
+    match map.get_mut(&name) {
+        Some(Value::Array(a)) => a.push(v),
+        Some(existing) => {
+            let first = existing.take();
+            *existing = Value::Array(vec![first, v]);
+        }
+        None => {
+            map.insert(name, v);
+        }
+    }
+}
+
+/// Convert XML to JSON: `{"root": ...}` with attributes as `@name`, text as
+/// `#text` when the element also has attributes or children, and repeated
+/// elements as arrays. Comments, processing instructions and the DOCTYPE are
+/// dropped. Nesting is limited to [`MAX_DEPTH`].
+pub fn to_json(text: &str) -> Result<Value, FvError> {
+    let mut reader = Reader::from_str(text);
+    reader.config_mut().check_end_names = true;
+    let mut stack: Vec<Frame> = Vec::new();
+    let mut root: Option<Value> = None;
+    let finish = |f: Frame, stack: &mut Vec<Frame>, root: &mut Option<Value>| {
+        let (name, v) = f.into_value();
+        match stack.last_mut() {
+            Some(p) => add_child(&mut p.map, name, v),
+            None => {
+                if root.is_some() {
+                    return Err(FvError::Invalid(format!(
+                        "second root element <{name}>; XML allows exactly one"
+                    )));
+                }
+                let mut m = Map::new();
+                m.insert(name, v);
+                *root = Some(Value::Object(m));
+            }
+        }
+        Ok(())
+    };
+    loop {
+        let ev = reader.read_event().map_err(|e| {
+            let at = usize::try_from(reader.error_position()).unwrap_or(0);
+            let (l, c) = LineIndex::new(text).pos(at);
+            FvError::Invalid(format!("not well-formed XML: {e} (line {l}, column {c})"))
+        })?;
+        match ev {
+            Event::Eof => break,
+            Event::Start(e) => {
+                if stack.len() >= MAX_DEPTH {
+                    return Err(FvError::Invalid(format!(
+                        "nesting is deeper than {MAX_DEPTH} levels"
+                    )));
+                }
+                stack.push(Frame::open(&e)?);
+            }
+            Event::Empty(e) => finish(Frame::open(&e)?, &mut stack, &mut root)?,
+            Event::End(_) => {
+                let f = stack
+                    .pop()
+                    .ok_or_else(|| FvError::Invalid("closing tag without an opening tag".into()))?;
+                finish(f, &mut stack, &mut root)?;
+            }
+            Event::Text(t) => {
+                if let Some(f) = stack.last_mut() {
+                    f.text.push_str(&t.xml_content(XmlVersion::Implicit1_0));
+                }
+            }
+            Event::CData(c) => {
+                if let Some(f) = stack.last_mut() {
+                    f.text.push_str(&c.into_inner());
+                }
+            }
+            Event::GeneralRef(r) => {
+                if let Some(f) = stack.last_mut() {
+                    if r.is_char_ref() {
+                        if let Ok(Some(ch)) = r.resolve_char_ref() {
+                            f.text.push(ch);
+                        }
+                    } else {
+                        match &*r {
+                            "lt" => f.text.push('<'),
+                            "gt" => f.text.push('>'),
+                            "amp" => f.text.push('&'),
+                            "apos" => f.text.push('\''),
+                            "quot" => f.text.push('"'),
+                            other => {
+                                f.text.push('&');
+                                f.text.push_str(other);
+                                f.text.push(';');
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(f) = stack.last() {
+        return Err(FvError::Invalid(format!("<{}> is never closed", f.name)));
+    }
+    root.ok_or_else(|| FvError::Invalid("there is no root element".into()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::core::{Format, Options, Validation, validate as run};
@@ -265,5 +417,40 @@ mod tests {
             "<a><b x=\"1\">t</b><c/></a>"
         );
         assert!(super::reformat("<a><b></a>", Some(2)).is_err());
+    }
+
+    #[test]
+    fn xml_to_json_shapes() {
+        let v = super::to_json(
+            "<?xml version=\"1.0\"?>\n<!-- c --><hosts site=\"lab\"><host id=\"1\">fw &amp; vpn</host><host id=\"2\"/><note>a &#65;<![CDATA[<b>]]></note><empty/></hosts>",
+        )
+        .unwrap();
+        let h = &v["hosts"];
+        assert_eq!(h["@site"], "lab");
+        assert_eq!(h["host"][0]["@id"], "1");
+        assert_eq!(h["host"][0]["#text"], "fw & vpn");
+        assert_eq!(h["host"][1]["@id"], "2");
+        assert_eq!(h["note"], "a A<b>");
+        assert!(h["empty"].is_null());
+    }
+
+    #[test]
+    fn xml_to_json_errors() {
+        assert!(super::to_json("<a><b></a>").is_err());
+        assert!(
+            super::to_json("<a/><b/>")
+                .unwrap_err()
+                .to_string()
+                .contains("second root")
+        );
+        assert!(super::to_json("<a>").is_err());
+        assert!(super::to_json("  ").is_err());
+        let deep = "<a>".repeat(600) + &"</a>".repeat(600);
+        assert!(
+            super::to_json(&deep)
+                .unwrap_err()
+                .to_string()
+                .contains("deeper")
+        );
     }
 }
