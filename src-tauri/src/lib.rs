@@ -67,6 +67,7 @@ use tools::iperf::commands::{IperfRegistry, iperf_client, iperf_detect, iperf_se
 use tools::ipsec_debug::commands::{ipsec_debug_analyze, ipsec_debug_read_file};
 use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_scan};
 use tools::ldaps_tester::commands::{LdapsRegistry, ldaps_cancel, ldaps_test};
+use tools::list_tools::commands::{list_compare, list_process, list_save_text};
 use tools::lldp::commands::{LldpRegistry, lldp_listen, lldp_read_file, lldp_status, lldp_stop};
 use tools::mac_vendor::commands::{
     mac_db_check, mac_db_download, mac_db_info, mac_db_reset, mac_lookup,
@@ -130,7 +131,7 @@ use tools::ssh::commands::{
     ssh_resize, ssh_secret_delete, ssh_secret_has, ssh_secret_set, ssh_write,
 };
 use tools::subnet_calculator::commands::{
-    cidr_aggregate, cidr_compare, subnet_calculate, subnet_split,
+    cidr_aggregate, cidr_compare, subnet_calculate, subnet_split, ula_generate, ula_subnets,
 };
 use tools::syslog_server::commands::{
     SyslogRegistry, syslog_save, syslog_send, syslog_start, syslog_stop,
@@ -217,6 +218,8 @@ pub fn run() {
             cidr_compare,
             subnet_calculate,
             subnet_split,
+            ula_generate,
+            ula_subnets,
             regex_test,
             regex_replace,
             regex_recipes,
@@ -224,6 +227,9 @@ pub fn run() {
             grep_preview,
             mac_lookup,
             mtu_calculate,
+            list_process,
+            list_compare,
+            list_save_text,
             ntp_check,
             pcap_open,
             pcap_cancel,
