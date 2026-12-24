@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.9
+
+- New List Tools (new Text group): turn a column into one comma-separated line and back in one click, sort a list A to Z, naturally (port2 before port10), by number, length or IP address and prefix, reverse or shuffle it, remove duplicates and blank lines, count occurrences, change case, add a prefix, suffix or quotes, split and join on any delimiter, and compare two lists (only in A, only in B, in both).
+
 ## 0.4.8
 
 - New Speed Test (Troubleshooting): download, upload, latency, jitter and bufferbloat grade against Cloudflare, OVHcloud and Vultr files, LibreSpeed public servers or M-Lab (with its open-data warning), or your own LibreSpeed, OpenSpeedTest or download URL. Automatic server choice by lowest latency, send-from address, expected speed flags (below 70%), saved history with chart and CSV/JSON export, and repeat schedules.
