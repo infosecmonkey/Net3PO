@@ -35,6 +35,8 @@
   let activeLine = $state<number | null>(null);
   let scrollTop = $state(0);
   let convertTo = $state<Format | "">("");
+  // CSV and TSV to JSON or YAML: rows as arrays instead of objects.
+  let rowsAsArrays = $state(false);
 
   let ta = $state<HTMLTextAreaElement | null>(null);
   let unlisten: (() => void) | null = null;
@@ -238,6 +240,7 @@
         from: format,
         to: convertTo,
         indent: fv.indent,
+        arrays: rowsAsArrays,
       });
       fv.output = { ...r, format: convertTo };
     } catch (e) {
@@ -375,6 +378,11 @@
           {/each}
         </select>
       </label>
+      {#if format === "csv" || format === "tsv"}
+        <label class="check" title="Each row as an array of fields, instead of an object keyed by the header row">
+          <input type="checkbox" bind:checked={rowsAsArrays} /> rows as arrays
+        </label>
+      {/if}
       <button class="small" onclick={convert} disabled={!fv.text || busy || !convertTo}>Convert</button>
     {/if}
     <div class="spacer"></div>

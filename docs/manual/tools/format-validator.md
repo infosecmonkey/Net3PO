@@ -1,6 +1,6 @@
 # Format Validator
 
-> Check YAML, JSON, TOML, XML, CSV/TSV, INI and .env files for syntax errors with exact line and column, catch YAML values that silently change type, and pretty-print, minify or convert between YAML, JSON and TOML.
+> Check YAML, JSON, TOML, XML, CSV/TSV, INI and .env files for syntax errors with exact line and column, catch YAML values that silently change type, and pretty-print, minify or convert: YAML, JSON and TOML both ways, CSV, TSV and XML to JSON or YAML, and JSON or YAML to CSV or TSV.
 
 **Sidebar group:** Analysis · **Works offline:** yes · **Needs admin rights:** no
 
@@ -10,6 +10,7 @@
 - You want to know before deploying whether a YAML value such as `NO`, `on`, `08` or `1.10` will be read as a boolean or number by some parsers.
 - An API returned JSON, or someone sent an XML or TOML file, and you need to confirm it is well formed and read it indented.
 - A CSV export will not import because some rows have the wrong number of fields or a broken quote.
+- You need the same data in another format: a YAML file as JSON for an API, a CSV inventory as JSON or YAML for an automation tool, an API's JSON array as CSV for a spreadsheet, or an XML export as JSON.
 
 ## Quick start
 
@@ -18,7 +19,7 @@
 3. The type is detected from the file extension and the content. **type** shows **Auto (YAML)** or similar; pick a type to override it.
 4. Validation runs as you type. Read the badge: **Valid** or **Invalid**, with error and warning counts.
 5. Click an issue to jump to it: the line is selected in the editor and highlighted.
-6. Use **Format** (with **indent**) to pretty-print, **Minify** for JSON or XML, or **convert to** and **Convert** to get YAML, JSON or TOML in an output box.
+6. Use **Format** (with **indent**) to pretty-print, **Minify** for JSON or XML, or **convert to** and **Convert** to get the data in another format in an output box.
 7. **Copy** or **Save as** the result, or **Export** a report of the findings.
 
 ## Inputs and options
@@ -32,10 +33,37 @@
 | indent | Indent for **Format** and **Convert**. Tab is not offered for YAML, which forbids tabs in indentation. | 2 spaces (default), 4 spaces, tab |
 | Format | Pretty-prints in the same format and replaces the editor text. **Undo** restores the previous text. | YAML, JSON, JSON with comments, TOML, XML |
 | Minify | Removes all optional whitespace. | JSON, JSON with comments, XML |
-| convert to / Convert | Converts the data and shows it in an output box with **Use as input**, **Copy** and **Save as**. | YAML to JSON or TOML; JSON to YAML or TOML; TOML to JSON or YAML |
+| convert to / Convert | Converts the data and shows it in an output box with **Use as input**, **Copy** and **Save as**. | See the conversion table below |
+| rows as arrays | CSV and TSV only: each row becomes an array of fields, header row included, instead of an object keyed by the header. | Off |
 | type warnings | YAML: warn on plain values that some parsers read as another type. | On |
 | indent warnings | YAML: warn when the indentation step changes through the file. | On |
 | trailing spaces | Warn on lines that end in spaces or tabs (any format). | Off |
+
+### Conversions
+
+| From | To | How the data maps |
+|---|---|---|
+| YAML, JSON, JSON with comments | JSON, YAML, TOML | Rebuilt from the parsed data (see below). |
+| TOML | JSON, YAML | Rebuilt from the parsed data. |
+| CSV, TSV | JSON, YAML | An array with one object per row, keyed by the header row. All values stay strings, so ZIP codes, serial numbers and port lists with leading zeros are kept. An empty column name becomes `column N`, a repeated one `name_2`; a short row gets null for the missing fields; extra fields get keys `column N`. With **rows as arrays**, an array of arrays. |
+| XML | JSON, YAML | `{"root": ...}`. Attributes become `@name` keys. An element with only text becomes a string (null when empty); with attributes or child elements its text is `#text`. A repeated child element becomes an array; a child that appears once is not an array. All values are strings. Comments, processing instructions and the DOCTYPE are dropped. Nesting is limited to 512 levels. |
+| JSON, JSON with comments, YAML | CSV, TSV | An array of objects gives one row per object, with a header from every key in the order first seen (missing keys are empty cells). An array of arrays is written row by row; an array of plain values becomes one `value` column; a single object becomes one row. Nested objects and arrays are written as compact JSON in their cell. Several YAML documents become one row each. |
+
+CSV output quotes fields that hold a comma (tab for TSV), a quote or a line break. A cell that starts with `=`, `+`, `-`, `@` or a tab and is not a number gets a leading `'`, so a spreadsheet shows it as text instead of running it as a formula (`-5` stays as it is). The note above the output says when this happened.
+
+Example: this JSON
+
+```json
+[{"host": "fw1", "ip": "192.0.2.1", "tags": ["edge"]}, {"host": "sw1", "ip": "192.0.2.2"}]
+```
+
+converts to this CSV:
+
+```
+host,ip,tags
+fw1,192.0.2.1,"[""edge""]"
+sw1,192.0.2.2,
+```
 
 ## Reading the results
 
@@ -109,6 +137,14 @@ Same on macOS, Windows and Linux. Files with Windows line endings (CRLF) are fin
 **"File is not valid UTF-8".** The file uses another encoding (for example Latin-1 or UTF-16). Bad bytes were replaced with the Unicode replacement character; convert the file to UTF-8 for exact results.
 
 **"not valid YAML / JSON / TOML" when clicking Format or Convert.** Formatting needs a valid document. Fix the errors listed first.
+
+**"CSV needs an array of objects or arrays" or "the array mixes objects, arrays and plain values".** CSV is a table. Convert an array whose items are all objects, all arrays or all plain values; for a nested document, pick the array inside it first.
+
+**"line N, column N: quoted field is never closed" or "unexpected character after a closing quote".** Conversion from CSV needs valid quoting. The validation list shows the same problem; fix it first.
+
+**"not well-formed XML ... (line N, column N)".** Fix the XML errors in the list before converting.
+
+**CSV or TSV to TOML is not offered.** TOML must start with a table, and a CSV converts to an array. Convert to JSON or YAML instead.
 
 **"TOML has no null".** A value in the source is null. Replace it or leave the key out before converting to TOML.
 

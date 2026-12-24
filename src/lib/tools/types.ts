@@ -34,6 +34,8 @@ export interface Ipv6Report {
   hostMax: string;
   totalAddresses: string;
   addressType: string;
+  /** Warnings such as a hand-picked ULA Global ID. */
+  notes: string[];
 }
 
 export type SubnetReport = Ipv4Report | Ipv6Report;

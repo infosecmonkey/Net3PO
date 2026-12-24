@@ -123,6 +123,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Wireless/CodeLookup.svelte"),
   },
   {
+    id: "list-tools",
+    icon: "arrow-down-a-z",
+    name: "List Tools",
+    category: "Text",
+    enabled: true,
+    load: () => import("./Text/ListTools.svelte"),
+  },
+  {
     id: "mtu-calculator",
     icon: "ruler",
     name: "MTU Calculator",
@@ -715,6 +723,7 @@ const LAYOUT: { category: string; tools: string[] }[] = [
   { category: "Automation", tools: ["config-templates"] },
   { category: "Systems", tools: ["cron-builder", "permissions", "cert-watch", "event-ids"] },
   { category: "Remote", tools: ["ssh", "serial-console", "sftp", "rdp", "vnc"] },
+  { category: "Text", tools: ["list-tools", "lorem-ipsum"] },
   { category: "Utilities", tools: ["subnet-calculator", "timestamp-converter", "hash-calculator", "mtu-calculator", "regex-builder", "grep-builder", "filter-builder", "mac-vendor", "obfuscator"] },
   { category: "Fortinet", tools: ["forti-builder", "forti-sniffer", "debug-flow", "ipsec-debug", "session-list"] },
   { category: "Cisco", tools: ["cisco-ios-builder", "cisco-ftd-builder"] },
