@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.9
+
+- Subnet Calculator has an IPv6 ULA tab: generate a random fd00::/8 /48 (or use the RFC 4193 SHA-1 method from a MAC), list its /64s from any subnet ID, and open it in the calculator to split. A ULA address in the calculator is flagged when it is in fc00::/8 or its Global ID looks hand-picked (fd00::, fd12:3456:789a:: and similar).
+
 ## 0.4.8
 
 - New Speed Test (Troubleshooting): download, upload, latency, jitter and bufferbloat grade against Cloudflare, OVHcloud and Vultr files, LibreSpeed public servers or M-Lab (with its open-data warning), or your own LibreSpeed, OpenSpeedTest or download URL. Automatic server choice by lowest latency, send-from address, expected speed flags (below 70%), saved history with chart and CSV/JSON export, and repeat schedules.
