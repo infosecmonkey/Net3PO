@@ -142,6 +142,7 @@ use tools::traceroute::commands::{TraceRegistry, trace_method, trace_run, trace_
 use tools::traffic_gen::commands::{
     TrafficRegistry, traffic_generate, traffic_load_pcap, traffic_replay, traffic_stop,
 };
+use tools::ua_parser::commands::{ua_parse, ua_read_file, ua_save_file};
 use tools::vendor_builder::commands::{cisco_ftd_build, cisco_ios_build, panos_build};
 use tools::wake_on_lan::commands::{WolRegistry, wol_check, wol_interfaces, wol_send, wol_stop};
 use tools::whois::commands::whois_lookup;
@@ -432,6 +433,9 @@ pub fn run() {
             hash_compare,
             http_send,
             ioc_extract,
+            ua_parse,
+            ua_read_file,
+            ua_save_file,
             jwt_inspect,
             saml_inspect,
             saml_scan,

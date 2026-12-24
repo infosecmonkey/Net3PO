@@ -37,6 +37,7 @@ export const TARGETS: Target[] = [
   { tool: "timestamp-converter", label: "Timestamp Converter", accepts: ["epoch"] },
   { tool: "obfuscator", label: "Obfuscator", accepts: ["text"] },
   { tool: "ioc-extractor", label: "IOC Extractor", accepts: ["text"] },
+  { tool: "ua-parser", label: "User-Agent Parser", accepts: ["text"] },
   { tool: "encoder-workbench", label: "Encoder Workbench", accepts: ["text"] },
   { tool: "hash-calculator", label: "Hash Calculator", accepts: ["hash", "text"] },
   { tool: "event-ids", label: "Event ID Lookup", accepts: ["text"] },

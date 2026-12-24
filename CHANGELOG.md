@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.9
+
+- New User-Agent Parser (Analysis): browser, engine, OS and device from a User-Agent, with search and AI crawlers, link previews, monitoring, HTTP libraries and security scanners (Nmap, Nuclei, sqlmap, Nikto, ZGrab and more) called out and exploit payloads such as Log4Shell flagged. Reads one string, request headers with Client Hints (real Windows 11 and macOS versions), or combined, JSON and IIS access logs with counts by category, client, OS and device, filters and CSV export. Notes frozen and spoofed strings and how to verify crawlers.
+
 ## 0.4.8
 
 - New Speed Test (Troubleshooting): download, upload, latency, jitter and bufferbloat grade against Cloudflare, OVHcloud and Vultr files, LibreSpeed public servers or M-Lab (with its open-data warning), or your own LibreSpeed, OpenSpeedTest or download URL. Automatic server choice by lowest latency, send-from address, expected speed flags (below 70%), saved history with chart and CSV/JSON export, and repeat schedules.
