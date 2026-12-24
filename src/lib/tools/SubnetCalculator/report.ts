@@ -31,6 +31,7 @@ export function subnetRows(r: SubnetReport): [string, string][] {
     ["Host range", `${r.hostMin} - ${r.hostMax}`],
     ["Total addresses", r.totalAddresses],
     ["Type", r.addressType],
+    ...r.notes.map((n): [string, string] => ["Note", n]),
   ];
 }
 

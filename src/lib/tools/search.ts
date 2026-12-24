@@ -62,7 +62,7 @@ export const KEYWORDS: Record<string, string> = {
   sftp: "sftp remote scp file transfer upload download ssh",
   rdp: "rdp remote desktop windows mstsc",
   vnc: "vnc remote desktop screen",
-  "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard",
+  "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard ula unique local rfc 4193 ipv6 private fd00 generate prefix",
   "timestamp-converter": "timestamp epoch unix time date convert",
   "hash-calculator": "hash md5 sha1 sha256 sha512 checksum",
   "config-templates": "jinja jinja2 j2 template templating config configuration generator render csv yaml json variables bulk mass deploy ansible ipaddr netmask wildcard automation per device",

@@ -5,13 +5,15 @@
   import type { SubnetReport, SplitResult } from "$lib/tools/types";
   import { buildSubnetReport, subnetRows } from "./report";
   import CidrSets from "./CidrSets.svelte";
+  import UlaGenerator from "./UlaGenerator.svelte";
 
-  type Tab = "calculate" | "aggregate" | "compare";
+  type Tab = "calculate" | "aggregate" | "compare" | "ula";
   let tab = $state<Tab>("calculate");
   const TABS: { id: Tab; label: string }[] = [
     { id: "calculate", label: "Calculate and split" },
     { id: "aggregate", label: "Aggregate and overlap" },
     { id: "compare", label: "Compare sets" },
+    { id: "ula", label: "IPv6 ULA" },
   ];
 
   let input = $state("");
@@ -52,6 +54,14 @@
   // Rows for the sipcalc-style grid, built per address family.
   const rows = $derived(report ? subnetRows(report) : []);
 
+  /** Load a prefix from the ULA tab and split it into /64s. */
+  function openInCalculator(prefix: string) {
+    tab = "calculate";
+    input = prefix;
+    splitPrefix = 64;
+    void calculate().then(() => doSplit());
+  }
+
   // Send To: offline, so calculate right away.
   receive("subnet-calculator", (v) => {
     tab = "calculate";
@@ -63,7 +73,7 @@
 <div class="panel">
   <header>
     <h1>Subnet Calculator</h1>
-    <p class="sub">IPv4 and IPv6: calculate and split a network, aggregate an address list and find overlaps, or compare two lists.</p>
+    <p class="sub">IPv4 and IPv6: calculate and split a network, aggregate an address list and find overlaps, compare two lists, or generate an IPv6 unique local prefix.</p>
   </header>
 
   <div class="tabs" role="tablist">
@@ -108,10 +118,10 @@
     <section class="results">
       <table>
         <tbody>
-          {#each rows as [label, value] (label)}
+          {#each rows as [label, value], i (i)}
             <tr>
               <th>{label}</th>
-              <td class="mono">{value}</td>
+              <td class:mono={label !== "Note"} class:warn={label === "Note"}>{value}</td>
             </tr>
           {/each}
         </tbody>
@@ -155,6 +165,7 @@
   </div>
   <div hidden={tab !== "aggregate"}><CidrSets mode="aggregate" /></div>
   <div hidden={tab !== "compare"}><CidrSets mode="compare" /></div>
+  <div hidden={tab !== "ula"}><UlaGenerator onopen={openInCalculator} /></div>
 </div>
 
 <style>
@@ -294,6 +305,10 @@
 
   .mono {
     font-family: var(--mono);
+  }
+
+  .results td.warn {
+    color: #b7791f;
   }
 
   .split {

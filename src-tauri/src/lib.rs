@@ -131,7 +131,7 @@ use tools::ssh::commands::{
     ssh_resize, ssh_secret_delete, ssh_secret_has, ssh_secret_set, ssh_write,
 };
 use tools::subnet_calculator::commands::{
-    cidr_aggregate, cidr_compare, subnet_calculate, subnet_split,
+    cidr_aggregate, cidr_compare, subnet_calculate, subnet_split, ula_generate, ula_subnets,
 };
 use tools::syslog_server::commands::{
     SyslogRegistry, syslog_save, syslog_send, syslog_start, syslog_stop,
@@ -218,6 +218,8 @@ pub fn run() {
             cidr_compare,
             subnet_calculate,
             subnet_split,
+            ula_generate,
+            ula_subnets,
             regex_test,
             regex_replace,
             regex_recipes,
