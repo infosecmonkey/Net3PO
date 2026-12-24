@@ -69,6 +69,7 @@ use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_
 use tools::ldaps_tester::commands::{LdapsRegistry, ldaps_cancel, ldaps_test};
 use tools::list_tools::commands::{list_compare, list_process, list_save_text};
 use tools::lldp::commands::{LldpRegistry, lldp_listen, lldp_read_file, lldp_status, lldp_stop};
+use tools::lorem::commands::lorem_generate;
 use tools::mac_vendor::commands::{
     mac_db_check, mac_db_download, mac_db_info, mac_db_reset, mac_lookup,
 };
@@ -229,6 +230,7 @@ pub fn run() {
             grep_preview,
             mac_lookup,
             mtu_calculate,
+            lorem_generate,
             list_process,
             list_compare,
             list_save_text,

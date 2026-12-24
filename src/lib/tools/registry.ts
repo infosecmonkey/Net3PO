@@ -139,6 +139,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./MtuCalculator/MtuCalculator.svelte"),
   },
   {
+    id: "lorem-ipsum",
+    icon: "pilcrow",
+    name: "Lorem Ipsum",
+    category: "Text",
+    enabled: true,
+    load: () => import("./Text/LoremIpsum.svelte"),
+  },
+  {
     id: "hash-calculator",
     icon: "hash",
     name: "Hash Calculator",
