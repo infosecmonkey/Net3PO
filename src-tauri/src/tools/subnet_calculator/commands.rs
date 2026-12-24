@@ -28,3 +28,20 @@ pub fn cidr_aggregate(text: String) -> super::sets::AggregateResult {
 pub fn cidr_compare(a: String, b: String) -> super::sets::CompareResult {
     super::sets::compare(&a, &b)
 }
+
+/// Generate a ULA /48: random, or the RFC 4193 SHA-1 method when a MAC is
+/// given.
+#[tauri::command]
+pub fn ula_generate(mac: Option<String>) -> Result<super::ula::UlaPrefix, String> {
+    super::ula::generate(mac.as_deref()).map_err(|e| e.to_string())
+}
+
+/// List /64 subnets of a ULA /48 from a hex subnet ID.
+#[tauri::command]
+pub fn ula_subnets(
+    prefix: String,
+    start: String,
+    count: u32,
+) -> Result<super::ula::UlaSubnets, String> {
+    super::ula::subnets(&prefix, &start, count).map_err(|e| e.to_string())
+}

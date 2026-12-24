@@ -440,12 +440,36 @@ pub fn minify(text: &str, format: Format) -> Result<Transformed, FvError> {
     }
 }
 
-/// Parse a data format into JSON values (one per YAML document).
-fn to_data(text: &str, format: Format) -> Result<Vec<Value>, FvError> {
+/// Largest converted output. CSV to JSON repeats every key per row, so the
+/// output can be several times the input.
+pub const MAX_OUTPUT_BYTES: usize = 4 * MAX_INPUT_BYTES;
+
+/// Parse a data format into JSON values (one per YAML document), with notes
+/// on what the conversion changed.
+fn to_data(text: &str, format: Format, arrays: bool) -> Result<(Vec<Value>, Vec<String>), FvError> {
     match format {
-        Format::Yaml => yaml::to_json(text),
-        Format::Json | Format::Jsonc => Ok(vec![json::parse(text, format == Format::Jsonc)?]),
-        Format::Toml => Ok(vec![toml_fmt::to_json(text)?]),
+        Format::Yaml => Ok((yaml::to_json(text)?, vec!["Comments are dropped.".into()])),
+        Format::Json | Format::Jsonc => {
+            let notes = if json::has_comments(text) {
+                vec!["Comments are dropped.".into()]
+            } else {
+                Vec::new()
+            };
+            Ok((vec![json::parse(text, format == Format::Jsonc)?], notes))
+        }
+        Format::Toml => Ok((vec![toml_fmt::to_json(text)?], vec!["Comments are dropped.".into()])),
+        Format::Csv | Format::Tsv => {
+            let delim = (format == Format::Tsv).then_some(b'\t');
+            let (v, notes) = delimited::rows_to_json(delimited::parse_rows(text, delim)?, arrays)?;
+            Ok((vec![v], notes))
+        }
+        Format::Xml => Ok((
+            vec![xml::to_json(text)?],
+            vec![
+                "Attributes are @name, element text is #text when the element also has attributes or children, repeated elements are arrays (a single child is not), and all values are strings. Comments are dropped."
+                    .into(),
+            ],
+        )),
         _ => Err(FvError::Unsupported(format!(
             "conversion from {} is not supported",
             format.label()
@@ -453,15 +477,19 @@ fn to_data(text: &str, format: Format) -> Result<Vec<Value>, FvError> {
     }
 }
 
-/// Convert between YAML, JSON and TOML.
-pub fn convert(text: &str, from: Format, to: Format, indent: u8) -> Result<Transformed, FvError> {
+/// Convert between YAML, JSON and TOML, from CSV, TSV and XML, and to CSV
+/// and TSV. `arrays` makes CSV and TSV rows arrays instead of objects keyed
+/// by the header.
+pub fn convert(
+    text: &str,
+    from: Format,
+    to: Format,
+    indent: u8,
+    arrays: bool,
+) -> Result<Transformed, FvError> {
     check_size(text)?;
     let text = strip_bom(text);
-    let docs = to_data(text, from)?;
-    let mut notes: Vec<String> = Vec::new();
-    if from == Format::Yaml || from == Format::Toml || json::has_comments(text) {
-        notes.push("Comments are dropped.".into());
-    }
+    let (docs, mut notes) = to_data(text, from, arrays)?;
     let out = match to {
         Format::Json => {
             let unit = indent_unit(indent);
@@ -485,6 +513,28 @@ pub fn convert(text: &str, from: Format, to: Format, indent: u8) -> Result<Trans
             }
             toml_fmt::from_json(&docs[0])?
         }
+        Format::Csv | Format::Tsv => {
+            let data = if docs.len() == 1 {
+                docs.into_iter().next().unwrap_or(Value::Null)
+            } else {
+                notes.push(format!(
+                    "{} YAML documents became one row each.",
+                    docs.len()
+                ));
+                Value::Array(docs)
+            };
+            let (rows, more) = delimited::json_to_rows(&data)?;
+            notes.extend(more);
+            let (text, guarded) =
+                delimited::write_rows(&rows, if to == Format::Tsv { b'\t' } else { b',' });
+            if guarded > 0 {
+                notes.push(format!(
+                    "{guarded} cell{} starting with =, +, -, @ or a tab got a leading ' so a spreadsheet shows it as text instead of running it as a formula.",
+                    if guarded == 1 { "" } else { "s" }
+                ));
+            }
+            text
+        }
         _ => {
             return Err(FvError::Unsupported(format!(
                 "conversion to {} is not supported",
@@ -492,6 +542,12 @@ pub fn convert(text: &str, from: Format, to: Format, indent: u8) -> Result<Trans
             )));
         }
     };
+    if out.len() > MAX_OUTPUT_BYTES {
+        return Err(FvError::TooLarge {
+            size: out.len(),
+            limit: MAX_OUTPUT_BYTES,
+        });
+    }
     Ok(Transformed {
         text: out,
         note: (!notes.is_empty()).then(|| notes.join(" ")),
@@ -690,17 +746,24 @@ mod tests {
 
     #[test]
     fn converts_yaml_json_toml() {
-        let out = convert("a: 1\nb: [x, z]\n", Format::Yaml, Format::Json, 2).unwrap();
+        let out = convert("a: 1\nb: [x, z]\n", Format::Yaml, Format::Json, 2, false).unwrap();
         assert_eq!(
             out.text,
             "{\n  \"a\": 1,\n  \"b\": [\n    \"x\",\n    \"z\"\n  ]\n}\n"
         );
-        let back = convert(&out.text, Format::Json, Format::Yaml, 2).unwrap();
+        let back = convert(&out.text, Format::Json, Format::Yaml, 2, false).unwrap();
         assert_eq!(back.text, "a: 1\nb:\n  - x\n  - z\n");
-        let t = convert("a: 1\ns:\n  k: v\n", Format::Yaml, Format::Toml, 2).unwrap();
+        let t = convert("a: 1\ns:\n  k: v\n", Format::Yaml, Format::Toml, 2, false).unwrap();
         assert!(t.text.contains("a = 1"));
         assert!(t.text.contains("[s]"));
-        let j = convert("x = 2\n[t]\ny = \"z\"\n", Format::Toml, Format::Json, 0).unwrap();
+        let j = convert(
+            "x = 2\n[t]\ny = \"z\"\n",
+            Format::Toml,
+            Format::Json,
+            0,
+            false,
+        )
+        .unwrap();
         assert_eq!(
             j.text,
             "{\n\t\"x\": 2,\n\t\"t\": {\n\t\t\"y\": \"z\"\n\t}\n}\n"
@@ -709,16 +772,16 @@ mod tests {
 
     #[test]
     fn multi_doc_yaml_to_json_is_an_array() {
-        let out = convert("a: 1\n---\nb: 2\n", Format::Yaml, Format::Json, 2).unwrap();
+        let out = convert("a: 1\n---\nb: 2\n", Format::Yaml, Format::Json, 2, false).unwrap();
         let v: Value = serde_json::from_str(&out.text).unwrap();
         assert_eq!(v, serde_json::json!([{"a": 1}, {"b": 2}]));
         assert!(out.note.unwrap().contains("2 YAML documents"));
-        assert!(convert("a: 1\n---\nb: 2\n", Format::Yaml, Format::Toml, 2).is_err());
+        assert!(convert("a: 1\n---\nb: 2\n", Format::Yaml, Format::Toml, 2, false).is_err());
     }
 
     #[test]
     fn toml_rejects_null() {
-        let e = convert("{\"a\": null}", Format::Json, Format::Toml, 2).unwrap_err();
+        let e = convert("{\"a\": null}", Format::Json, Format::Toml, 2, false).unwrap_err();
         assert!(e.to_string().contains("null"));
     }
 
@@ -735,8 +798,42 @@ mod tests {
     }
 
     #[test]
+    fn converts_csv_xml_and_to_csv() {
+        let j = convert("host,port\nfw1,443\n", Format::Csv, Format::Json, 2, false).unwrap();
+        assert!(j.text.contains("\"host\": \"fw1\""));
+        assert!(j.note.unwrap().contains("strings"));
+        let a = convert("host\tport\nfw1\t443\n", Format::Tsv, Format::Json, 0, true).unwrap();
+        assert!(a.text.contains("\"port\""));
+        let y = convert("host,port\nfw1,443\n", Format::Csv, Format::Yaml, 2, false).unwrap();
+        assert!(y.text.contains("host: fw1"));
+        let c = convert(
+            "[{\"a\":1,\"b\":\"x,y\"}]",
+            Format::Json,
+            Format::Csv,
+            2,
+            false,
+        )
+        .unwrap();
+        assert_eq!(c.text, "a,b\n1,\"x,y\"\n");
+        assert!(c.note.is_none());
+        let t = convert("- a: 1\n- a: 2\n", Format::Yaml, Format::Tsv, 2, false).unwrap();
+        assert_eq!(t.text, "a\n1\n2\n");
+        let x = convert(
+            "<r><i>1</i><i>2</i></r>",
+            Format::Xml,
+            Format::Json,
+            2,
+            false,
+        )
+        .unwrap();
+        assert!(x.text.contains("\"i\": ["));
+        assert!(convert("a,b\n1,2\n", Format::Csv, Format::Toml, 2, false).is_err());
+        assert!(convert("a,b\n\"1,2\n", Format::Csv, Format::Json, 2, false).is_err());
+    }
+
+    #[test]
     fn invalid_source_does_not_convert() {
-        assert!(convert("a: [1, 2", Format::Yaml, Format::Json, 2).is_err());
+        assert!(convert("a: [1, 2", Format::Yaml, Format::Json, 2, false).is_err());
         assert!(format_text("{\"a\":", Format::Json, 2).is_err());
     }
 }

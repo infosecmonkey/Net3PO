@@ -1,6 +1,6 @@
 # Subnet Calculator
 
-> Calculate and split IPv4 and IPv6 networks, aggregate an address list into the fewest exact prefixes, find overlaps, and compare two address lists.
+> Calculate and split IPv4 and IPv6 networks, aggregate an address list into the fewest exact prefixes, find overlaps, compare two address lists, and generate an IPv6 unique local (ULA) prefix.
 
 **Sidebar group:** Utilities · **Works offline:** yes · **Needs admin rights:** no
 
@@ -10,6 +10,7 @@
 - Carve a block into equal subnets, for example a /24 into /26s for a site plan.
 - Collapse a messy list of addresses, ranges and prefixes from a firewall object group into a clean prefix list, and spot duplicates or nested entries.
 - Compare two lists (old and new object group, or two devices' allow lists) to see what is only in one, only in the other, and in both.
+- Pick a private IPv6 prefix for a lab, a site or an internal network (a ULA /48) and plan its /64s, or check that an existing ULA prefix was generated rather than typed by hand.
 
 ## Quick start
 
@@ -19,7 +20,8 @@
 4. To split it, set **Split into /** to the new prefix length, for example `26`, and click **Split**.
 5. For a list of addresses, switch to **Aggregate and overlap**, paste the list and click **Aggregate**.
 6. To compare two lists, switch to **Compare sets**, paste one list into **Set A** and the other into **Set B**, and click **Compare**.
-7. Use **Export** to save the result or add it to a project.
+7. For a private IPv6 prefix, switch to **IPv6 ULA** and click **Generate ULA**. Copy the /48, list its /64s, or click **Open in calculator** to split it there.
+8. Use **Export** to save the result or add it to a project.
 
 ## Inputs and options
 
@@ -49,6 +51,18 @@ IPv6 accepts only a prefix length, not a netmask.
 | Set B | Second list. | Same formats as Aggregate. |
 | Compare | Computes only in A, only in B, and in both. | |
 
+### IPv6 ULA
+
+| Field | What it means | Default / accepted values |
+|---|---|---|
+| MAC | Optional. With a MAC, the Global ID is made with the method in RFC 4193 section 3.2.2: SHA-1 of the current time (64-bit NTP format) and an EUI-64 built from the MAC, keeping the low 40 bits. Without one, the 40 bits come from the operating system's random source, which section 3.2.2 also allows. | Empty. `00:1a:2b:3c:4d:5e`, `00-1A-2B-3C-4D-5E`, `001a.2b3c.4d5e` or 12 hex digits. |
+| Generate ULA | Makes a new /48 in fd00::/8, fills it into the prefix box and lists its first /64s. Each click gives a different prefix. | |
+| Prefix box | The /48 to list. Filled by Generate ULA, or paste an existing ULA prefix or any address inside it. | Empty. Must be in fc00::/7. |
+| first subnet ID | Subnet ID (the fourth group, hex) of the first /64 listed. | Empty means 0. 0 to ffff. |
+| count | How many /64s to list. | Empty means 16. 1 to 4,096; the list also stops at ffff. |
+| List /64s | Lists the /64s. Enter in the prefix box does the same. | |
+| Open in calculator | Loads the prefix into **Calculate and split**, sets **Split into /** to 64 and splits it. | |
+
 ## Reading the results
 
 ### Calculate
@@ -62,6 +76,15 @@ A /31 is treated as a point-to-point link (RFC 3021): both addresses are usable,
 Example: `198.51.100.77/27` gives Network `198.51.100.64/27`, Netmask `255.255.255.224 (0xffffffe0)`, Wildcard `0.0.0.31`, Broadcast `198.51.100.95`, Host range `198.51.100.65 - 198.51.100.94`, Usable hosts 30, Total addresses 32, Class C, Type Documentation (RFC 5737).
 
 For IPv6 the grid shows: **Address** (compressed), **Expanded**, **Network**, **Network (expanded)**, **Host range** (first and last address, expanded), **Total addresses** (exact, up to 2^128) and **Type** (Unspecified, Loopback, Multicast, Link-local (fe80::/10), Unique local (fc00::/7), Global unicast or Reserved).
+
+For a unique local address a **Note** row (amber) appears when:
+
+- The address is in fc00::/8. That half of fc00::/7 has the L bit set to 0 and no assignment method defined; locally generated prefixes use fd00::/8.
+- The Global ID looks hand-picked rather than random: all zeros (`fd00::/48`), one byte repeated, three zero bytes in a row, counting digits (`fd12:3456:789a::/48`, `fd01:2345:6789::/48`) or a familiar hex word such as `dead`, `beef` or `cafe`. RFC 4193 asks for a random Global ID so that two networks joined later (a merger, a VPN to a partner) do not overlap. The check is a hint: a real random ID matches a familiar word about once in a thousand.
+
+### IPv6 ULA
+
+The card shows the **/48** with a Copy button, the 40-bit **Global ID** in hex and the **Method** used. The list shows each /64 with its subnet ID, and **Copy all** copies the prefixes one per line. Example: Global ID `3c91e27a04` gives `fd3c:91e2:7a04::/48`, and subnet ID `0100` is `fd3c:91e2:7a04:100::/64`.
 
 ### Split
 
@@ -134,6 +157,12 @@ See [Projects and notes](../projects-and-notes.md).
 Same on macOS, Windows and Linux.
 
 ## Troubleshooting
+
+**"... is not a unique local address (fc00::/7)".** The prefix box on the IPv6 ULA tab holds a global or other address. Generate a ULA or paste one that starts with fd.
+
+**"'...' is not a subnet ID: use hex from 0 to ffff".** **first subnet ID** must be 1 to 4 hex digits.
+
+**"'...' is not a MAC address".** Leave MAC empty for a random prefix, or enter 12 hex digits.
 
 **"enter an address, for example 10.1.1.0/24 or 2001:db8::/48".** The address box is empty.
 

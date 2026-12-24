@@ -89,6 +89,8 @@ pub struct Ipv6Report {
     /// Decimal string because the count can be up to 2^128.
     pub total_addresses: String,
     pub address_type: String,
+    /// Warnings about the address, such as a hand-picked ULA Global ID.
+    pub notes: Vec<String>,
 }
 
 /// One subnet produced by a split.
@@ -308,6 +310,7 @@ fn analyze_ipv6(addr: Ipv6Addr, prefix: u32) -> Ipv6Report {
         host_max: ipv6_expanded(Ipv6Addr::from(last)),
         total_addresses: pow2_string(128 - prefix),
         address_type: ipv6_type(addr).to_string(),
+        notes: super::ula::notes(addr),
     }
 }
 
