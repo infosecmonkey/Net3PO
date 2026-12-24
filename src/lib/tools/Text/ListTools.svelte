@@ -52,6 +52,14 @@
   const s = $state<Settings>(load());
   $effect(() => localStorage.setItem(KEY, JSON.stringify($state.snapshot(s))));
 
+  /** Quick conversions: a column becomes `a, b, c`, and back. */
+  function toOneLine() {
+    Object.assign(s, { split: "newline", join: "commaSpace", trim: true, dropBlank: true, count: false });
+  }
+  function toLines() {
+    Object.assign(s, { split: "comma", join: "newline", trim: true, dropBlank: true, count: false });
+  }
+
   let seed = $state(Math.floor(Math.random() * 2 ** 32));
   let result = $state<Processed | null>(null);
   let compared = $state<Compared | null>(null);
@@ -176,6 +184,10 @@
     </label>
     {#if s.split === "custom"}
       <label class="wl-field"><span>Custom delimiter</span><input class="mono short" bind:value={s.splitCustom} placeholder="e.g. :: or \t" spellcheck="false" /></label>
+    {/if}
+    {#if lists.mode === "process"}
+      <button class="btn" title="Split on new lines, join with a comma and a space" onclick={() => toOneLine()}>List to one line</button>
+      <button class="btn" title="Split on commas, one item per line" onclick={() => toLines()}>One line to list</button>
     {/if}
     <span class="grow"></span>
     {#if note}<span class="muted small">{note}</span>{/if}

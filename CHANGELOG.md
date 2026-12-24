@@ -7,7 +7,7 @@ update dialog.
 
 ## 0.4.9
 
-- New List Tools (new Text group): sort a list A to Z, naturally (port2 before port10), by number, length or IP address and prefix, reverse or shuffle it, remove duplicates and blank lines, count occurrences, change case, add a prefix, suffix or quotes, split and join on any delimiter, and compare two lists (only in A, only in B, in both).
+- New List Tools (new Text group): turn a column into one comma-separated line and back in one click, sort a list A to Z, naturally (port2 before port10), by number, length or IP address and prefix, reverse or shuffle it, remove duplicates and blank lines, count occurrences, change case, add a prefix, suffix or quotes, split and join on any delimiter, and compare two lists (only in A, only in B, in both).
 
 ## 0.4.8
 

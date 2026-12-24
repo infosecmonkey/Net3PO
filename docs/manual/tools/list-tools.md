@@ -18,12 +18,14 @@
 2. Paste a list into **Input**, one item per line. If the items are separated by something else, pick it in **Split on**.
 3. Tick the clean-up steps you want and pick a **Sort**. The output updates as you type.
 4. Click **Copy**, **Save as**, or **Use as input** to apply more steps to the result.
-5. To compare, click **Compare two lists**, paste into **List A** and **List B**, and read **Only in A**, **Only in B** and **In both**.
+5. To turn a column into one line such as `a, b, c`, click **List to one line**. To turn `a, b, c` back into one item per line, click **One line to list**. Both only change **Split on** and **Join output with**, so you can still sort or dedupe on the way.
+6. To compare, click **Compare two lists**, paste into **List A** and **List B**, and read **Only in A**, **Only in B** and **In both**.
 
 ## Inputs and options
 
 | Field | What it means | Default / accepted values |
 |---|---|---|
+| List to one line / One line to list | Quick settings: split on new lines and join with a comma and a space, or split on commas and join with new lines. Trim and Remove blank lines are turned on. | |
 | Split on | What separates the items. Comma, semicolon, tab, pipe and custom also split on line breaks, so several lines of comma lists work. **Spaces** splits on any run of spaces, tabs and line breaks. | New line. A custom delimiter can use `\t` for tab and `\n` for a line break. |
 | Trim spaces | Removes spaces and tabs at both ends of each item. | On |
 | Remove blank lines | Drops empty items (or items that are only spaces). | On |
