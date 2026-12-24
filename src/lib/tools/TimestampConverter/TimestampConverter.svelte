@@ -6,18 +6,20 @@
   import { invoke } from "@tauri-apps/api/core";
   import ExportMenu from "$lib/components/ExportMenu.svelte";
   import { buildTimestampReport } from "./report";
-  import { groupZones, visibleRows, type TsConversion } from "./types";
+  import { visibleRows, type TsConversion } from "./types";
+  import { localZone, zones, zoneGroups } from "./zones";
+  import { ui, type Tab } from "./state.svelte";
+  import BetweenTab from "./BetweenTab.svelte";
+  import DurationTab from "./DurationTab.svelte";
+  import MeetingTab from "./MeetingTab.svelte";
 
-  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const zones: string[] = (() => {
-    try {
-      const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
-      return Array.from(new Set(["UTC", localZone, ...list]));
-    } catch {
-      return ["UTC", localZone];
-    }
-  })();
-  const zoneGroups = groupZones(zones.filter((z) => z !== "UTC" && z !== localZone));
+  const TABS: { id: Tab; label: string }[] = [
+    { id: "convert", label: "Convert" },
+    { id: "between", label: "Between" },
+    { id: "duration", label: "Duration" },
+    { id: "meeting", label: "Meeting grid" },
+  ];
+
 
   const ZONE_KEY = "net3po.timestamp.zone";
   function savedZone(): string {
@@ -96,6 +98,7 @@
 
   // Send To: offline, so convert right away.
   receive("timestamp-converter", (v) => {
+    ui.tab = "convert";
     input = v.value;
     void convert();
   });
@@ -106,9 +109,24 @@
     <h1>Timestamp Converter</h1>
     <p class="sub">
       Unix seconds, milliseconds, microseconds or nanoseconds, Windows FILETIME and AD timestamps,
-      LDAP generalized time, ISO 8601, RFC 2822 and syslog dates, and date math from now or from a timestamp. Offline.
+      LDAP generalized time, ISO 8601, RFC 2822 and syslog dates, and date math from now or from a timestamp. Time
+      between two dates, durations in every notation, and a meeting grid across time zones. Offline.
     </p>
   </header>
+
+  <div class="tabs" role="tablist">
+    {#each TABS as t (t.id)}
+      <button role="tab" aria-selected={ui.tab === t.id} class:active={ui.tab === t.id} onclick={() => (ui.tab = t.id)}>{t.label}</button>
+    {/each}
+  </div>
+
+  {#if ui.tab === "between"}
+    <BetweenTab />
+  {:else if ui.tab === "duration"}
+    <DurationTab />
+  {:else if ui.tab === "meeting"}
+    <MeetingTab />
+  {:else}
 
   <div class="row">
     <input class="mono grow" bind:value={input} oninput={changed} spellcheck="false" autocapitalize="off" placeholder="paste a timestamp" aria-label="Timestamp" />
@@ -185,12 +203,13 @@
       </details>
     {/if}
   {/if}
+{/if}
 </div>
 
 <style>
   .panel {
     padding: 1.5rem 2rem;
-    max-width: 900px;
+    max-width: 1150px;
   }
 
   header h1 {
@@ -204,7 +223,7 @@
     font-size: 0.85rem;
   }
 
-  .row {
+  .panel :global(.row) {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -212,8 +231,8 @@
     flex-wrap: wrap;
   }
 
-  input,
-  select {
+  .panel :global(input),
+  .panel :global(select) {
     box-sizing: border-box;
     background: var(--input-bg);
     border: 1px solid var(--border);
@@ -223,22 +242,22 @@
     font-size: 0.9rem;
   }
 
-  input:focus,
-  select:focus {
+  .panel :global(input:focus),
+  .panel :global(select:focus) {
     outline: none;
     border-color: var(--accent);
   }
 
-  .grow {
+  .panel :global(.grow) {
     flex: 1;
     min-width: 0;
   }
 
-  .mono {
+  .panel :global(.mono) {
     font-family: var(--mono);
   }
 
-  .zone {
+  .panel :global(.zone) {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -246,31 +265,31 @@
     color: var(--muted);
   }
 
-  .zone select {
+  .panel :global(.zone) :global(select) {
     max-width: 20rem;
     font-size: 0.82rem;
     padding: 0.35rem 0.5rem;
   }
 
-  .spacer {
+  .panel :global(.spacer) {
     flex: 1;
   }
 
-  .math select {
+  .panel :global(.math) :global(select) {
     font-size: 0.85rem;
     padding: 0.4rem 0.5rem;
   }
 
-  .amount {
+  .panel :global(.amount) {
     width: 6rem;
   }
 
-  .hint {
+  .panel :global(.hint) {
     font-size: 0.76rem;
     color: var(--muted);
   }
 
-  .second {
+  .panel :global(.second) {
     background: var(--input-bg);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -280,7 +299,7 @@
     cursor: pointer;
   }
 
-  .link {
+  .panel :global(.link) {
     background: none;
     border: none;
     color: var(--accent);
@@ -289,7 +308,7 @@
     padding: 0;
   }
 
-  .error {
+  .panel :global(.error) {
     background: var(--error-bg);
     border: 1px solid var(--error-border);
     color: var(--error-fg);
@@ -298,31 +317,31 @@
     font-size: 0.82rem;
   }
 
-  .card {
+  .panel :global(.card) {
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 0.7rem 0.9rem;
     margin-bottom: 0.7rem;
   }
 
-  .head {
+  .panel :global(.head) {
     font-size: 0.86rem;
     margin-bottom: 0.4rem;
   }
 
-  .note {
+  .panel :global(.note) {
     border-left: 3px solid #b7791f;
     padding: 0.2rem 0.6rem;
     font-size: 0.8rem;
     margin: 0.3rem 0;
   }
 
-  table {
+  .panel :global(table) {
     border-collapse: collapse;
     width: 100%;
   }
 
-  th {
+  .panel :global(th) {
     text-align: left;
     font-weight: 500;
     color: var(--muted);
@@ -332,19 +351,19 @@
     width: 1%;
   }
 
-  td {
+  .panel :global(td) {
     font-size: 0.84rem;
     padding: 0.22rem 0;
   }
 
-  td:last-child {
+  .panel :global(td:last-child) {
     text-align: right;
     width: 1%;
     white-space: nowrap;
     padding-left: 0.6rem;
   }
 
-  .mini {
+  .panel :global(.mini) {
     white-space: nowrap;
     background: var(--input-bg);
     border: 1px solid var(--border);
@@ -355,13 +374,40 @@
     cursor: pointer;
   }
 
-  summary {
+  .panel :global(summary) {
     font-size: 0.8rem;
     color: var(--muted);
     cursor: pointer;
   }
 
-  .others td {
+  .panel :global(.others) :global(td) {
     color: var(--muted);
+  }
+
+  .panel :global(.muted) {
+    color: var(--muted);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .tabs button {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 0.4rem 0.8rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .tabs button.active {
+    color: var(--fg);
+    border-bottom-color: var(--accent);
   }
 </style>

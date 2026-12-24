@@ -1,6 +1,6 @@
 # Timestamp Converter
 
-> Paste a timestamp from a log, AD attribute or packet and see it in UTC, a chosen time zone, this computer's zone and every other common format.
+> Paste a timestamp from a log, AD attribute or packet and see it in UTC, a chosen time zone, this computer's zone and every other common format. Also: time between two dates, durations in every notation, and a meeting grid across time zones.
 
 **Sidebar group:** Utilities · **Works offline:** yes · **Needs admin rights:** no
 
@@ -11,6 +11,9 @@
 - Line up events from devices that log in different zones, or in syslog format with no year.
 - Check what a local time means around a daylight saving change.
 - Work out a date some days, weeks or months from now or from a given time: a certificate or password expiry, a retention cut-off, a change window.
+- Find how long an outage lasted, how old a certificate or account is, or how many business days are left before a deadline (**Between** tab).
+- Read an uptime or elapsed time from `ps`, PowerShell or a log (`2-04:13:07`, `1.02:03:04`, `PT5M30S`) and convert it, or add up a list of call or job durations (**Duration** tab).
+- Find an hour that works for people in several time zones (**Meeting grid** tab).
 
 ## Quick start
 
@@ -42,6 +45,55 @@ Accepted input formats:
 - **RFC 2822** (email headers): `Sat, 14 Nov 2026 15:00:00 +0000`.
 - **Date math**: `now`, `90 days ago`, `in 3 months`, `6 weeks from now`, `2 years before now`, `now - 36h`, `+1y2mo`, `2 weeks before 2026-12-01`, `<any timestamp above> + 30 days`. Several terms can be combined (`1 year 2 weeks ago`), and an expression can be the base of another (`1794614400 + 1d + 2h`). Units: `s`/seconds, `m`/`min`/minutes, `h`/hours, `d`/days, `w`/weeks, `mo`/months, `y`/years (`m` is minutes; months are `mo`). Days, weeks, months and years are calendar units in the **Show in** zone: one day later is the same wall-clock time even across a DST change, and a month after January 31 is the last day of February (noted). Hours, minutes and seconds are exact.
 - **Syslog dates**: RFC 3164 `Nov 14 09:34:50` (no year) and device style `Nov 14 2026 09:34:50.123`, optionally followed by `UTC`, `GMT`, `Z` or an offset like `+01:00`.
+
+## Between, Duration and Meeting grid tabs
+
+The tabs at the top switch between the converter and three related tools. Inputs are kept while you switch tabs or tools.
+
+### Between
+
+1. Type or paste a **From** and a **To** time. Both accept everything the converter accepts, including date math such as `30 days ago` and `in 6 months`. **Now** fills in the current time.
+2. Pick the zone used for times without an offset and for calendar math. It defaults to this computer's zone.
+3. Read the calendar difference at the top, then the exact elapsed time in days, hours, minutes, seconds, `HH:MM:SS` and ISO 8601.
+
+| Result | What it means |
+|---|---|
+| Calendar | Years, months, days, hours, minutes and seconds, counted on the calendar in the chosen zone. |
+| Weeks | The exact elapsed time with weeks as the largest unit. |
+| Business days (Mon to Fri) | Monday to Friday dates from the From date up to the To date: the start day is counted, the end day is not. Holidays are not known. Turn off with **Business days**. |
+| Days, Hours, Minutes, Seconds | Exact elapsed time in one unit, with decimals. |
+| Clock changes | Each DST or offset change in the chosen zone between the two times (the first 20 are listed). When the clocks moved, a note gives both the wall-clock difference and the elapsed time, which differ by the change. |
+
+If **To** is before **From**, the figures are the distance back in time and a note says so. **⇄** swaps the two.
+
+### Duration
+
+Type a length in any of these forms. The tool shows it in all of them.
+
+| Input | Example | Read as |
+|---|---|---|
+| Bare number | `93784`, `2.5` | Seconds |
+| Units | `1d 2h 3m 4s`, `1.5h`, `90min`, `500ms`, `2 hours, 30 minutes` | `ns`, `us`, `ms`, `s`, `m` (minutes), `h`, `d`, `w` and the words. Decimals allowed. |
+| Clock | `26:03:04`, `00:00:01.250` | Hours are not limited to 24 |
+| Two-part clock | `05:30` | Minutes and seconds, as `ps` and media players write them. A note says so; write `00:05:30` style with three parts for hours. |
+| ps / Slurm | `2-04:13:07` | Days, then HH:MM:SS |
+| .NET TimeSpan | `1.02:03:04.5000000` | As PowerShell's `(Get-Date) - $start` prints it |
+| Days and clock | `1d 02:03:04`, `1 day 02:03:04` | |
+| ISO 8601 | `P1DT2H3M4S`, `PT0.5S`, `P2W` | Weeks, days, hours, minutes and seconds |
+
+A leading `-` makes the duration negative. Months and years are refused because their length depends on the date: use **Between** with two dates instead. The largest duration accepted is 1,000,000,000,000 seconds.
+
+**Sum**: put one duration per line, in any mix of forms. The total and average update as you type. Blank lines and lines starting with `#` are skipped, and lines that cannot be read are listed with the reason and left out of the total. Up to 5,000 lines.
+
+### Meeting grid
+
+1. The grid starts with this computer's zone and UTC. Add zones with **add a time zone** (up to 12) and remove them with **×**. Your zones and working hours are remembered.
+2. The first zone is the reference: the **Date** and the overlap times are in that zone. Click another zone's name to make it the reference.
+3. Set **Working hours** (default 09:00 to 17:00; an end earlier than the start means an overnight shift) and **Monday to Friday only**.
+4. Read the summary line, for example `Everyone in working hours: 09:00 to 12:00 (3 hours) America/New_York`. Shaded cells are working hours; green cells are hours when everyone is working. `+1` or `-1` marks the next or previous day.
+5. Click any hour to copy that time in every zone, one line per zone, ready for an invitation.
+
+Each column is one hour from midnight in the reference zone, so zones with a 30 or 45 minute offset show times such as `05:30`. On a day with a clock change in the reference zone, a note says the day has 23 or 25 hours.
 
 ## Reading the results
 
@@ -124,6 +176,12 @@ The **Show in** list comes from the system's time zone list, so it can differ sl
 **"not a hex number".** The text after `0x` contains non-hex characters.
 
 **"input longer than 200 characters".** Paste only the timestamp, not the whole log line.
+
+**"months and years have no fixed length; use the Between tab with two dates".** The Duration tab only takes fixed-length units. Put the two dates in **Between**.
+
+**"minutes and seconds must be below 60".** In a clock form, only the first part may be 60 or more (`90:00:00` is fine, `1:75:00` is not).
+
+**"From: ..." or "To: ..." in the Between tab.** That end could not be read; the rest of the message is the converter's error for it.
 
 **The result is a day or hours off.** The input probably had no zone and was read in the **Show in** zone. Check the note on the card and set the zone the device logs in.
 

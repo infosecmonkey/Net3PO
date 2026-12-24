@@ -63,7 +63,7 @@ export const KEYWORDS: Record<string, string> = {
   rdp: "rdp remote desktop windows mstsc",
   vnc: "vnc remote desktop screen",
   "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard",
-  "timestamp-converter": "timestamp epoch unix time date convert",
+  "timestamp-converter": "timestamp epoch unix time date convert duration elapsed time between dates difference days between business days working days age uptime hh:mm:ss iso 8601 timespan sum durations add times meeting planner world clock time zone converter overlap",
   "hash-calculator": "hash md5 sha1 sha256 sha512 checksum",
   "config-templates": "jinja jinja2 j2 template templating config configuration generator render csv yaml json variables bulk mass deploy ansible ipaddr netmask wildcard automation per device",
   "cidr-planner": "cloud cidr planner vpc vnet vcn subnet subnetting aws azure gcp google oracle oci availability zone az ip address plan terraform reserved addresses ipam tier carve",

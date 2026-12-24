@@ -5,6 +5,10 @@ build fails if the section is missing. Keep entries short: one line per
 change, written for the people using the app. They are shown in the app's
 update dialog.
 
+## 0.4.9
+
+- Timestamp Converter has three new tabs. Between: the time between two dates as a calendar difference, exact days, hours, minutes and seconds, weeks and Monday to Friday days, with any clock changes in between. Duration: read and write `1d 2h 3m 4s`, `26:03:04`, ps `2-04:13:07`, .NET `1.02:03:04`, ISO 8601 `P1DT2H` and decimal hours, and add up a list of durations. Meeting grid: the same hours side by side in up to 12 time zones with working hours and the overlap marked; click an hour to copy it in every zone.
+
 ## 0.4.8
 
 - New Speed Test (Troubleshooting): download, upload, latency, jitter and bufferbloat grade against Cloudflare, OVHcloud and Vultr files, LibreSpeed public servers or M-Lab (with its open-data warning), or your own LibreSpeed, OpenSpeedTest or download URL. Automatic server choice by lowest latency, send-from address, expected speed flags (below 70%), saved history with chart and CSV/JSON export, and repeat schedules.
