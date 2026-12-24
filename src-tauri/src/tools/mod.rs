@@ -34,6 +34,7 @@ pub mod iperf;
 pub mod ipsec_debug;
 pub mod jwt_saml;
 pub mod ldaps_tester;
+pub mod list_tools;
 pub mod lldp;
 pub mod lorem;
 pub mod mac_vendor;

@@ -67,6 +67,7 @@ use tools::iperf::commands::{IperfRegistry, iperf_client, iperf_detect, iperf_se
 use tools::ipsec_debug::commands::{ipsec_debug_analyze, ipsec_debug_read_file};
 use tools::jwt_saml::commands::{jwt_inspect, saml_inspect, saml_read_file, saml_scan};
 use tools::ldaps_tester::commands::{LdapsRegistry, ldaps_cancel, ldaps_test};
+use tools::list_tools::commands::{list_compare, list_process, list_save_text};
 use tools::lldp::commands::{LldpRegistry, lldp_listen, lldp_read_file, lldp_status, lldp_stop};
 use tools::lorem::commands::lorem_generate;
 use tools::mac_vendor::commands::{
@@ -131,13 +132,15 @@ use tools::ssh::commands::{
     ssh_resize, ssh_secret_delete, ssh_secret_has, ssh_secret_set, ssh_write,
 };
 use tools::subnet_calculator::commands::{
-    cidr_aggregate, cidr_compare, subnet_calculate, subnet_split,
+    cidr_aggregate, cidr_compare, subnet_calculate, subnet_split, ula_generate, ula_subnets,
 };
 use tools::syslog_server::commands::{
     SyslogRegistry, syslog_save, syslog_send, syslog_start, syslog_stop,
 };
 use tools::tftp_server::commands::{TftpRegistry, tftp_start, tftp_stop};
-use tools::timestamp::commands::{ts_convert, ts_now};
+use tools::timestamp::commands::{
+    ts_between, ts_convert, ts_duration, ts_duration_sum, ts_meeting, ts_now,
+};
 use tools::tls_inspector::commands::{tls_decode, tls_decode_file, tls_inspect, tls_test_suites};
 use tools::traceroute::commands::{TraceRegistry, trace_method, trace_run, trace_stop};
 use tools::traffic_gen::commands::{
@@ -218,6 +221,8 @@ pub fn run() {
             cidr_compare,
             subnet_calculate,
             subnet_split,
+            ula_generate,
+            ula_subnets,
             regex_test,
             regex_replace,
             regex_recipes,
@@ -226,6 +231,9 @@ pub fn run() {
             mac_lookup,
             mtu_calculate,
             lorem_generate,
+            list_process,
+            list_compare,
+            list_save_text,
             ntp_check,
             pcap_open,
             pcap_cancel,
@@ -466,6 +474,10 @@ pub fn run() {
             snap_import_file,
             ts_convert,
             ts_now,
+            ts_between,
+            ts_duration,
+            ts_duration_sum,
+            ts_meeting,
             tls_decode,
             tls_decode_file,
             tls_inspect,

@@ -39,6 +39,7 @@ Windows and Linux.
 **App:** [Settings](tools/settings.md)
 
 **Text:** [Lorem Ipsum](tools/lorem-ipsum.md)
+**Text:** [List Tools](tools/list-tools.md)
 
 **Utilities:** [Subnet Calculator](tools/subnet-calculator.md) · [Timestamp Converter](tools/timestamp-converter.md) · [Hash Calculator](tools/hash-calculator.md) · [MTU Calculator](tools/mtu-calculator.md) · [Regex Builder](tools/regex-builder.md) · [Grep Builder](tools/grep-builder.md) · [Packet Filter Builder](tools/filter-builder.md) · [MAC Vendor Lookup](tools/mac-vendor.md) · [Obfuscator](tools/obfuscator.md)
 

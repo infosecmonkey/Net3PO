@@ -114,6 +114,13 @@ fn reading(label: &str, ts: Timestamp, tz: &TimeZone, zone: &str, notes: Vec<Str
     }
 }
 
+impl Reading {
+    /// The instant this reading stands for.
+    pub(crate) fn instant(&self) -> Timestamp {
+        self.instant
+    }
+}
+
 /// Every numeric reading that is a valid instant.
 fn numeric(n: i128, tz: &TimeZone, zone: &str) -> Vec<Reading> {
     let mut out = Vec::new();

@@ -23,3 +23,38 @@ fn local_too(c: Conversion, local: Option<String>) -> Conversion {
         None => c,
     }
 }
+
+/// Time between two timestamps, read like the converter's input.
+#[tauri::command]
+pub fn ts_between(
+    from: String,
+    to: String,
+    zone: String,
+    business: bool,
+) -> Result<super::between::Between, String> {
+    super::between::between(&from, &to, &zone, business, Timestamp::now())
+}
+
+/// One duration in every notation.
+#[tauri::command]
+pub fn ts_duration(input: String) -> Result<super::duration::DurationOut, String> {
+    super::duration::convert(&input)
+}
+
+/// Total and average of one duration per line.
+#[tauri::command]
+pub fn ts_duration_sum(text: String) -> Result<super::duration::SumOut, String> {
+    super::duration::sum(&text)
+}
+
+/// The meeting grid for `date` across `zones`.
+#[tauri::command]
+pub fn ts_meeting(
+    date: String,
+    zones: Vec<String>,
+    work_start: u8,
+    work_end: u8,
+    weekdays_only: bool,
+) -> Result<super::meeting::Meeting, String> {
+    super::meeting::meeting(&date, &zones, work_start, work_end, weekdays_only)
+}

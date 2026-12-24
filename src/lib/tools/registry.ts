@@ -123,6 +123,14 @@ const TOOLS: ToolDef[] = [
     load: () => import("./Wireless/CodeLookup.svelte"),
   },
   {
+    id: "list-tools",
+    icon: "arrow-down-a-z",
+    name: "List Tools",
+    category: "Text",
+    enabled: true,
+    load: () => import("./Text/ListTools.svelte"),
+  },
+  {
     id: "mtu-calculator",
     icon: "ruler",
     name: "MTU Calculator",
