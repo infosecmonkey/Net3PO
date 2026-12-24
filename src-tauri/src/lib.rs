@@ -137,7 +137,9 @@ use tools::syslog_server::commands::{
     SyslogRegistry, syslog_save, syslog_send, syslog_start, syslog_stop,
 };
 use tools::tftp_server::commands::{TftpRegistry, tftp_start, tftp_stop};
-use tools::timestamp::commands::{ts_convert, ts_now};
+use tools::timestamp::commands::{
+    ts_between, ts_convert, ts_duration, ts_duration_sum, ts_meeting, ts_now,
+};
 use tools::tls_inspector::commands::{tls_decode, tls_decode_file, tls_inspect, tls_test_suites};
 use tools::traceroute::commands::{TraceRegistry, trace_method, trace_run, trace_stop};
 use tools::traffic_gen::commands::{
@@ -470,6 +472,10 @@ pub fn run() {
             snap_import_file,
             ts_convert,
             ts_now,
+            ts_between,
+            ts_duration,
+            ts_duration_sum,
+            ts_meeting,
             tls_decode,
             tls_decode_file,
             tls_inspect,
