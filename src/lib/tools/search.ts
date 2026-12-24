@@ -64,10 +64,7 @@ export const KEYWORDS: Record<string, string> = {
   vnc: "vnc remote desktop screen",
   "timestamp-converter": "timestamp epoch unix time date convert duration elapsed time between dates difference days between business days working days age uptime hh:mm:ss iso 8601 timespan sum durations add times meeting planner world clock time zone converter overlap",
   "subnet-calculator": "subnet ip calculator cidr netmask ipv4 ipv6 split sipcalc wildcard ula unique local rfc 4193 ipv6 private fd00 generate prefix",
-<<<<<<< HEAD
   "lorem-ipsum": "lorem ipsum placeholder dummy filler text generator paragraphs sentences words characters field length limit test mockup",
-=======
->>>>>>> feat/timestamp-durations
   "hash-calculator": "hash md5 sha1 sha256 sha512 checksum",
   "config-templates": "jinja jinja2 j2 template templating config configuration generator render csv yaml json variables bulk mass deploy ansible ipaddr netmask wildcard automation per device",
   "cidr-planner": "cloud cidr planner vpc vnet vcn subnet subnetting aws azure gcp google oracle oci availability zone az ip address plan terraform reserved addresses ipam tier carve",
